@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 from apps.common.models import Entity
 from apps.catalog.models import amount
 
@@ -13,6 +14,8 @@ class Sale(Entity):
         OTHER = "other", "Outro"
 
     channel = models.CharField(max_length=20, choices=Channel.choices)
+    # dia em que a venda aconteceu (spec 042): começa no dia do registro e pode ser corrigido; não mexe no caixa
+    sold_on = models.DateField(default=timezone.localdate, db_index=True)
     reference = models.CharField(max_length=100, blank=True)
     # código do pedido no marketplace, quando a venda foi importada de lá (spec 015)
     external_id = models.CharField(max_length=40, blank=True)
@@ -37,7 +40,8 @@ class Sale(Entity):
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
 
     class Meta:
-        ordering = ["-created_at", "-id"]
+        # mais recente primeiro pela data da venda (spec 042); no mesmo dia, pela ordem do registro
+        ordering = ["-sold_on", "-created_at", "-id"]
         constraints = [
             # um pedido do marketplace vira no máximo uma venda
             models.UniqueConstraint(

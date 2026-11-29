@@ -30,7 +30,7 @@ no caixa para venda recebida e erros junto do formulário. Exclusão usa janela 
 Cancelamento existente permanece disponível. Busca, filtros e ordenação são preservados.
 
 ## Não objetivos
-Trocar itens/quantidades/insumos, alterar datas, apagar histórico físico, desfazer exclusão,
+Trocar itens/quantidades/insumos, alterar datas *(liberados pela [spec 042](../042-editar-itens-insumos-e-data-da-venda/spec.md))*, apagar histórico físico, desfazer exclusão,
 editar vendas canceladas, correção remota no marketplace, mudanças em compras ou ferramentas.
 
 ## Aceitação

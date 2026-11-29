@@ -12,7 +12,11 @@ from apps.inventory.models import Stock
 from apps.inventory.services import outgoing_cost
 from apps.finance.models import CashEntry
 from apps.sales.models import Sale, SaleItem, SaleLabel, SaleRevision
-from apps.supplies.services import consume_supplies_for_sale, restore_supplies_for_sale
+from apps.supplies.services import (
+    change_supplies_for_sale,
+    consume_supplies_for_sale,
+    restore_supplies_for_sale,
+)
 
 
 @transaction.atomic
@@ -49,8 +53,12 @@ def create_sale(*, data, actor):
     totals = sale_totals(items=rows, discount=discount, fee=fee, shipping=shipping)
     gross, net = totals.gross, totals.net
     label_order_id = data.get("label_order_id", "").strip()
+    sold_on = data.get("sold_on") or timezone.localdate()
+    if sold_on > timezone.localdate():
+        raise ValidationError({"sold_on": "A data da venda não pode ser futura."})
     sale = Sale.objects.create(
         channel=data["channel"],
+        sold_on=sold_on,
         reference=data.get("reference", "").strip() or label_order_id,
         idempotency_key=data["idempotency_key"],
         request_hash=digest,
@@ -172,7 +180,7 @@ def cancel_sale(*, sale_id, actor):
 
 
 def _snapshot(sale):
-    fields = ("channel", "reference", "external_channel", "external_id", "gross", "discount",
+    fields = ("channel", "sold_on", "reference", "external_channel", "external_id", "gross", "discount",
               "platform_fee", "shipping_cost", "net", "profit", "cost_total", "supplies_cost", "status",
               "received_at", "cancelled_at", "deleted_at")
     result = {name: str(getattr(sale, name)) if getattr(sale, name) is not None else None for name in fields}
@@ -181,7 +189,86 @@ def _snapshot(sale):
          "quantity": item.quantity, "unit_price": str(item.unit_price), "cost_total": str(item.cost_total)}
         for item in sale.items.order_by("id")
     ]
+    # insumos da venda (spec 042): a correção deles também fica no histórico
+    result["supplies"] = [
+        {"supply": str(line.supply_id), "supply_name": line.supply_name, "requested": line.requested,
+         "taken": line.taken, "zero_cost_qty": line.zero_cost_qty, "cost_total": str(line.cost_total)}
+        for line in sale.supply_lines.order_by("supply_id")
+    ]
     return result
+
+
+def _edit_items(sale, rows, remove_ids, actor):
+    """Corrige os itens da venda (spec 030 e 042) e devolve os itens que ficaram.
+
+    Cada linha é um item existente (`id`, com preço e, opcional, quantidade) ou um produto novo (`product_id`,
+    quantidade e preço). `remove_ids` tira itens. Unidades a menos voltam ao estoque pelo custo proporcional do
+    item; unidades a mais saem pelo custo médio atual. Sem estoque, `adjust_stock` recusa e a transação inteira
+    volta. Devoluções acontecem antes das saídas."""
+    items = {item.id: item for item in sale.items.select_for_update().order_by("id")}
+    existing = [row for row in rows if row.get("id")]
+    new = [row for row in rows if not row.get("id")]
+    touched = [row["id"] for row in existing] + list(remove_ids)
+    if len(set(touched)) != len(touched) or any(i not in items for i in touched):
+        raise ValidationError({"items": "Item repetido ou que não pertence a esta venda."})
+    removed = set(remove_ids)
+    kept_products = {item.product_id for item in items.values() if item.id not in removed}
+    new_ids = [row["product_id"] for row in new]
+    if len(set(new_ids)) != len(new_ids) or kept_products & set(new_ids):
+        raise ValidationError({"items": "O mesmo produto não pode aparecer duas vezes na venda."})
+    if any(row.get("quantity") is None for row in new):
+        raise ValidationError({"items": "Informe a quantidade do produto novo."})
+    if len(items) - len(removed) + len(new) == 0:
+        raise ValidationError({"items": "A venda precisa ter pelo menos um item."})
+    products = {}
+    if new_ids:
+        products = {p.id: p for p in Product.objects.select_for_update().filter(id__in=new_ids).order_by("id")}
+        if len(products) != len(new_ids) or any(not p.active for p in products.values()):
+            raise ValidationError({"items": "Produto inexistente ou inativo."})
+
+    def give_back(item, units):
+        value = item.cost_total if units == item.quantity else money(item.cost_total * units / item.quantity)
+        adjust_stock(
+            product_id=item.product_id, delta=units, reason="Correção de venda", actor=actor, sale=sale,
+            total_cost=value,
+        )
+        item.cost_total = money(item.cost_total - value)
+        item.quantity -= units
+
+    def take(product_id, units):
+        cost = outgoing_cost(Stock.objects.get(product_id=product_id), units)
+        adjust_stock(product_id=product_id, delta=-units, reason="Correção de venda", actor=actor, sale=sale)
+        return cost
+
+    # 1) devoluções: itens removidos e quantidades menores
+    for item_id in sorted(removed, key=str):
+        give_back(items[item_id], items[item_id].quantity)
+        items.pop(item_id).delete()
+    grow = []
+    for row in sorted(existing, key=lambda r: str(r["id"])):
+        item = items[row["id"]]
+        item.unit_price = row["unit_price"]
+        quantity = row.get("quantity", item.quantity)
+        if quantity < item.quantity:
+            give_back(item, item.quantity - quantity)
+        elif quantity > item.quantity:
+            grow.append((item, quantity - item.quantity))
+    # 2) saídas: quantidades maiores e produtos novos
+    for item, units in grow:
+        item.cost_total = money(item.cost_total + take(item.product_id, units))
+        item.quantity += units
+    for item in items.values():
+        item.unit_cost = money(item.cost_total / item.quantity)
+        item.save(update_fields=["quantity", "unit_price", "unit_cost", "cost_total", "updated_at"])
+    for row in sorted(new, key=lambda r: str(r["product_id"])):
+        product = products[row["product_id"]]
+        cost = take(product.id, row["quantity"])
+        created = SaleItem.objects.create(
+            sale=sale, product=product, product_name=product.name, quantity=row["quantity"],
+            unit_price=row["unit_price"], unit_cost=money(cost / row["quantity"]), cost_total=cost,
+        )
+        items[created.id] = created
+    return sorted(items.values(), key=lambda item: str(item.id))
 
 
 @transaction.atomic
@@ -201,13 +288,15 @@ def edit_sale(*, sale_id, data, actor):
         from django.core.exceptions import PermissionDenied
         raise PermissionDenied("Sem permissão para corrigir o caixa de uma venda recebida.")
     before, old_net = _snapshot(sale), sale.net
-    items = list(sale.items.order_by("id"))
-    prices = data.get("items", [])
-    by_id = {item.id: item for item in items}
-    if len({row["id"] for row in prices}) != len(prices) or any(row["id"] not in by_id for row in prices):
-        raise ValidationError({"items": "Item repetido ou que não pertence a esta venda."})
-    for row in prices:
-        by_id[row["id"]].unit_price = row["unit_price"]
+    items = _edit_items(sale, data.get("items", []), data.get("remove_items", []), actor)
+    if "supplies" in data:
+        # insumos corrigidos só pela diferença (spec 042)
+        lines = change_supplies_for_sale(sale=sale, lines=data["supplies"], actor=actor)
+        sale.supplies_cost = sum((line.cost_total for line in lines), Decimal(0))
+    if "sold_on" in data:
+        if data["sold_on"] > timezone.localdate():
+            raise ValidationError({"sold_on": "A data da venda não pode ser futura."})
+        sale.sold_on = data["sold_on"]
     for field in ("channel", "reference", "discount", "platform_fee", "shipping_cost"):
         if field in data:
             setattr(sale, field, data[field])
@@ -216,10 +305,10 @@ def edit_sale(*, sale_id, data, actor):
         discount=sale.discount, fee=sale.platform_fee, shipping=sale.shipping_cost,
     )
     sale.gross, sale.net = totals.gross, totals.net
+    sale.cost_total = sum((item.cost_total for item in items), Decimal(0))
     sale.profit = totals.net - sale.cost_total - sale.supplies_cost
-    sale.save(update_fields=["channel", "reference", "discount", "platform_fee", "shipping_cost",
-                             "gross", "net", "profit", "updated_at"])
-    SaleItem.objects.bulk_update(items, ["unit_price"])
+    sale.save(update_fields=["channel", "reference", "discount", "platform_fee", "shipping_cost", "sold_on",
+                             "gross", "net", "cost_total", "supplies_cost", "profit", "updated_at"])
     revision = SaleRevision.objects.create(
         sale=sale, actor=actor, action="edit", before=before, after=_snapshot(sale),
         request_key=data["request_key"], request_hash=digest,

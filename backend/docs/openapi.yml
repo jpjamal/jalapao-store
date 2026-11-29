@@ -3367,6 +3367,28 @@ components:
       - pendentes
       - total
       - vinculos_novos
+    ItemEditInput:
+      type: object
+      description: |-
+        Item na edição da venda (spec 030 e 042): um item que já está na venda (`id`, preço e, opcional, a
+        quantidade nova) ou um produto novo (`product_id`, quantidade e preço).
+      properties:
+        id:
+          type: string
+          format: uuid
+        product_id:
+          type: string
+          format: uuid
+        quantity:
+          type: integer
+          maximum: 1000000
+          minimum: 1
+        unit_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+      required:
+      - unit_price
     ItemInput:
       type: object
       properties:
@@ -3420,19 +3442,6 @@ components:
       - product
       - product_name
       - quantity
-    ItemPriceInput:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        unit_price:
-          type: string
-          format: decimal
-          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
-      required:
-      - id
-      - unit_price
     Listing:
       type: object
       properties:
@@ -4459,7 +4468,20 @@ components:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/ItemPriceInput'
+            $ref: '#/components/schemas/ItemEditInput'
+        remove_items:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 200
+        supplies:
+          type: array
+          items:
+            $ref: '#/components/schemas/SaleSupplyInput'
+        sold_on:
+          type: string
+          format: date
     PatchedSupply:
       type: object
       properties:
@@ -5104,6 +5126,9 @@ components:
           readOnly: true
         channel:
           $ref: '#/components/schemas/SaleChannelEnum'
+        sold_on:
+          type: string
+          format: date
         reference:
           type: string
           maxLength: 100
@@ -5253,6 +5278,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SaleSupplyInput'
+        sold_on:
+          type: string
+          format: date
       required:
       - channel
       - idempotency_key

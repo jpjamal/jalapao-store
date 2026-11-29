@@ -26,6 +26,7 @@ import { SortableTh } from "@/shared/components/sortable-th";
 import { type SortColumn } from "@/shared/lib/list";
 import { channels, type Sale } from "@/features/sales/types";
 import { EditSaleDialog } from "@/features/sales/components/edit-sale-dialog";
+import { diaBr, kitFor, supplyCost, type Draft, type SupplyDraft } from "@/features/sales/supply-kit";
 import { SaleLabelDialog } from "@/features/sales/components/sale-label-dialog";
 import { SaleLabelEditor } from "@/features/sales/components/sale-label-editor";
 import { emptySaleLabel, type SaleLabelDraft } from "@/features/sales/label";
@@ -33,31 +34,9 @@ import { ConfirmDialog } from "@/shared/components/confirm-dialog";
 import { ListAction } from "@/shared/components/list-action";
 import { DetailDialog, DetailList, RowTitle, rowOpen } from "@/shared/components/detail-dialog";
 
-type Draft = { product_id: string; quantity: number; unit_price: string };
-type SupplyDraft = { supply_id: string; quantity: number };
-
-/* Embalagem padrão dos produtos da venda (spec 040): kit de cada produto × quantidade, somado por insumo. */
-function kitFor(items: Draft[], products: Product[]): SupplyDraft[] {
-  const total = new Map<string, number>();
-  for (const item of items) {
-    const product = products.find((p) => p.id === item.product_id);
-    for (const line of product?.default_supplies || []) {
-      total.set(line.supply, (total.get(line.supply) || 0) + line.quantity * Math.max(1, item.quantity || 1));
-    }
-  }
-  return [...total].map(([supply_id, quantity]) => ({ supply_id, quantity }));
-}
-
-/* Custo que a venda vai descontar do lucro (spec 040): a parte sem custo do saldo sai primeiro; filamento
-   sai sem custo. É uma estimativa da tela: o valor certo é calculado e congelado pelo servidor. */
-function supplyCost(line: SupplyDraft, supply: Supply | undefined): number {
-  if (!supply || supply.category_is_filament || supply.unit_cost == null) return 0;
-  const taken = Math.min(line.quantity || 0, supply.quantity);
-  const costed = Math.max(0, taken - Math.min(supply.uncosted, taken));
-  return costed * Number(supply.unit_cost);
-}
+const hoje = () => new Date().toLocaleDateString("en-CA");
 const saleColumns: SortColumn[] = [
-  { key: "created_at", label: "Data", kind: "date" },
+  { key: "sold_on", label: "Data da venda", kind: "date" },
   { key: "channel", label: "Canal", kind: "text" },
   { key: "gross", label: "Valor bruto", kind: "number" },
   { key: "net", label: "Valor líquido", kind: "number" },
@@ -242,7 +221,7 @@ export default function Sales() {
       </div>
       {viewing && (
         <DetailDialog
-          title={`Venda de ${new Date(viewing.created_at).toLocaleDateString("pt-BR")}`}
+          title={`Venda de ${diaBr(viewing.sold_on)}`}
           subtitle={viewing.reference || "Sem referência"}
           onClose={() => setViewing(null)}
           actions={saleActions(viewing, true)}
@@ -250,6 +229,7 @@ export default function Sales() {
           <DetailList
             items={[
               ["Canal", channels[viewing.channel] || viewing.channel],
+              ["Registrada em", new Date(viewing.created_at).toLocaleDateString("pt-BR")],
               [
                 "Situação",
                 viewing.status === "cancelled" ? "Cancelada" : viewing.received_at ? "Recebida" : "A receber",
@@ -292,8 +272,12 @@ export default function Sales() {
           )}
         </DetailDialog>
       )}
-      {editing && <EditSaleDialog key={editing.id} sale={editing} onClose={() => setEditing(null)} onSaved={() => {
-        setEditing(null); setNotice("Venda corrigida. Os totais foram atualizados e eventual diferença foi registrada no Caixa.");
+      {editing && <EditSaleDialog key={editing.id} sale={editing} products={products} supplies={supplies}
+        onClose={() => setEditing(null)} onSaved={(saved) => {
+        // falta de saldo de insumo não impede a correção (spec 042): avisa o que faltou
+        const faltou = (saved.supplies || []).filter((u) => u.shortfall > 0);
+        setEditing(null); setNotice("Venda corrigida. Estoque, insumos e totais foram atualizados; eventual diferença foi registrada no Caixa." +
+          (faltou.length ? ` Faltou saldo de insumo: ${faltou.map((u) => `${u.supply_name} (pedido ${u.requested}, baixado ${u.taken})`).join("; ")}.` : ""));
         load(); feedback.current?.scrollIntoView({ behavior: "smooth", block: "start" });
       }} />}
       {labelSale && <SaleLabelDialog key={labelSale.id} sale={labelSale} onClose={() => setLabelSale(null)} onSaved={() => {
@@ -445,7 +429,7 @@ export default function Sales() {
             >
               Adicionar item
             </Button>
-            <div className="grid md:grid-cols-2 gap-4 mb-5">
+            <div className="grid md:grid-cols-3 gap-4 mb-5">
               <div>
                 <label htmlFor="channel">Canal de venda</label>
                 <select id="channel" name="channel">
@@ -455,6 +439,10 @@ export default function Sales() {
                     </option>
                   ))}
                 </select>
+              </div>
+              <div>
+                <label htmlFor="sold_on">Data da venda</label>
+                <Input id="sold_on" name="sold_on" type="date" required max={hoje()} defaultValue={hoje()} />
               </div>
               <div>
                 <label htmlFor="reference">Referência / número do pedido</label>
@@ -636,7 +624,7 @@ export default function Sales() {
             <table className="data-table">
               <thead>
                 <tr>
-                  <SortableTh label="Venda" sortKey="created_at" sort={q.sort} onSort={q.toggleSort} />
+                  <SortableTh label="Venda" sortKey="sold_on" sort={q.sort} onSort={q.toggleSort} />
                   <SortableTh label="Canal" sortKey="channel" sort={q.sort} onSort={q.toggleSort} />
                   <SortableTh label="Bruto / líquido" sortKey="gross" sort={q.sort} onSort={q.toggleSort} />
                   <SortableTh label="Lucro" sortKey="profit" sort={q.sort} onSort={q.toggleSort} />
@@ -649,7 +637,7 @@ export default function Sales() {
                   <tr key={s.id} {...rowOpen(() => setViewing(s))}>
                     <td data-role="title">
                       <RowTitle onOpen={() => setViewing(s)}>
-                        {new Date(s.created_at).toLocaleDateString("pt-BR")}{" "}
+                        {diaBr(s.sold_on)}{" "}
                         {s.reference && `· ${s.reference}`}
                       </RowTitle>
                       {s.items.map((i, n) => (

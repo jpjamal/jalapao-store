@@ -1,8 +1,10 @@
-export type SaleItem = { id: string; product_name: string; quantity: number; unit_price: string };
+export type SaleItem = { id: string; product: string; product_name: string; quantity: number; unit_price: string };
 export type Sale = {
   id: string;
   created_at: string;
   updated_at: string;
+  /* dia em que a venda aconteceu (spec 042); começa no dia do registro e pode ser corrigido */
+  sold_on: string;
   channel: string;
   external_id: string;
   reference: string;
@@ -21,6 +23,7 @@ export type Sale = {
   label_filename: string;
   items: SaleItem[];
   supplies?: {
+    supply: string;
     supply_name: string;
     requested: number;
     taken: number;

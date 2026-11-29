@@ -21,7 +21,7 @@ class SaleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
     serializer_class = SaleSerializer
     filterset_class = SaleFilter
     search_fields = ["reference", "external_id", "items__product_name"]
-    ordering_fields = ["created_at", "gross", "net", "profit", "channel", "status", "received_at", "reference"]
+    ordering_fields = ["sold_on", "created_at", "gross", "net", "profit", "channel", "status", "received_at", "reference"]
     ordering_text_fields = ["reference"]
 
     def get_queryset(self):
@@ -32,6 +32,15 @@ class SaleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
     def partial_update(self, request, pk=None):
         serializer = SaleEditInput(data=request.data)
         serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        # corrigir itens mexe no estoque; corrigir insumos mexe no saldo de insumos (spec 042)
+        changes_items = data.get("remove_items") or any(
+            not row.get("id") or "quantity" in row for row in data.get("items", [])
+        )
+        if changes_items and not request.user.has_perm("inventory.add_movement"):
+            raise PermissionDenied("Sem permissão para movimentar o estoque.")
+        if "supplies" in data and not request.user.has_perm("supplies.add_supplymovement"):
+            raise PermissionDenied("Sem permissão para movimentar os insumos.")
         sale = edit_sale(sale_id=self.get_object().id, data=serializer.validated_data, actor=request.user)
         return Response(SaleSerializer(sale).data)
 

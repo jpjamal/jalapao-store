@@ -15,8 +15,8 @@ def _received(queryset, name, value):
 
 SaleFilter = range_filterset(
     Sale,
-    date_field="created_at",
-    datetime_field=True,
+    # período pela data da venda (spec 042), não pela data do registro
+    date_field="sold_on",
     fields=["channel", "status"],
     extra={"received": django_filters.BooleanFilter(method=_received)},
 )

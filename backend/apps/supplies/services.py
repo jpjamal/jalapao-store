@@ -307,6 +307,77 @@ def consume_supplies_for_sale(*, sale, lines, actor):
 
 
 @transaction.atomic
+def change_supplies_for_sale(*, sale, lines, actor):
+    """Corrige os insumos de uma venda já registrada (spec 042), só pela diferença.
+
+    `lines` é a lista nova completa (`supply_id`, `quantity`); insumo fora dela sai da venda. A comparação é com o
+    que **de fato saiu** (`taken`):
+    - a menos: volta ao saldo, primeiro as unidades que saíram com custo (o custo da venda cai pela média delas),
+      depois as que saíram sem custo, que voltam sem custo;
+    - a mais: sai como numa venda nova (parte sem custo primeiro, depois o custo unitário atual); falta de saldo
+      não impede, baixa até onde tem.
+    O que não mudou fica com o custo congelado. Devolve as linhas que ficaram na venda."""
+    ids = [line["supply_id"] for line in lines]
+    if len(set(ids)) != len(ids):
+        raise ValidationError({"supplies": "Agrupe o mesmo insumo em uma única linha."})
+    wanted = {line["supply_id"]: line["quantity"] for line in lines}
+    current = {line.supply_id: line for line in SaleSupply.objects.select_for_update().filter(sale=sale)}
+    all_ids = sorted(set(wanted) | set(current), key=str)
+    supplies = {
+        s.id: s
+        for s in Supply.objects.select_for_update(of=("self",)).select_related("category").filter(id__in=all_ids).order_by("id")
+    }
+    if any(i not in supplies for i in wanted):
+        raise ValidationError({"supplies": "Insumo inexistente."})
+    if any(supplies[i].category.is_filament for i in wanted if i not in current):
+        raise ValidationError({"supplies": "Filamento não sai na venda: ele sai do estoque na produção da peça."})
+    kept = []
+    for supply_id in all_ids:
+        supply, line, want = supplies[supply_id], current.get(supply_id), wanted.get(supply_id, 0)
+        if line is None:
+            line = SaleSupply(
+                sale=sale, supply=supply, supply_name=supply.name, requested=want, taken=0, zero_cost_qty=0,
+                unit_cost=money(0), cost_total=money(0),
+            )
+        if want < line.taken:
+            back = line.taken - want
+            costed = line.taken - line.zero_cost_qty
+            back_costed = min(back, costed)
+            back_zero = back - back_costed
+            # a parte com custo volta pela média do que saiu; tudo de volta devolve o custo exato
+            refund = line.cost_total if back_costed == costed else money(line.cost_total * back_costed / costed)
+            adjust_supply_stock(
+                supply_id=supply.id, delta=back, reason="Correção de venda", actor=actor, sale=sale,
+                allow_inactive=True, uncosted=back_zero,
+            )
+            line.taken -= back
+            line.zero_cost_qty -= back_zero
+            line.cost_total = money(line.cost_total - refund)
+        elif want > line.taken:
+            stock, _ = SupplyStock.objects.get_or_create(supply=supply)
+            take = min(want - line.taken, stock.quantity)
+            zero = min(stock.uncosted, take)
+            if take > 0:
+                adjust_supply_stock(
+                    supply_id=supply.id, delta=-take, reason="Correção de venda", actor=actor, sale=sale,
+                    uncosted=-zero,
+                )
+            line.taken += take
+            line.zero_cost_qty += zero
+            line.cost_total = money(line.cost_total + money(supply.unit_cost or 0) * (take - zero))
+        line.requested = want
+        if want == 0:
+            if line.pk:
+                line.delete()
+            continue
+        costed = line.taken - line.zero_cost_qty
+        line.unit_cost = money(line.cost_total / costed) if costed else money(supply.unit_cost or 0)
+        line.save()
+        kept.append(line)
+    return kept
+
+
+@transaction.atomic
 def restore_supplies_for_sale(*, sale, actor):
     """Devolve ao saldo o que a venda baixou (só `taken`), mesmo que o insumo esteja inativo hoje. O que
     saiu sem custo volta sem custo; o resto volta com custo (spec 040)."""

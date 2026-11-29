@@ -51,6 +51,8 @@ class SaleInput(LabelFields):
     shipping_cost = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=0, default=0)
     items = ItemInput(many=True, allow_empty=False)
     supplies = SaleSupplyInput(many=True, required=False, default=list)
+    # dia em que a venda aconteceu (spec 042); sem ele, hoje
+    sold_on = serializers.DateField(required=False)
 
     def validate(self, attrs):
         label_fields = ("label_filename", "label_order_id", "label_name", "label_city", "label_state")
@@ -102,9 +104,21 @@ class StrictInput(serializers.Serializer):
         return super().to_internal_value(data)
 
 
-class ItemPriceInput(StrictInput):
-    id = serializers.UUIDField()
+class ItemEditInput(StrictInput):
+    """Item na edição da venda (spec 030 e 042): um item que já está na venda (`id`, preço e, opcional, a
+    quantidade nova) ou um produto novo (`product_id`, quantidade e preço)."""
+
+    id = serializers.UUIDField(required=False)
+    product_id = serializers.UUIDField(required=False)
+    quantity = serializers.IntegerField(min_value=1, max_value=1000000, required=False)
     unit_price = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=0)
+
+    def validate(self, attrs):
+        if bool(attrs.get("id")) == bool(attrs.get("product_id")):
+            raise serializers.ValidationError("Informe o item da venda ou o produto novo, um dos dois.")
+        if attrs.get("product_id") and attrs.get("quantity") is None:
+            raise serializers.ValidationError({"quantity": "Informe a quantidade do produto novo."})
+        return attrs
 
 
 class SaleEditInput(StrictInput):
@@ -115,7 +129,11 @@ class SaleEditInput(StrictInput):
     discount = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=0, required=False)
     platform_fee = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=0, required=False)
     shipping_cost = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=0, required=False)
-    items = ItemPriceInput(many=True, allow_empty=False, required=False)
+    items = ItemEditInput(many=True, allow_empty=False, required=False)
+    # spec 042: itens a tirar da venda, insumos (lista nova completa) e data da venda
+    remove_items = serializers.ListField(child=serializers.UUIDField(), required=False, max_length=200)
+    supplies = SaleSupplyInput(many=True, required=False)
+    sold_on = serializers.DateField(required=False)
 
 
 class SaleSupplyOutput(serializers.ModelSerializer):

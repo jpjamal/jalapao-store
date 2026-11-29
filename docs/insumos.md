@@ -114,6 +114,9 @@ o saldo) e a quantidade, por exemplo 1 caixa pequena e 2 etiquetas. Ao confirmar
 - **Embalagem padrão por produto (spec 040).** No cadastro do produto, a seção *Embalagem padrão* diz o que vai em
   cada unidade vendida (ex.: 1 Caixa M + 1 saco). A venda já vem preenchida com o kit × quantidade; mexeu, vale o
   que você escolheu; *Voltar para a embalagem padrão* refaz. A tela mostra o custo estimado antes de confirmar.
+- **Corrigir os insumos depois (spec 042).** Em *Editar venda* dá para mudar, tirar ou adicionar insumos. Vale só
+  a diferença: o que sai da venda volta ao saldo (primeiro as unidades com custo, que somem do custo da venda;
+  depois as sem custo, que voltam sem custo); o que entra sai pela regra da venda nova, inclusive com falta de saldo.
 - **Vendas importadas do Mercado Livre não baixam insumo**: a baixa continua manual, por *Dar baixa*.
 - Informar insumos na venda e cancelar uma venda que baixou insumo exigem a permissão de movimentar o
   estoque de insumos.
