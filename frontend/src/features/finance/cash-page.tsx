@@ -183,6 +183,8 @@ export default function Cash() {
               label="Data"
               type="date"
               value={new Date().toLocaleDateString("en-CA")}
+              // lançamento no futuro é recusado pela API (spec 043); o campo já não deixa escolher
+              max={new Date().toLocaleDateString("en-CA")}
               required
             />
             <div className="sm:col-span-2">

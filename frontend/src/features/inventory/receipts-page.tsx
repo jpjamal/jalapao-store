@@ -1,4 +1,5 @@
 "use client";
+import { MAX_AMOUNT } from "@/shared/lib/money";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/shared/api/client";
 import { brl } from "@/shared/lib/format";
@@ -284,6 +285,7 @@ export default function Receipts() {
                 type="number"
                 min="0"
                 step="0.01"
+                  max={MAX_AMOUNT}
                 required
                 value={cost}
                 onChange={(e) => setCost(e.target.value)}

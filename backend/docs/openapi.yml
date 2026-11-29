@@ -3422,9 +3422,8 @@ components:
           maxLength: 200
         quantity:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         unit_price:
           type: string
           format: decimal
@@ -3704,9 +3703,8 @@ components:
           readOnly: true
         delta:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
         reason:
           type: string
           maxLength: 240
@@ -4636,9 +4634,8 @@ components:
           pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
         hours:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         minutes:
           type: integer
           maximum: 59
@@ -4912,14 +4909,12 @@ components:
           maxLength: 30
         requested:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 1
-          format: int64
         taken:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
       required:
       - requested
       - supply
@@ -4968,9 +4963,8 @@ components:
           $ref: '#/components/schemas/ReceiptKindEnum'
         quantity:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 1
-          format: int64
         unit_cost:
           type: string
           format: decimal
@@ -5370,22 +5364,19 @@ components:
           maxLength: 120
         requested:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 1
-          format: int64
         taken:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         shortfall:
           type: integer
           readOnly: true
         zero_cost_qty:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         unit_cost:
           type: string
           format: decimal
@@ -5552,9 +5543,8 @@ components:
           readOnly: true
         delta:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
         balance_after:
           type: integer
           readOnly: true
@@ -5616,9 +5606,8 @@ components:
           maxLength: 120
         quantity:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 1
-          format: int64
         unit_cost:
           type: string
           format: decimal

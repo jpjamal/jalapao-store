@@ -5,6 +5,8 @@ from drf_spectacular.utils import extend_schema_field
 from PIL import Image, UnidentifiedImageError
 from rest_framework import serializers
 
+from apps.common.api.fields import money_limits
+
 from apps.common.domain.money import money
 from apps.catalog.domain.gtin import gtin_error, normalize_gtin
 from apps.catalog.domain.pricing import filament_cost
@@ -94,7 +96,14 @@ class PrintingSerializer(serializers.ModelSerializer):
     class Meta:
         model = PrintingProfile
         exclude = ["id", "product"]
-        extra_kwargs = {"weight_g": {"required": False}}
+        # custos em dinheiro com o teto de valor (spec 043); potência, tempo e margem não são dinheiro
+        extra_kwargs = {
+            "weight_g": {"required": False},
+            "filament_price_kg": money_limits(),
+            "energy_price_kwh": money_limits(),
+            "labor_cost": money_limits(),
+            "fixed_cost": money_limits(),
+        }
 
     def validate_components(self, lines):
         if len(lines) > MAX_COMPONENT_LINES:
@@ -214,6 +223,7 @@ class ProductSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = ["id", "sku", "created_at", "updated_at"]
+        extra_kwargs = {"cost_price": money_limits(), "sale_price": money_limits()}
 
     def validate_gtin(self, value):
         code = normalize_gtin(value)

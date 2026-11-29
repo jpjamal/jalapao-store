@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from apps.common.api.fields import MoneyField
+
 from apps.sales.models import Sale, SaleItem, SaleLabel
 from apps.supplies.models import SaleSupply
 
@@ -7,7 +9,7 @@ from apps.supplies.models import SaleSupply
 class ItemInput(serializers.Serializer):
     product_id = serializers.UUIDField()
     quantity = serializers.IntegerField(min_value=1, max_value=1000000)
-    unit_price = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=0)
+    unit_price = MoneyField()
 
 
 class SaleSupplyInput(serializers.Serializer):
@@ -46,9 +48,9 @@ class SaleInput(LabelFields):
     idempotency_key = serializers.UUIDField()
     channel = serializers.ChoiceField(choices=Sale.Channel.choices)
     reference = serializers.CharField(max_length=100, required=False, allow_blank=True, default="")
-    discount = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=0, default=0)
-    platform_fee = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=0, default=0)
-    shipping_cost = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=0, default=0)
+    discount = MoneyField(default=0)
+    platform_fee = MoneyField(default=0)
+    shipping_cost = MoneyField(default=0)
     items = ItemInput(many=True, allow_empty=False)
     supplies = SaleSupplyInput(many=True, required=False, default=list)
     # dia em que a venda aconteceu (spec 042); sem ele, hoje
@@ -111,7 +113,7 @@ class ItemEditInput(StrictInput):
     id = serializers.UUIDField(required=False)
     product_id = serializers.UUIDField(required=False)
     quantity = serializers.IntegerField(min_value=1, max_value=1000000, required=False)
-    unit_price = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=0)
+    unit_price = MoneyField()
 
     def validate(self, attrs):
         if bool(attrs.get("id")) == bool(attrs.get("product_id")):
@@ -126,9 +128,9 @@ class SaleEditInput(StrictInput):
     expected_updated_at = serializers.DateTimeField()
     channel = serializers.ChoiceField(choices=Sale.Channel.choices, required=False)
     reference = serializers.CharField(max_length=100, allow_blank=True, required=False)
-    discount = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=0, required=False)
-    platform_fee = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=0, required=False)
-    shipping_cost = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=0, required=False)
+    discount = MoneyField(required=False)
+    platform_fee = MoneyField(required=False)
+    shipping_cost = MoneyField(required=False)
     items = ItemEditInput(many=True, allow_empty=False, required=False)
     # spec 042: itens a tirar da venda, insumos (lista nova completa) e data da venda
     remove_items = serializers.ListField(child=serializers.UUIDField(), required=False, max_length=200)

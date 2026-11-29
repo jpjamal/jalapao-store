@@ -1,4 +1,7 @@
+from django.utils import timezone
 from rest_framework import serializers
+
+from apps.common.api.fields import money_limits
 
 from apps.finance.domain.categories import direction_fits
 from apps.finance.models import CashCategory, CashEntry
@@ -64,6 +67,14 @@ class CashSerializer(serializers.ModelSerializer):
             "created_at",
         ]
         read_only_fields = ["id", "sale", "receipt", "actor", "created_at"]
+        # teto de valor (spec 043)
+        extra_kwargs = {"amount": money_limits()}
+
+    def validate_occurred_on(self, value):
+        # o Caixa não aceita lançamento no futuro, como compra e pagamento (spec 043)
+        if value > timezone.localdate():
+            raise serializers.ValidationError("O lançamento não pode ter data futura.")
+        return value
 
     def validate_amount(self, value):
         if value <= 0:

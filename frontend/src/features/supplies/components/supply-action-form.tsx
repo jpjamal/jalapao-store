@@ -1,4 +1,5 @@
 "use client";
+import { MAX_AMOUNT } from "@/shared/lib/money";
 import { useEffect, useState } from "react";
 import { api } from "@/shared/api/client";
 import { type Supply } from "@/features/supplies/types";
@@ -121,6 +122,7 @@ export function SupplyActionForm({
               type="number"
               min="0"
               step="0.01"
+                  max={MAX_AMOUNT}
               value={supply.roll_price ?? ""}
               required
             />
@@ -181,6 +183,7 @@ export function SupplyActionForm({
                   type="number"
                   min="0"
                   step="0.01"
+                  max={MAX_AMOUNT}
                 />
                 <p className="md:col-span-2 text-sm text-muted-foreground self-end">
                   Para o que você já tinha em casa: informe quanto pagou em cada unidade e elas entram com esse custo

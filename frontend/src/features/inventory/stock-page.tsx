@@ -1,4 +1,5 @@
 "use client";
+import { MAX_AMOUNT } from "@/shared/lib/money";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/shared/api/client";
 import { brl } from "@/shared/lib/format";
@@ -31,10 +32,9 @@ type Movement = {
   created_at: string;
   value_delta: string | null;
 };
-// Motivos mais comuns de ajuste manual; o campo continua aceitando texto livre.
+// Motivos mais comuns de ajuste manual; o campo continua aceitando texto livre. Compra e produção não são ajuste
+// (spec 051): passam por Compras e produção, onde a compra vai ao Caixa e a produção baixa os insumos.
 const MOTIVOS = [
-  "Compra / reposição",
-  "Produção 3D",
   "Contagem de inventário",
   "Perda / defeito",
   "Uso pessoal",
@@ -187,6 +187,7 @@ export default function Inventory() {
                   type="number"
                   min="0"
                   step="0.01"
+                  max={MAX_AMOUNT}
                   required
                   value={custo}
                   onChange={(e) => setCusto(e.target.value)}
@@ -220,6 +221,11 @@ export default function Inventory() {
                   </button>
                 ))}
               </div>
+              <p className="text-sm text-muted-foreground mb-2">
+                Comprou ou produziu? Registre em{" "}
+                <Link href="/entradas" className="underline font-semibold">Compras e produção</Link>, para a compra
+                ir ao Caixa e a produção baixar os insumos.
+              </p>
               {motivo === "Uso pessoal" && (
                 <p className="text-sm text-muted-foreground mb-2">
                   {delta > 0

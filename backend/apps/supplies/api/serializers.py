@@ -3,6 +3,8 @@ from decimal import Decimal
 from django.utils import timezone
 from rest_framework import serializers
 
+from apps.common.api.fields import MoneyField, money_limits
+
 from apps.supplies.domain.pricing import normalize_material
 from apps.supplies.models import Supply, SupplyCategory, SupplyMovement, SupplyReceipt, SupplyStock
 from apps.supplies.services import register_supply_adjustment
@@ -59,6 +61,8 @@ class SupplySerializer(serializers.ModelSerializer):
         ]
         # o custo unitário muda só pela compra ou por um ajuste de entrada com custo (spec 040)
         read_only_fields = ["id", "unit_cost", "created_at", "updated_at"]
+        # preço do rolo com o teto de valor (spec 043)
+        extra_kwargs = {"roll_price": money_limits()}
 
     def create(self, validated_data):
         supply = super().create(validated_data)
@@ -130,7 +134,7 @@ class SupplyReceiptInput(serializers.Serializer):
     idempotency_key = serializers.UUIDField()
     supply_id = serializers.UUIDField()
     quantity = serializers.IntegerField(min_value=1, max_value=1000000)
-    unit_cost = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=0)
+    unit_cost = MoneyField()
     occurred_on = serializers.DateField()
     supplier = serializers.CharField(max_length=200, allow_blank=True, default="")
     reference = serializers.CharField(max_length=100, allow_blank=True, default="")
@@ -164,7 +168,7 @@ class SupplyMovementSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id", "balance_after", "receipt", "actor", "created_at"]
         # custo unitário opcional, só num ajuste de entrada (spec 040)
-        extra_kwargs = {"unit_cost": {"required": False, "allow_null": True, "min_value": 0}}
+        extra_kwargs = {"unit_cost": money_limits(required=False, allow_null=True, min_value=0)}
 
     def create(self, data):
         return register_supply_adjustment(

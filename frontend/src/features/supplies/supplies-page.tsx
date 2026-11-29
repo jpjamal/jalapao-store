@@ -1,4 +1,5 @@
 "use client";
+import { MAX_AMOUNT } from "@/shared/lib/money";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/shared/api/client";
 import { brl } from "@/shared/lib/format";
@@ -166,6 +167,7 @@ function SupplyForm({
                   type="number"
                   min="0"
                   step="0.01"
+                  max={MAX_AMOUNT}
                   value={rollPrice}
                   onChange={(e) => setRollPrice(e.target.value)}
                   required

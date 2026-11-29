@@ -1,4 +1,5 @@
 import { Input } from "@/shared/ui/input";
+import { MAX_AMOUNT } from "@/shared/lib/money";
 export function Field({
   name,
   id = name,
@@ -40,6 +41,7 @@ export function MoneyField({
       label={label}
       type="number"
       min="0"
+      max={MAX_AMOUNT}
       step="0.01"
       value={value}
       required

@@ -1,6 +1,9 @@
 from django.utils import timezone
 from rest_framework import serializers
 
+from apps.common.api.fields import MoneyField
+
+from apps.inventory.domain.adjustments import BLOCKED_REASON_MESSAGE, is_blocked_entry
 from apps.inventory.models import Movement, Receipt
 from apps.inventory.services import adjust_stock
 from apps.supplies.models import ProductionSupply
@@ -8,9 +11,7 @@ from apps.supplies.models import ProductionSupply
 
 class MovementSerializer(serializers.ModelSerializer):
     product_name = serializers.CharField(source="product.name", read_only=True)
-    unit_cost = serializers.DecimalField(
-        max_digits=14, decimal_places=2, min_value=0, required=False, write_only=True
-    )
+    unit_cost = MoneyField(required=False, write_only=True)
 
     class Meta:
         model = Movement
@@ -40,6 +41,12 @@ class MovementSerializer(serializers.ModelSerializer):
             "value_after",
         ]
 
+    def validate(self, attrs):
+        # ajuste não é caminho para compra nem produção (spec 051)
+        if is_blocked_entry(attrs["delta"], attrs["reason"]):
+            raise serializers.ValidationError({"reason": BLOCKED_REASON_MESSAGE})
+        return attrs
+
     def create(self, data):
         return adjust_stock(
             product_id=data["product"].id,
@@ -55,7 +62,7 @@ class ReceiptInput(serializers.Serializer):
     product_id = serializers.UUIDField()
     kind = serializers.ChoiceField(choices=Receipt.Kind.choices)
     quantity = serializers.IntegerField(min_value=1, max_value=1000000)
-    unit_cost = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=0)
+    unit_cost = MoneyField()
     occurred_on = serializers.DateField()
     supplier = serializers.CharField(max_length=200, allow_blank=True, default="")
     reference = serializers.CharField(max_length=100, allow_blank=True, default="")

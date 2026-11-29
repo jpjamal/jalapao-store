@@ -1,4 +1,5 @@
 "use client";
+import { MAX_AMOUNT } from "@/shared/lib/money";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { api } from "@/shared/api/client";
@@ -395,6 +396,7 @@ export default function Sales() {
                       type="number"
                       min="0"
                       step="0.01"
+                  max={MAX_AMOUNT}
                       required
                       value={item.unit_price}
                       onChange={(e) =>

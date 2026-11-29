@@ -45,9 +45,23 @@ foi feito e o que falta) → `validation.md` (evidência). Regras em
 | [036](036-orcamento-de-pecas-3d/spec.md) | Orçamento de peças 3D para o cliente, só com o valor final | conferir o PDF em produção |
 | [037](037-retirada-uso-pessoal/spec.md) | Motivo "Uso pessoal" para retirar produto do estoque sem ser venda, perda ou defeito | conferir em produção |
 | [038](038-calculadora-de-roas/spec.md) | Calculadora de ROAS (empate, visibilidade e rentabilidade) ao lado das taxas de marketplace | conferir em produção e no celular |
-| [042](042-editar-itens-insumos-e-data-da-venda/spec.md) | Editar itens, quantidades, insumos e data da venda | conferir em produção |
 | [041](041-componentes-e-producao-3d/spec.md) | Componentes da peça 3D no custo, filamento em gramas e baixa dos insumos na produção | conferir em produção |
 | [040](040-custo-das-embalagens-na-venda/spec.md) | Custo das embalagens no lucro da venda e embalagem padrão por produto | conferir em produção |
 | [039](039-recuperar-senha-por-email/spec.md) | Recuperar a senha por e-mail ("Esqueci minha senha") e e-mail do `jpmorais` | criar variáveis no GitHub; conferir em produção |
+| [042](042-editar-itens-insumos-e-data-da-venda/spec.md) | Editar itens, quantidades, insumos e data da venda | conferir em produção |
+| [043](043-validacoes-do-caixa-e-valores/spec.md) | Caixa sem data futura e teto de R$ 1 milhão nos valores em dinheiro | implementada; commit e deploy quando o dono pedir |
+| [044](044-data-da-venda-e-do-recebimento/spec.md) | Data da venda no cadastro e na importação do Mercado Livre; data do recebimento | implementar (depois da 042) |
+| [045](045-painel-com-periodo-e-graficos/spec.md) | Painel com período, comparação, gráficos por mês, canal e produto, e "precisa de atenção" | implementar (depois da 042 e da 044) |
+| [046](046-acessibilidade-e-formularios/spec.md) | Contraste da borda dos campos, erro no próprio campo e confirmações iguais | implementar |
+| [047](047-telas-por-tamanho/spec.md) | Filtros recolhidos no celular, tabelas que cabem no tablet e Estoque mais curto | implementar |
+| [048](048-previa-da-venda/spec.md) | Prévia do líquido e do lucro antes de confirmar a venda, com aviso de preço zero ou abaixo do custo | implementar |
+| [049](049-qualidade-do-frontend/spec.md) | Testes e ESLint no frontend, resposta antiga descartada e tela de vendas dividida | implementar |
+| [050](050-logs-do-backend/spec.md) | Logs do backend no container, sem dado sensível | implementar |
+| [051](051-fluxos-entre-telas/spec.md) | Um caminho só por tarefa: ajuste de estoque sem compra/produção, categorias em Produtos, "Nova venda" global, atalhos | item 1 (ajuste de estoque) implementado; o resto depois da 048 |
+| [052](052-aparencia-e-padroes-visuais/spec.md) | Fontes iguais em todo aparelho, escala de texto, ajuda recolhida, selos, vazios, esqueletos e miniaturas | implementar |
+| [053](053-graficos-nas-telas/spec.md) | Gráficos nas ferramentas (para onde vai o preço), no Caixa e na janela do produto | implementar (depois da 045) |
+| [054](054-margem-e-cobertura-nas-listas/spec.md) | Margem em Produtos e "quantos dias dura" no Estoque | implementar (depois da 042 e da 044) |
 
-Próxima spec: **043**.
+Specs 043 a 054 vêm da [auditoria de 29/11/2026](../auditoria-2026-11.md), que também diz a ordem sugerida.
+
+Próxima spec: **055**.
