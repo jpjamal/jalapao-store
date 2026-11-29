@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { api } from "@/shared/api/client";
 import { brl } from "@/shared/lib/format";
 import { type Page } from "@/shared/api/types";
@@ -18,6 +18,7 @@ import { FormActions } from "@/shared/components/form-actions";
 import { PageHeader } from "@/shared/components/page-header";
 import { Pagination } from "@/shared/components/pagination";
 import { useClientList, useListQuery } from "@/shared/hooks/use-list-query";
+import { useApi } from "@/shared/hooks/use-api";
 import {
   ClearFilters, DateRange, FilterSelect, ListToolbar, SearchBox, SortSelect,
 } from "@/shared/components/list-toolbar";
@@ -30,6 +31,8 @@ const choosable = (categories: CashCategory[], direction: string) =>
     (c) => !c.is_system && c.active && (c.direction === "both" || c.direction === direction),
   );
 
+const NO_SUMMARY: CashSummaryRow[] = [];
+const NO_CATEGORIES: CashCategory[] = [];
 const cashColumns: SortColumn[] = [
   { key: "occurred_on", label: "Data", kind: "date" },
   { key: "description", label: "Descrição", kind: "text" },
@@ -44,11 +47,16 @@ const summaryColumns: SortColumn[] = [
 ];
 
 export default function Cash() {
-  const [rows, setRows] = useState<Page<CashEntry> | null>(null);
-  const [categories, setCategories] = useState<CashCategory[]>([]);
-  const [summary, setSummary] = useState<CashSummaryRow[]>([]);
   // busca, filtros, ordem e página da lista de lançamentos, no servidor (spec 027)
   const q = useListQuery({ direction: "", category: "", origin: "", date_from: "", date_to: "" });
+  // dados da tela: só a resposta da última busca entra (spec 049)
+  const rowsQuery = useApi<Page<CashEntry>>(`cash?${q.queryString}`);
+  const summaryQuery = useApi<CashSummaryRow[]>("cash/summary");
+  const categoriesQuery = useApi<Page<CashCategory>>("cash-categories");
+  const rows = rowsQuery.data;
+  const summary = summaryQuery.data ?? NO_SUMMARY;
+  const categories = categoriesQuery.data?.results ?? NO_CATEGORIES;
+  const loadError = rowsQuery.error || summaryQuery.error || categoriesQuery.error;
   // o resumo por categoria é curto e já vem inteiro: busca e ordem acontecem na tela
   const summaryList = useClientList(summary, {
     texts: (s) => [s.category_name],
@@ -64,28 +72,13 @@ export default function Cash() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
-  const loadCategories = useCallback(() => {
-    api<Page<CashCategory>>("cash-categories")
-      .then((r) => setCategories(r.results))
-      .catch((e) => setError(e.message));
-  }, []);
-  const loadRows = useCallback(() => {
-    api<Page<CashEntry>>(`cash?${q.queryString}`)
-      .then(setRows)
-      .catch((e) => setError(e.message));
-  }, [q.queryString]);
-  const loadSummary = useCallback(() => {
-    api<CashSummaryRow[]>("cash/summary")
-      .then(setSummary)
-      .catch((e) => setError(e.message));
-  }, []);
-  useEffect(loadRows, [loadRows]);
-  useEffect(loadSummary, [loadSummary]);
+  const loadCategories = categoriesQuery.reload;
+  const { reload: reloadRows } = rowsQuery;
+  const { reload: reloadSummary } = summaryQuery;
   const load = useCallback(() => {
-    loadRows();
-    loadSummary();
-  }, [loadRows, loadSummary]);
-  useEffect(loadCategories, [loadCategories]);
+    reloadRows();
+    reloadSummary();
+  }, [reloadRows, reloadSummary]);
 
   const toClassify = summary.find((s) => s.is_system && s.category_name === "A classificar")?.entries ?? 0;
   const options = choosable(categories, direction);
@@ -113,7 +106,7 @@ export default function Cash() {
           </Button>
         }
       />
-      <ErrorMessage message={error} />
+      <ErrorMessage message={error || loadError} />
       {notice && (
         <p role="status" className="text-success mb-4">
           {notice}
@@ -204,7 +197,7 @@ export default function Cash() {
         <Card className="mb-5">
           <h2>Por categoria</h2>
           <p className="text-sm text-muted-foreground mb-4">
-            Soma de todos os lançamentos. "Conta no resultado" mostra o que entra no Resultado do negócio da tela
+            Soma de todos os lançamentos. &ldquo;Conta no resultado&rdquo; mostra o que entra no Resultado do negócio da tela
             inicial.
           </p>
           <ListToolbar>

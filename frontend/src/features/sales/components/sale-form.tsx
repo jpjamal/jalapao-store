@@ -1,0 +1,263 @@
+"use client";
+import { useRef, useState } from "react";
+import Link from "next/link";
+import { api } from "@/shared/api/client";
+import { brl } from "@/shared/lib/format";
+import { MAX_AMOUNT } from "@/shared/lib/money";
+import { type Product } from "@/features/catalog/types";
+import { type Supply } from "@/features/supplies/types";
+import { Card } from "@/shared/ui/card";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { MoneyField } from "@/shared/components/fields";
+import { ErrorMessage } from "@/shared/components/feedback";
+import { FormActions } from "@/shared/components/form-actions";
+import { ProductPicker } from "@/features/catalog/components/product-picker";
+import { channels, type Sale } from "@/features/sales/types";
+import { kitFor, supplyCost, type Draft, type SupplyDraft } from "@/features/sales/supply-kit";
+import { SaleLabelEditor } from "@/features/sales/components/sale-label-editor";
+import { emptySaleLabel, type SaleLabelDraft } from "@/features/sales/label";
+
+/* Formulário "Registrar venda" (separado da página na spec 049, sem mudar o comportamento): itens, canal, data,
+   referência, embalagens e insumos, valores e etiqueta. Avisa a página quando a venda é criada. */
+
+const hoje = () => new Date().toLocaleDateString("en-CA");
+const novoItem = (): Draft => ({ product_id: "", quantity: 1, unit_price: "0" });
+
+export function SaleForm({
+  products,
+  supplies,
+  suppliesError,
+  onCreated,
+}: {
+  products: Product[];
+  /* insumos que a loja pode usar na venda (caixa, etiqueta…); sem permissão a lista vem vazia */
+  supplies: Supply[];
+  /* por que a lista de insumos veio vazia: falha ao carregar (ex.: sem permissão) */
+  suppliesError: string;
+  onCreated: (sale: Sale) => void;
+}) {
+  const [items, setItems] = useState<Draft[]>([novoItem()]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  // insumos escolhidos à mão; enquanto a pessoa não mexe neles (null), seguem a embalagem padrão dos produtos
+  // (spec 040), calculada a partir dos itens
+  const [editedSupplies, setEditedSupplies] = useState<SupplyDraft[] | null>(null);
+  const kit = kitFor(items, products);
+  const usedSupplies = editedSupplies ?? kit;
+  const editSupplies = (next: SupplyDraft[]) => setEditedSupplies(next);
+  const [key, setKey] = useState(() => crypto.randomUUID());
+  const [reference, setReference] = useState("");
+  const automaticReference = useRef("");
+  const [saleLabel, setSaleLabel] = useState<SaleLabelDraft>(emptySaleLabel);
+  const [readingLabel, setReadingLabel] = useState(false);
+  const suppliesEstimate = usedSupplies.reduce(
+    (sum, u) => sum + supplyCost(u, supplies.find((s) => s.id === u.supply_id)),
+    0,
+  );
+
+  function update(index: number, patch: Partial<Draft>) {
+    setItems(items.map((r, i) => (i === index ? { ...r, ...patch } : r)));
+  }
+  function updateSaleLabel(next: SaleLabelDraft) {
+    setSaleLabel(next);
+    setReference((current) => {
+      if (!next.zpl && current === automaticReference.current) {
+        automaticReference.current = "";
+        return "";
+      }
+      const order = next.campos.pedido;
+      if (order && (!current || current === automaticReference.current)) {
+        automaticReference.current = order;
+        return order;
+      }
+      return current;
+    });
+  }
+
+  return (
+    <Card className="mb-5">
+      <h2>Registrar venda</h2>
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setBusy(true);
+          setError("");
+          const data = Object.fromEntries(new FormData(e.currentTarget));
+          try {
+            const sale = await api<Sale>("sales", {
+              method: "POST",
+              body: JSON.stringify({
+                ...data,
+                items,
+                supplies: usedSupplies.filter((u) => u.supply_id),
+                idempotency_key: key,
+                ...(saleLabel.zpl ? {
+                  zpl: saleLabel.zpl,
+                  label_filename: saleLabel.source_name,
+                  label_order_id: reference.trim() || saleLabel.campos.pedido,
+                } : {}),
+              }),
+            });
+            setItems([novoItem()]);
+            setEditedSupplies(null);
+            setSaleLabel(emptySaleLabel());
+            setReference("");
+            automaticReference.current = "";
+            setKey(crypto.randomUUID());
+            onCreated(sale);
+          } catch (err) {
+            setError((err as Error).message);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <ErrorMessage message={error} />
+        <div className="space-y-3">
+          {items.map((item, index) => (
+            <div key={index} className="grid grid-cols-2 md:grid-cols-[2fr_1fr_1fr_auto] gap-3 items-end border-b pb-4">
+              <div className="col-span-2 md:col-span-1">
+                <label htmlFor={`item-${index}`}>Produto</label>
+                <ProductPicker
+                  id={`item-${index}`}
+                  required
+                  products={products}
+                  value={item.product_id}
+                  onChange={(id, p) => update(index, { product_id: id, unit_price: p?.sale_price || "0" })}
+                />
+              </div>
+              <div>
+                <label htmlFor={`qty-${index}`}>Quantidade</label>
+                <Input id={`qty-${index}`} type="number" min="1" step="1" required value={item.quantity}
+                  onChange={(e) => update(index, { quantity: Number(e.target.value) })} />
+              </div>
+              <div>
+                <label htmlFor={`price-${index}`}>Preço unitário (R$)</label>
+                <Input id={`price-${index}`} type="number" min="0" step="0.01" max={MAX_AMOUNT} required
+                  value={item.unit_price} onChange={(e) => update(index, { unit_price: e.target.value })} />
+              </div>
+              <Button type="button" variant="ghost" className="col-span-2 md:col-span-1" disabled={items.length === 1}
+                onClick={() => setItems(items.filter((_, i) => i !== index))}>
+                Remover
+              </Button>
+            </div>
+          ))}
+        </div>
+        <Button type="button" variant="outline" className="my-4 w-full sm:w-auto"
+          onClick={() => setItems([...items, novoItem()])}>
+          Adicionar item
+        </Button>
+        <div className="grid md:grid-cols-3 gap-4 mb-5">
+          <div>
+            <label htmlFor="channel">Canal de venda</label>
+            <select id="channel" name="channel">
+              {Object.entries(channels).map(([v, l]) => (
+                <option key={v} value={v}>{l}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="sold_on">Data da venda</label>
+            <Input id="sold_on" name="sold_on" type="date" required max={hoje()} defaultValue={hoje()} />
+          </div>
+          <div>
+            <label htmlFor="reference">Referência / número do pedido</label>
+            <Input id="reference" name="reference" maxLength={100} value={reference}
+              onChange={(event) => {
+                automaticReference.current = "";
+                setReference(event.target.value);
+              }} />
+          </div>
+        </div>
+        <div className="border rounded-md p-4 mb-5">
+          <h3>Embalagens e insumos usados (opcional)</h3>
+          <p className="text-sm text-muted-foreground mb-3">
+            Caixa, saco, etiqueta e outros: dão baixa no saldo de insumos junto com a venda e o custo deles sai
+            do lucro desta venda. A embalagem padrão dos produtos já vem preenchida; mude se usou outra. Se
+            faltar saldo, a venda continua e o insumo é baixado só até onde tem.
+          </p>
+          {suppliesError ? (
+            <p role="alert" className="text-sm text-destructive mb-3">
+              Não foi possível carregar os insumos: {suppliesError}
+            </p>
+          ) : supplies.length === 0 ? (
+            <p className="text-sm text-muted-foreground mb-3">
+              Ainda não há insumos cadastrados. Cadastre em{" "}
+              <Link href="/insumos" className="underline">Insumos</Link>{" "}
+              (e registre uma compra para ter saldo) para usá-los aqui.
+            </p>
+          ) : null}
+          {usedSupplies.map((u, index) => (
+            <div key={index} className="grid grid-cols-2 md:grid-cols-[2fr_1fr_auto] gap-3 items-end mb-3">
+              <div className="col-span-2 md:col-span-1">
+                <label htmlFor={`sup-${index}`}>Insumo</label>
+                <select id={`sup-${index}`} value={u.supply_id} required
+                  onChange={(e) =>
+                    editSupplies(usedSupplies.map((r, i) => (i === index ? { ...r, supply_id: e.target.value } : r)))
+                  }>
+                  <option value="">Escolha…</option>
+                  {supplies
+                    .filter((s) => s.id === u.supply_id || !usedSupplies.some((r) => r.supply_id === s.id))
+                    .map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name} — saldo {s.quantity} {s.unit}
+                        {s.unit_cost != null ? ` · ${brl(s.unit_cost)} cada` : ""}
+                      </option>
+                    ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor={`supq-${index}`}>Quantidade</label>
+                <Input id={`supq-${index}`} type="number" min="1" step="1" required value={u.quantity}
+                  onChange={(e) =>
+                    editSupplies(usedSupplies.map((r, i) => (i === index ? { ...r, quantity: Number(e.target.value) } : r)))
+                  } />
+              </div>
+              <Button type="button" variant="ghost" onClick={() => editSupplies(usedSupplies.filter((_, i) => i !== index))}>
+                Remover
+              </Button>
+            </div>
+          ))}
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="button" variant="outline"
+              disabled={supplies.length === 0 || usedSupplies.length >= supplies.length}
+              onClick={() => editSupplies([...usedSupplies, { supply_id: "", quantity: 1 }])}>
+              Adicionar insumo
+            </Button>
+            {editedSupplies !== null && kit.length > 0 && (
+              <Button type="button" variant="ghost" onClick={() => setEditedSupplies(null)}>
+                Voltar para a embalagem padrão
+              </Button>
+            )}
+            {usedSupplies.some((u) => u.supply_id) && (
+              <p className="text-sm text-muted-foreground">
+                Custo estimado: <strong className="money">{brl(suppliesEstimate)}</strong> (sai do lucro)
+              </p>
+            )}
+          </div>
+        </div>
+        <div className="grid md:grid-cols-3 gap-4">
+          <MoneyField name="discount" label="Desconto total (R$)" />
+          <MoneyField name="platform_fee" label="Taxas reais da plataforma (R$)" />
+          <MoneyField name="shipping_cost" label="Frete pago pela loja (R$)" />
+        </div>
+        <p className="my-5">
+          Valor bruto:{" "}
+          <strong className="money">
+            {brl(items.reduce((sum, i) => sum + i.quantity * Number(i.unit_price), 0))}
+          </strong>
+        </p>
+        <div className="mb-5">
+          <SaleLabelEditor value={saleLabel} onChange={updateSaleLabel}
+            idPrefix="new-sale-label" onBusyChange={setReadingLabel} allowPdfActions />
+        </div>
+        <FormActions>
+          <Button disabled={busy || readingLabel}>
+            {busy ? "Registrando…" : readingLabel ? "Lendo etiqueta…" : "Confirmar venda e baixar estoque"}
+          </Button>
+        </FormActions>
+      </form>
+    </Card>
+  );
+}

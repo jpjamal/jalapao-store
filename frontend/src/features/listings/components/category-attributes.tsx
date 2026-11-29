@@ -35,6 +35,9 @@ export function CategoriaEAtributos({
   useEffect(() => {
     const id = categoryId.trim();
     if (!id) {
+      // sem categoria, limpa os atributos e avisa a tela de
+      // cima (onInfo); a busca abaixo descarta resposta velha por `vivo` (spec 049)
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- ver o comentário acima
       setCampos([]);
       setCategoria(null);
       onInfo(null);

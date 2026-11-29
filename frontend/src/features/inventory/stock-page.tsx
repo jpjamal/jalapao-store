@@ -1,6 +1,7 @@
 "use client";
 import { MAX_AMOUNT } from "@/shared/lib/money";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import { useApi, useLoad } from "@/shared/hooks/use-api";
 import { api } from "@/shared/api/client";
 import { brl } from "@/shared/lib/format";
 import { type Product } from "@/features/catalog/types";
@@ -55,11 +56,16 @@ const movementColumns: SortColumn[] = [
   { key: "value_delta", label: "Variação em R$", kind: "number" },
 ];
 
+const NO_PRODUCTS: Product[] = [];
+
 export default function Inventory() {
-  const [products, setProducts] = useState<Product[]>([]);
-  const [rows, setRows] = useState<Page<Movement> | null>(null);
-  // histórico: paginado, então busca, filtros e ordem vão ao servidor (spec 027)
+  // histórico: paginado, então busca, filtros e ordem vão ao servidor (spec 027); só a última resposta entra
+  // (spec 049)
   const q = useListQuery({ direction: "", date_from: "", date_to: "" });
+  const productsQuery = useLoad<Product[]>("products:all", (signal) => allProducts(signal));
+  const rowsQuery = useApi<Page<Movement>>(`movements?${q.queryString}`);
+  const products = productsQuery.data ?? NO_PRODUCTS;
+  const rows = rowsQuery.data;
   // posição atual: todos os produtos já estão carregados, então busca e ordem acontecem na tela
   const position = useClientList(products, {
     texts: (p) => [p.name, p.sku, p.category_name, p.brand, p.model],
@@ -86,18 +92,8 @@ export default function Inventory() {
   // custo da entrada já vem do cadastro (peça 3D: o custo de produção calculado); dá para trocar
   const [custo, setCusto] = useState("");
   const [motivo, setMotivo] = useState("");
-  const loadProducts = useCallback(() => {
-    allProducts()
-      .then(setProducts)
-      .catch((e) => setError(e.message));
-  }, []);
-  const loadMovements = useCallback(() => {
-    api<Page<Movement>>(`movements?${q.queryString}`)
-      .then(setRows)
-      .catch((e) => setError(e.message));
-  }, [q.queryString]);
-  useEffect(loadProducts, [loadProducts]);
-  useEffect(loadMovements, [loadMovements]);
+  const { reload: loadProducts } = productsQuery;
+  const { reload: loadMovements } = rowsQuery;
   const load = useCallback(() => {
     loadProducts();
     loadMovements();
@@ -112,7 +108,7 @@ export default function Inventory() {
           ajustes de inventário. Vendas baixam o estoque automaticamente.
         </>}
       />
-      <ErrorMessage message={error} />
+      <ErrorMessage message={error || productsQuery.error || rowsQuery.error} />
       {notice && (
         <p role="status" className="text-success mb-4">
           {notice}

@@ -4,7 +4,6 @@ import { api } from "@/shared/api/client";
 import { type Page } from "@/shared/api/types";
 import { Button } from "@/shared/ui/button";
 import { Card } from "@/shared/ui/card";
-import { Input } from "@/shared/ui/input";
 import { ErrorMessage, Empty } from "@/shared/components/feedback";
 import { FormActions } from "@/shared/components/form-actions";
 import { PageHeader } from "@/shared/components/page-header";

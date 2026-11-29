@@ -1,5 +1,6 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { useApi } from "@/shared/hooks/use-api";
 import { api } from "@/shared/api/client";
 import { type Category } from "@/features/catalog/types";
 import { type Page } from "@/shared/api/types";
@@ -9,9 +10,9 @@ import { FormActions } from "@/shared/components/form-actions";
 import { PageHeader } from "@/shared/components/page-header";
 import { ErrorMessage, Empty } from "@/shared/components/feedback";
 import { Field } from "@/shared/components/fields";
-import { useClientList, useListQuery } from "@/shared/hooks/use-list-query";
+import { useClientList } from "@/shared/hooks/use-list-query";
 import {
-  ClearFilters, DateRange, FilterSelect, ListToolbar, SearchBox, SortSelect,
+  ClearFilters, FilterSelect, ListToolbar, SearchBox, SortSelect,
 } from "@/shared/components/list-toolbar";
 import { SortableTh } from "@/shared/components/sortable-th";
 import { type SortColumn } from "@/shared/lib/list";
@@ -109,8 +110,10 @@ const columns: SortColumn[] = [
 ];
 
 export default function Categories() {
-  const [data, setData] = useState<Page<Category> | null>(null);
-  const [error, setError] = useState("");
+  // só a resposta da última chamada entra (spec 049)
+  const query = useApi<Page<Category>>("categories");
+  const data = query.data;
+  const error = query.error;
   const [editing, setEditing] = useState<Category | null | undefined>(undefined);
   const [viewing, setViewing] = useState<Category | null>(null);
   const list = useClientList(data?.results ?? null, {
@@ -126,13 +129,7 @@ export default function Categories() {
       active: (c) => c.active,
     },
   });
-  const load = useCallback(() => {
-    setError("");
-    api<Page<Category>>("categories")
-      .then(setData)
-      .catch((e) => setError(e.message));
-  }, []);
-  useEffect(load, [load]);
+  const load = query.reload;
   return (
     <>
       <PageHeader

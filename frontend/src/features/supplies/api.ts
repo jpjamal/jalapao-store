@@ -3,11 +3,11 @@ import { type Page } from "@/shared/api/types";
 import { type Supply } from "@/features/supplies/types";
 
 /* Todos os insumos, página a página (o backend entrega 100 por vez). */
-export async function allSupplies() {
+export async function allSupplies(signal?: AbortSignal) {
   const result: Supply[] = [];
   let page = 1;
   while (true) {
-    const data = await api<Page<Supply>>(`supplies?page=${page}`);
+    const data = await api<Page<Supply>>(`supplies?page=${page}`, { signal });
     result.push(...data.results);
     if (!data.next) return result;
     page++;

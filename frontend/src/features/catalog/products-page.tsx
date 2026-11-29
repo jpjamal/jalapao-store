@@ -1,5 +1,6 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { useApi, useLoad } from "@/shared/hooks/use-api";
 import { api } from "@/shared/api/client";
 import { brl } from "@/shared/lib/format";
 import { type Category, type Product, type Printing } from "@/features/catalog/types";
@@ -25,6 +26,8 @@ import { Field, MoneyField } from "@/shared/components/fields";
 import { StockQuantity, linhaDeEstoque } from "@/shared/components/stock-quantity";
 import { ListAction } from "@/shared/components/list-action";
 import { DetailDialog, DetailList, RowTitle, rowOpen } from "@/shared/components/detail-dialog";
+
+const NO_SUPPLIES: Supply[] = [];
 
 const defaults: Printing = {
   filament_price_kg: "115",
@@ -81,7 +84,9 @@ function ProductForm({
       refresh: false,
     })),
   );
-  const [supplies, setSupplies] = useState<Supply[]>([]);
+  // insumos para os componentes e a embalagem padrão; sem eles o formulário continua (lista vazia)
+  const suppliesQuery = useLoad<Supply[]>("supplies:all", (signal) => allSupplies(signal));
+  const supplies = suppliesQuery.data ?? NO_SUPPLIES;
   // embalagem padrão (spec 040)
   const [kit, setKit] = useState<KitLine[]>(() =>
     (product?.default_supplies || []).map((l) => ({
@@ -90,11 +95,6 @@ function ProductForm({
       quantity: String(l.quantity),
     })),
   );
-  useEffect(() => {
-    allSupplies()
-      .then(setSupplies)
-      .catch(() => setSupplies([]));
-  }, []);
   const withLines = lines.length > 0;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -355,25 +355,17 @@ const productColumns: SortColumn[] = [
 ];
 
 export default function Products() {
-  const [data, setData] = useState<Page<Product> | null>(null);
-  const [error, setError] = useState("");
-  // busca, filtros, ordem e página (spec 027): a ordem e os filtros valem para a lista inteira, no servidor
+  // busca, filtros, ordem e página (spec 027): a ordem e os filtros valem para a lista inteira, no servidor;
+  // só a resposta da última busca entra (spec 049)
   const q = useListQuery({ category: "", active: "", in_stock: "" });
+  const query = useApi<Page<Product>>(`products?${q.queryString}`);
+  const categoriesQuery = useApi<Page<Category>>("categories");
+  const data = query.data;
+  const categories = categoriesQuery.data?.results ?? null;
+  const error = query.error || categoriesQuery.error;
   const [editing, setEditing] = useState<Product | null | undefined>(undefined);
   const [viewing, setViewing] = useState<Product | null>(null);
-  const [categories, setCategories] = useState<Category[] | null>(null);
-  useEffect(() => {
-    api<Page<Category>>("categories")
-      .then((r) => setCategories(r.results))
-      .catch((e) => setError(e.message));
-  }, []);
-  const load = useCallback(() => {
-    setError("");
-    api<Page<Product>>(`products?${q.queryString}`)
-      .then(setData)
-      .catch((e) => setError(e.message));
-  }, [q.queryString]);
-  useEffect(load, [load]);
+  const load = query.reload;
   function productActions(p: Product, text: boolean) {
     return (
       <>

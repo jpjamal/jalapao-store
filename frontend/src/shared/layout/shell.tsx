@@ -99,22 +99,23 @@ export function Shell({
   username: string;
 }) {
   const path = usePathname();
-  const [open, setOpen] = useState(false);
+  // o menu do celular guarda em que página foi aberto: trocou de página, ele já está fechado
+  const [openAt, setOpenAt] = useState<string | null>(null);
+  const open = openAt === path;
+  const setOpen = (value: boolean) => setOpenAt(value ? path : null);
   const [error, setError] = useState("");
   const menuButton = useRef<HTMLButtonElement>(null);
   const drawer = useRef<HTMLDivElement>(null);
   const current = items.find((i) => isActive(path, i.href));
 
-  // Menu do celular: fecha ao trocar de página e com Esc, trava a rolagem do fundo e
-  // devolve o foco ao botão que abriu.
-  useEffect(() => setOpen(false), [path]);
+  // Menu do celular: fecha com Esc, trava a rolagem do fundo e devolve o foco ao botão que abriu.
   useEffect(() => {
     if (!open) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     drawer.current?.querySelector<HTMLElement>("a, button")?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") setOpenAt(null);
     };
     window.addEventListener("keydown", onKey);
     const button = menuButton.current;

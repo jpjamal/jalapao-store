@@ -3,17 +3,14 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { api } from "@/shared/api/client";
 import {
-  brl,
-  calcular,
-  horasTexto,
-  num,
-  type Entradas3D,
+  brl, calcular, horasTexto, type Entradas3D,
 } from "@/features/tools/lib/custo3d";
 import { FilamentLines, linesToCalc, type FilamentLine } from "@/features/catalog/components/filament-lines";
 import {
   ComponentLines, componentsPayload, componentsToCalc, type ComponentLine,
 } from "@/features/catalog/components/component-lines";
 import { allSupplies } from "@/features/supplies/api";
+import { useLoad } from "@/shared/hooks/use-api";
 import { type Supply } from "@/features/supplies/types";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
@@ -70,6 +67,8 @@ const paraApi = {
   margem: "markup_percent",
 } as const;
 
+const NO_SUPPLIES: Supply[] = [];
+
 export default function Impressao3D() {
   const [entradas, setEntradas] = useState<Entradas3D>(vazio);
   const [nome, setNome] = useState("");
@@ -77,21 +76,19 @@ export default function Impressao3D() {
   const [aviso, setAviso] = useState("");
   const [erro, setErro] = useState("");
   // filamentos cadastrados (spec 024): a peça pode ser multicolor, com uma linha por filamento
-  const [supplies, setSupplies] = useState<Supply[]>([]);
+  // sem insumos a calculadora continua (lista vazia); só a resposta da última chamada entra (spec 049)
+  const supplies = useLoad<Supply[]>("supplies:all", (signal) => allSupplies(signal)).data ?? NO_SUPPLIES;
   const [filLines, setFilLines] = useState<FilamentLine[]>([]);
   // componentes da peça (spec 041): LED, parafuso; somam no custo
   const [parts, setParts] = useState<ComponentLine[]>([]);
-  useEffect(() => {
-    allSupplies()
-      .then(setSupplies)
-      .catch(() => setSupplies([]));
-  }, []);
   const comLinhas = filLines.length > 0;
 
   // valores da impressora ficam guardados neste navegador; a peça não
   useEffect(() => {
     try {
       const cru = localStorage.getItem(CHAVE);
+      // lido depois de montar, para o HTML do servidor e o do navegador serem iguais
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- ver o comentário acima
       if (cru) setEntradas((e) => ({ ...e, ...JSON.parse(cru) }));
     } catch {
       /* navegador sem localStorage: segue com os padrões */

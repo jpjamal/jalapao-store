@@ -1,5 +1,6 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
+import { useApi } from "@/shared/hooks/use-api";
 import { api } from "@/shared/api/client";
 import { type SupplyCategory } from "@/features/supplies/types";
 import { type Page } from "@/shared/api/types";
@@ -8,9 +9,9 @@ import { Card } from "@/shared/ui/card";
 import { FormActions } from "@/shared/components/form-actions";
 import { ErrorMessage } from "@/shared/components/feedback";
 import { Field } from "@/shared/components/fields";
-import { useClientList, useListQuery } from "@/shared/hooks/use-list-query";
+import { useClientList } from "@/shared/hooks/use-list-query";
 import {
-  ClearFilters, DateRange, FilterSelect, ListToolbar, SearchBox, SortSelect,
+  ClearFilters, FilterSelect, ListToolbar, SearchBox, SortSelect,
 } from "@/shared/components/list-toolbar";
 import { SortableTh } from "@/shared/components/sortable-th";
 import { type SortColumn } from "@/shared/lib/list";
@@ -108,8 +109,10 @@ function CategoryForm({
 
 /* Cadastro das categorias de insumo, aberto dentro da tela de Insumos. */
 export function SupplyCategoriesPanel({ onChanged }: { onChanged: () => void }) {
-  const [rows, setRows] = useState<SupplyCategory[] | null>(null);
-  const [error, setError] = useState("");
+  // categorias: só a resposta da última chamada entra (spec 049)
+  const query = useApi<Page<SupplyCategory>>("supply-categories");
+  const rows = query.data?.results ?? null;
+  const error = query.error;
   const [editing, setEditing] = useState<SupplyCategory | null | undefined>(undefined);
   const [viewing, setViewing] = useState<SupplyCategory | null>(null);
   const list = useClientList(rows, {
@@ -127,13 +130,7 @@ export function SupplyCategoriesPanel({ onChanged }: { onChanged: () => void }) 
       active: (c) => c.active,
     },
   });
-  const load = useCallback(() => {
-    setError("");
-    api<Page<SupplyCategory>>("supply-categories")
-      .then((r) => setRows(r.results))
-      .catch((e) => setError(e.message));
-  }, []);
-  useEffect(load, [load]);
+  const load = query.reload;
   return (
     <Card className="mb-6">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-2">

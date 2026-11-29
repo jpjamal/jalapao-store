@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { Input } from "@/shared/ui/input";
 import { Card } from "@/shared/ui/card";
@@ -64,21 +64,18 @@ export default function CalculadoraRoas() {
   const pct = doCanal ? doCanal.pct : num(taxaPct);
   const fixa = doCanal ? doCanal.fixa : num(taxaFixa);
 
-  const r = useMemo(
-    () =>
-      calcularRoas({
-        custo: num(custo),
-        custosOperacao: num(operacao),
-        preco: num(preco),
-        taxaPct: pct,
-        taxaFixa: fixa,
-        impostosPct: num(impostos),
-        frete: num(frete),
-        rentabilidadePct: num(rentab),
-        gastoAtual: num(gasto),
-      }),
-    [custo, operacao, preco, pct, fixa, impostos, frete, rentab, gasto],
-  );
+  // conta barata: refeita a cada digitação, sem memorização manual (o React Compiler cuida, spec 049)
+  const r = calcularRoas({
+    custo: num(custo),
+    custosOperacao: num(operacao),
+    preco: num(preco),
+    taxaPct: pct,
+    taxaFixa: fixa,
+    impostosPct: num(impostos),
+    frete: num(frete),
+    rentabilidadePct: num(rentab),
+    gastoAtual: num(gasto),
+  });
 
   const vazio = !(num(preco) > 0);
   const semLucro = !vazio && r.lucro <= 0;

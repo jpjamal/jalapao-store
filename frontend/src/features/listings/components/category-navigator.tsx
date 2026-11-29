@@ -38,6 +38,9 @@ export function NavegadorCategorias({
 
   // rascunho aberto ou sugestão escolhida: posiciona a árvore na categoria
   useEffect(() => {
+    // posiciona a árvore do Mercado Livre na categoria vinda
+    // de fora (rascunho, sugestão); abrir() liga o "carregando" e também é chamada pelos cliques (spec 049)
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- ver o comentário acima
     if (!no || categoryId !== no.id) void abrir(categoryId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [categoryId]);

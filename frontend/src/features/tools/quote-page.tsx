@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Download, Plus, Printer, Trash2 } from "lucide-react";
 import { api, BASE } from "@/shared/api/client";
 import { type Page } from "@/shared/api/types";
+import { useLoad } from "@/shared/hooks/use-api";
 import { type Product } from "@/features/catalog/types";
 import { Input } from "@/shared/ui/input";
 import { Button } from "@/shared/ui/button";
@@ -47,10 +48,10 @@ function newLine(product: Product): Line {
   };
 }
 
-async function loadPrintProducts(): Promise<Product[]> {
+async function loadPrintProducts(signal: AbortSignal): Promise<Product[]> {
   const all: Product[] = [];
   for (let page = 1; page <= 10; page++) {
-    const r = await api<Page<Product>>(`products?active=true&ordering=name&page=${page}`);
+    const r = await api<Page<Product>>(`products?active=true&ordering=name&page=${page}`, { signal });
     all.push(...r.results);
     if (!r.next) break;
   }
@@ -58,7 +59,9 @@ async function loadPrintProducts(): Promise<Product[]> {
 }
 
 export default function Orcamento() {
-  const [products, setProducts] = useState<Product[] | null>(null);
+  // peças 3D ativas para o orçamento; só a resposta da última chamada entra (spec 049)
+  const productsQuery = useLoad<Product[]>("products:print", loadPrintProducts);
+  const products = productsQuery.data;
   const [error, setError] = useState("");
   const [lines, setLines] = useState<Line[]>([]);
   const [photos, setPhotos] = useState<Record<string, Photo | null>>({});
@@ -75,11 +78,6 @@ export default function Orcamento() {
   const [generating, setGenerating] = useState(false);
   const doc = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    loadPrintProducts()
-      .then(setProducts)
-      .catch((e) => setError((e as Error).message));
-  }, []);
 
   // a primeira foto de cada produto do orçamento, para ilustrar o item
   useEffect(() => {
@@ -220,7 +218,7 @@ export default function Orcamento() {
           </div>
         }
       />
-      <ErrorMessage message={error} />
+      <ErrorMessage message={error || productsQuery.error} />
 
       <Card className="mb-5">
         <h2>1. Produtos 3D</h2>

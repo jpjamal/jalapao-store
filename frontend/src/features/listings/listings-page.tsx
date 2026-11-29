@@ -124,6 +124,9 @@ export default function Anuncios() {
     setDrafts(draftsPage.results);
   }, []);
   useEffect(() => {
+    // produto vindo do atalho de Produtos (?product=); lido
+    // depois de montar para o HTML do servidor e o do navegador serem iguais (spec 049)
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- ver o comentário acima
     setProductId(new URLSearchParams(window.location.search).get("product") || "");
     load().catch((e) => setError((e as Error).message));
   }, [load]);
@@ -134,6 +137,9 @@ export default function Anuncios() {
     [drafts, productId, channel],
   );
   useEffect(() => {
+    // fotos do produto escolhido; o envio também mexe em
+    // `images`, então elas ficam em estado; resposta velha descartada por `active` (spec 049)
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- ver o comentário acima
     if (!productId) { setImages([]); return; }
     let active = true;
     api<Page<ProductImage>>(`product-images?product=${productId}`)
@@ -142,6 +148,9 @@ export default function Anuncios() {
     return () => { active = false; };
   }, [productId]);
   useEffect(() => {
+    // trocar produto ou canal recarrega o formulário com o
+    // rascunho salvo; refazer com `key` no formulário é refatoração maior, anotada na validação da spec 049
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- ver o comentário acima
     setTitle(draft?.title || "");
     setDescription(draft?.description || "");
     setPrice(draft?.price || "");

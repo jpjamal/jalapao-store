@@ -1,6 +1,7 @@
 "use client";
 import { MAX_AMOUNT } from "@/shared/lib/money";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { useApi } from "@/shared/hooks/use-api";
 import { api } from "@/shared/api/client";
 import { brl } from "@/shared/lib/format";
 import { brlGrama } from "@/features/supplies/api";
@@ -18,9 +19,9 @@ import { PageHeader } from "@/shared/components/page-header";
 import { Pagination } from "@/shared/components/pagination";
 import { ErrorMessage, Empty } from "@/shared/components/feedback";
 import { Field } from "@/shared/components/fields";
-import { useClientList, useListQuery } from "@/shared/hooks/use-list-query";
+import { useListQuery } from "@/shared/hooks/use-list-query";
 import {
-  ClearFilters, DateRange, FilterSelect, ListToolbar, SearchBox, SortSelect,
+  ClearFilters, FilterSelect, ListToolbar, SearchBox, SortSelect,
 } from "@/shared/components/list-toolbar";
 import { SortableTh } from "@/shared/components/sortable-th";
 import { type SortColumn } from "@/shared/lib/list";
@@ -207,13 +208,19 @@ const supplyColumns: SortColumn[] = [
   { key: "active", label: "Status", kind: "text" },
 ];
 
+const NO_MATERIALS: string[] = [];
+
 export default function Supplies() {
-  const [data, setData] = useState<Page<Supply> | null>(null);
-  const [categories, setCategories] = useState<SupplyCategory[] | null>(null);
-  const [materials, setMaterials] = useState<string[]>([]);
-  const [error, setError] = useState("");
-  // busca, filtros, ordem e página, no servidor (spec 027)
+  // busca, filtros, ordem e página, no servidor (spec 027); só a resposta da última busca entra (spec 049)
   const q = useListQuery({ category: "", active: "", in_stock: "" });
+  const query = useApi<Page<Supply>>(`supplies?${q.queryString}`);
+  const categoriesQuery = useApi<Page<SupplyCategory>>("supply-categories");
+  const materialsQuery = useApi<{ results: string[] }>("supplies/materials");
+  const data = query.data;
+  const categories = categoriesQuery.data?.results ?? null;
+  // sem a lista de materiais o campo continua aceitando texto livre: o erro dela não aparece
+  const materials = materialsQuery.data?.results ?? NO_MATERIALS;
+  const error = query.error || categoriesQuery.error;
   const [editing, setEditing] = useState<Supply | null | undefined>(undefined);
   const [viewing, setViewing] = useState<Supply | null>(null);
   const [showCategories, setShowCategories] = useState(false);
@@ -222,24 +229,8 @@ export default function Supplies() {
   const [action, setAction] = useState<{ kind: SupplyAction; supply: Supply } | undefined>(undefined);
   const [notice, setNotice] = useState("");
   const [historyKey, setHistoryKey] = useState(0);
-  const loadCategories = useCallback(() => {
-    api<Page<SupplyCategory>>("supply-categories")
-      .then((r) => setCategories(r.results))
-      .catch((e) => setError(e.message));
-  }, []);
-  useEffect(() => {
-    loadCategories();
-    api<{ results: string[] }>("supplies/materials")
-      .then((r) => setMaterials(r.results))
-      .catch(() => setMaterials([]));
-  }, [loadCategories]);
-  const load = useCallback(() => {
-    setError("");
-    api<Page<Supply>>(`supplies?${q.queryString}`)
-      .then(setData)
-      .catch((e) => setError(e.message));
-  }, [q.queryString]);
-  useEffect(load, [load]);
+  const loadCategories = categoriesQuery.reload;
+  const load = query.reload;
   function supplyActions(s: Supply, text: boolean) {
     return (
       <>

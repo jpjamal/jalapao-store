@@ -1,6 +1,7 @@
 "use client";
 import { MAX_AMOUNT } from "@/shared/lib/money";
 import { useCallback, useEffect, useState } from "react";
+import { useApi, useLoad } from "@/shared/hooks/use-api";
 import { api } from "@/shared/api/client";
 import { brl } from "@/shared/lib/format";
 import { type Page } from "@/shared/api/types";
@@ -76,18 +77,23 @@ const receiptColumns: SortColumn[] = [
   { key: "paid_at", label: "Pagamento", kind: "date" },
 ];
 
+const NO_PRODUCTS: Product[] = [];
+
 export default function Receipts() {
-  const [products, setProducts] = useState<Product[]>([]);
-  const [rows, setRows] = useState<Page<Receipt> | null>(null);
-  // busca, filtros, ordem e página do histórico, no servidor (spec 027)
+  // busca, filtros, ordem e página do histórico, no servidor (spec 027); só a última resposta entra (spec 049)
   const q = useListQuery({ kind: "", status: "", paid: "", date_from: "", date_to: "" });
+  const productsQuery = useLoad<Product[]>("products:all", (signal) => allProducts(signal));
+  const rowsQuery = useApi<Page<Receipt>>(`receipts?${q.queryString}`);
+  const products = productsQuery.data ?? NO_PRODUCTS;
+  const rows = rowsQuery.data;
   const [kind, setKind] = useState("purchase");
   const [productId, setProductId] = useState("");
   const [cost, setCost] = useState("");
   const [quantity, setQuantity] = useState("1");
   // produção dá baixa no filamento e nos componentes da peça (spec 041)
   const [consume, setConsume] = useState(true);
-  const [key, setKey] = useState("");
+  // chave da tentativa (idempotência): uma nova a cada entrada registrada
+  const [key, setKey] = useState(() => crypto.randomUUID());
   const willUse = kind === "production" ? composition(products.find((p) => p.id === productId), Number(quantity)) : [];
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -96,18 +102,8 @@ export default function Receipts() {
   const [paying, setPaying] = useState<Receipt[]>([]);
   const [viewing, setViewing] = useState<Receipt | null>(null);
   const [payError, setPayError] = useState("");
-  const loadProducts = useCallback(() => {
-    allProducts()
-      .then(setProducts)
-      .catch((e) => setError(e.message));
-  }, []);
-  const loadRows = useCallback(() => {
-    api<Page<Receipt>>(`receipts?${q.queryString}`)
-      .then(setRows)
-      .catch((e) => setError(e.message));
-  }, [q.queryString]);
-  useEffect(loadProducts, [loadProducts]);
-  useEffect(loadRows, [loadRows]);
+  const { reload: loadProducts } = productsQuery;
+  const { reload: loadRows } = rowsQuery;
   // o aviso fica no topo e a lista embaixo: depois de pagar, leva a tela até o aviso
   useEffect(() => {
     if (notice) document.getElementById("aviso-pagamento")?.scrollIntoView({ block: "center" });
@@ -118,7 +114,6 @@ export default function Receipts() {
     loadProducts();
     loadRows();
   }, [loadProducts, loadRows]);
-  useEffect(() => setKey(crypto.randomUUID()), []);
   async function confirmPay() {
     if (!paying.length) return;
     setBusy(true);
@@ -185,7 +180,7 @@ export default function Receipts() {
         title="Compras e produção"
         description="Cada entrada guarda seu próprio custo e atualiza a média do estoque. O histórico das vendas é preservado."
       />
-      <ErrorMessage message={error} />
+      <ErrorMessage message={error || productsQuery.error || rowsQuery.error} />
       {notice && (
         <p id="aviso-pagamento" role="status" className="text-success mb-4">
           {notice}

@@ -31,12 +31,18 @@ export function SaleLabelEditor({
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
-  latest.current = onChange;
+  // a leitura da etiqueta é assíncrona e avisa pelo onChange mais recente; o ref muda depois de renderizar (spec 049)
+  useEffect(() => {
+    latest.current = onChange;
+  });
 
   useEffect(() => {
     const zpl = value.zpl;
     const currentRun = ++run.current;
     if (!zpl) {
+      // o ZPL mudou: o estado da leitura (ocupado, erro, aviso) acompanha antes de ler de novo; leitura velha é
+      // ignorada pelo número da execução (`run`)
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- ver o comentário acima
       setBusy(false);
       onBusyChange?.(false);
       setError("");

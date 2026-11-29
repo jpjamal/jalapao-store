@@ -50,7 +50,8 @@ export function ProductPicker({
   const campoId = id || gerado;
   const listaId = `${campoId}-lista`;
 
-  const [texto, setTexto] = useState("");
+  // o que a pessoa está digitando; null = não está digitando, e o campo mostra o produto escolhido
+  const [digitado, setTexto] = useState<string | null>(null);
   const [aberto, setAberto] = useState(false);
   const [ativo, setAtivo] = useState(0);
   const caixa = useRef<HTMLDivElement>(null);
@@ -63,11 +64,9 @@ export function ProductPicker({
     [products, value],
   );
 
-  // quando a escolha muda de fora (edição, limpar formulário), o texto acompanha
-  useEffect(() => {
-    if (!aberto) setTexto(escolhido ? rotulo(escolhido) : "");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [escolhido, aberto]);
+  // fora da digitação o texto é o do produto escolhido: quando a escolha muda de fora (edição, limpar
+  // formulário), o campo acompanha sem copiar estado
+  const texto = digitado ?? (escolhido ? rotulo(escolhido) : "");
 
   const filtrados = useMemo(() => {
     const busca = semAcento(texto.trim());
@@ -92,17 +91,16 @@ export function ProductPicker({
     };
     document.addEventListener("mousedown", fora);
     return () => document.removeEventListener("mousedown", fora);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aberto, escolhido]);
 
   function fechar() {
     setAberto(false);
-    setTexto(escolhido ? rotulo(escolhido) : "");
+    setTexto(null);
   }
 
   function escolher(p: Product) {
     onChange(p.id, p);
-    setTexto(rotulo(p));
+    setTexto(null);
     setAberto(false);
   }
 
@@ -163,7 +161,7 @@ export function ProductPicker({
           // dá tempo do clique na opção acontecer antes de fechar
           setTimeout(() => {
             setAberto(false);
-            setTexto(escolhido ? rotulo(escolhido) : "");
+            setTexto(null);
           }, 150);
         }}
         className="w-full border border-input rounded-md bg-background p-[0.55rem]"

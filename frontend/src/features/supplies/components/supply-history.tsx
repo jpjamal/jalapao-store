@@ -1,20 +1,18 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { useLoad } from "@/shared/hooks/use-api";
 import { api } from "@/shared/api/client";
 import { brl } from "@/shared/lib/format";
 import { type SupplyMovement, type SupplyReceipt } from "@/features/supplies/types";
 import { type Page } from "@/shared/api/types";
-import { Button } from "@/shared/ui/button";
 import { Card } from "@/shared/ui/card";
-import { FormActions } from "@/shared/components/form-actions";
 import { ConfirmDialog } from "@/shared/components/confirm-dialog";
 import { PayDialogBody, PaySelectionBar, SelectBox } from "@/shared/components/pay-selection";
 import { useSelection } from "@/shared/hooks/use-selection";
 import { payInOrder } from "@/shared/lib/pay";
 import { Pagination } from "@/shared/components/pagination";
 import { ErrorMessage, Empty } from "@/shared/components/feedback";
-import { Field } from "@/shared/components/fields";
-import { useClientList, useListQuery } from "@/shared/hooks/use-list-query";
+import { useListQuery } from "@/shared/hooks/use-list-query";
 import {
   ClearFilters, DateRange, FilterSelect, ListToolbar, SearchBox, SortSelect,
 } from "@/shared/components/list-toolbar";
@@ -44,11 +42,20 @@ const dateBr = (iso: string) => iso.split("T")[0].split("-").reverse().join("/")
 
 /* Segunda aba de Insumos: compras (pagar e cancelar) e o razão de todas as mudanças de saldo. */
 export function SupplyHistory({ refreshKey, onChanged }: { refreshKey: number; onChanged: () => void }) {
-  const [receipts, setReceipts] = useState<Page<SupplyReceipt> | null>(null);
-  const [movements, setMovements] = useState<Page<SupplyMovement> | null>(null);
-  // cada lista tem a sua busca, filtros, ordem e página, no servidor (spec 027)
+  // cada lista tem a sua busca, filtros, ordem e página, no servidor (spec 027); só a última resposta entra
+  // (spec 049). refreshKey: o cadastro mexeu no saldo (compra, baixa, ajuste) e esta aba recarrega ao abrir.
   const rq = useListQuery({ status: "", paid: "", date_from: "", date_to: "" });
   const mq = useListQuery({ direction: "", date_from: "", date_to: "" });
+  const receiptsPath = `supply-receipts?${rq.queryString}`;
+  const movementsPath = `supply-movements?${mq.queryString}`;
+  const receiptsQuery = useLoad<Page<SupplyReceipt>>(`${receiptsPath}#${refreshKey}`, (signal) =>
+    api<Page<SupplyReceipt>>(receiptsPath, { signal }),
+  );
+  const movementsQuery = useLoad<Page<SupplyMovement>>(`${movementsPath}#${refreshKey}`, (signal) =>
+    api<Page<SupplyMovement>>(movementsPath, { signal }),
+  );
+  const receipts = receiptsQuery.data;
+  const movements = movementsQuery.data;
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -61,25 +68,12 @@ export function SupplyHistory({ refreshKey, onChanged }: { refreshKey: number; o
   const payable = (receipts?.results ?? []).filter(isPayable);
   const sel = useSelection(payable);
 
-  const loadReceipts = useCallback(() => {
-    api<Page<SupplyReceipt>>(`supply-receipts?${rq.queryString}`)
-      .then(setReceipts)
-      .catch((e) => setError(e.message));
-  }, [rq.queryString]);
-  const loadMovements = useCallback(() => {
-    api<Page<SupplyMovement>>(`supply-movements?${mq.queryString}`)
-      .then(setMovements)
-      .catch((e) => setError(e.message));
-  }, [mq.queryString]);
+  const { reload: reloadReceipts } = receiptsQuery;
+  const { reload: reloadMovements } = movementsQuery;
   const load = useCallback(() => {
-    loadReceipts();
-    loadMovements();
-  }, [loadReceipts, loadMovements]);
-  // refreshKey: o cadastro mexeu no saldo (compra, baixa, ajuste) e esta aba recarrega ao abrir
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(loadReceipts, [loadReceipts, refreshKey]);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(loadMovements, [loadMovements, refreshKey]);
+    reloadReceipts();
+    reloadMovements();
+  }, [reloadReceipts, reloadMovements]);
   // o aviso fica no topo e a lista embaixo: depois de pagar, leva a tela até o aviso
   useEffect(() => {
     if (notice) document.getElementById("aviso-pagamento")?.scrollIntoView({ block: "center" });
@@ -144,7 +138,7 @@ export function SupplyHistory({ refreshKey, onChanged }: { refreshKey: number; o
 
   return (
     <>
-      <ErrorMessage message={error} />
+      <ErrorMessage message={error || receiptsQuery.error || movementsQuery.error} />
       {notice && (
         <p id="aviso-pagamento" role="status" className="border border-[var(--success)] text-[var(--success)] rounded-md p-3 mb-4">
           {notice}

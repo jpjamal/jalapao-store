@@ -1,5 +1,6 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
+import { useApi } from "@/shared/hooks/use-api";
 import { api } from "@/shared/api/client";
 import { type CashCategory } from "@/features/finance/types";
 import { type Page } from "@/shared/api/types";
@@ -112,8 +113,10 @@ function CategoryForm({
 /* Cadastro das categorias do Caixa, aberto dentro da tela do Caixa (spec 026). As categorias do
    sistema aparecem, mas só os lançamentos automáticos as usam e elas não se editam. */
 export function CashCategoriesPanel({ onChanged }: { onChanged: () => void }) {
-  const [rows, setRows] = useState<CashCategory[] | null>(null);
-  const [error, setError] = useState("");
+  // categorias: só a resposta da última chamada entra (spec 049)
+  const query = useApi<Page<CashCategory>>("cash-categories");
+  const rows = query.data?.results ?? null;
+  const error = query.error;
   const [editing, setEditing] = useState<CashCategory | null | undefined>(undefined);
   const [viewing, setViewing] = useState<CashCategory | null>(null);
   const list = useClientList(rows, {
@@ -131,13 +134,7 @@ export function CashCategoriesPanel({ onChanged }: { onChanged: () => void }) {
       active: (c) => c.active,
     },
   });
-  const load = useCallback(() => {
-    setError("");
-    api<Page<CashCategory>>("cash-categories")
-      .then((r) => setRows(r.results))
-      .catch((e) => setError(e.message));
-  }, []);
-  useEffect(load, [load]);
+  const load = query.reload;
   return (
     <Card className="mb-6">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
@@ -168,7 +165,7 @@ export function CashCategoriesPanel({ onChanged }: { onChanged: () => void }) {
         </DetailDialog>
       )}
       <p className="text-sm text-muted-foreground mb-4">
-        Categoria não se apaga: desative para tirá-la da lista de escolha. As marcadas como "do sistema" são
+        Categoria não se apaga: desative para tirá-la da lista de escolha. As marcadas como &ldquo;do sistema&rdquo; são
         usadas sozinhas pelos lançamentos automáticos (vendas, compras, insumos e estornos).
       </p>
       <ErrorMessage message={error} />

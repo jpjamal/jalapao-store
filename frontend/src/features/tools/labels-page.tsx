@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Card } from "@/shared/ui/card";
@@ -59,7 +59,10 @@ export default function Etiquetas() {
   // a fila é assíncrona e precisa enxergar o estado mais recente
   const atuais = useRef<Etiqueta[]>([]);
   const cfgRef = useRef(cfg);
-  cfgRef.current = cfg;
+  // a fila lê a configuração mais recente; o ref é atualizado depois de renderizar, não durante (spec 049)
+  useEffect(() => {
+    cfgRef.current = cfg;
+  });
 
   const log = useCallback((txt: string) => {
     setRegistro((r) => `${r}\n${txt}`);

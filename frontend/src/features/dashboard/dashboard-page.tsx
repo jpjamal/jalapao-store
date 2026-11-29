@@ -1,7 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
 import Link from "next/link";
-import { api } from "@/shared/api/client";
+import { useApi } from "@/shared/hooks/use-api";
 import { brl } from "@/shared/lib/format";
 import { Card } from "@/shared/ui/card";
 import { ErrorMessage } from "@/shared/components/feedback";
@@ -100,13 +99,8 @@ function AvisoCertificado({ cert }: { cert: Certificate }) {
   );
 }
 export default function Dashboard() {
-  const [data, setData] = useState<Summary | null>(null);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    api<Summary>("dashboard")
-      .then(setData)
-      .catch((e) => setError(e.message));
-  }, []);
+  // só a resposta da última chamada entra (spec 049)
+  const { data, error } = useApi<Summary>("dashboard");
   return (
     <>
       <PageHeader

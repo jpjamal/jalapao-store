@@ -1,24 +1,27 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
+import { useApi } from "@/shared/hooks/use-api";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Card } from "@/shared/ui/card";
 import { api, BASE } from "@/shared/api/client";
+// o endereço não muda enquanto a tela de login está aberta: nada a assinar
+const semAssinatura = () => () => {};
+
 export default function Login() {
   const router = useRouter();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [emailOn, setEmailOn] = useState(false);
-  const [senhaNova, setSenhaNova] = useState(false);
-  useEffect(() => {
-    // "Esqueci minha senha" só aparece com o envio de e-mail ligado (spec 039)
-    api<{ email_configured: boolean }>("auth/resources")
-      .then((r) => setEmailOn(r.email_configured))
-      .catch(() => setEmailOn(false));
-    setSenhaNova(new URLSearchParams(window.location.search).get("senha") === "nova");
-  }, []);
+  // "Esqueci minha senha" só aparece com o envio de e-mail ligado (spec 039); erro aqui só esconde o link
+  const emailOn = useApi<{ email_configured: boolean }>("auth/resources").data?.email_configured ?? false;
+  // aviso depois de criar a senha nova (?senha=nova); no servidor não há endereço, então começa sem aviso
+  const senhaNova = useSyncExternalStore(
+    semAssinatura,
+    () => new URLSearchParams(window.location.search).get("senha") === "nova",
+    () => false,
+  );
   return (
     <main className="min-h-screen grid place-items-center p-6">
       <Card className="w-full max-w-md">

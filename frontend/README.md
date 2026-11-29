@@ -8,6 +8,31 @@ Desenvolvimento: definir BACKEND_URL=http://127.0.0.1:8000, APP_ORIGIN=http://lo
 COOKIE_SECURE=false; executar `npm run dev`. Abrir http://localhost:3000/jalapao-store.
 Produção standalone: Dockerfile copia `.next/standalone`, `.next/static` e public.
 
+## Qualidade (spec 049)
+
+| Comando | O que faz | No CI |
+|---|---|---|
+| `npm run lint` | ESLint com a configuração do Next 16 (`eslint.config.mjs`: Next, React, hooks e TypeScript) | sim |
+| `npm run typecheck` | `tsc --noEmit` | sim |
+| `npm test` | Vitest: contas das ferramentas, `shared/lib`, erros do cliente e o `useApi` (`src/**/*.test.ts`) | sim |
+| `npm run build` | build de produção | sim |
+| `npm run e2e` | Playwright, só local (abaixo) | não |
+
+**Dados nas telas:** `shared/hooks/use-api.ts`. `useApi(caminho)` e `useLoad(chave, função)` carregam, cancelam a
+chamada anterior e ignoram resposta velha (buscar rápido não mostra a lista de uma busca antiga). Expõem `data`,
+`error`, `loading` e `reload()`. Tela nova usa o hook, não `useEffect` com `.then(setState)`.
+
+**Ponta a ponta local (`e2e/`):** login, registrar venda, receber, cancelar e abrir cada tela do menu em 375 e
+1366 px sem erro no console nem rolagem lateral.
+
+1. Na raiz: `docker compose up -d --build` (app em http://localhost:8080/jalapao-store, banco local descartável).
+2. Um usuário de teste nesse banco local, com senha que só você conhece. Nunca escreva a senha em arquivo.
+3. Uma vez por máquina: `npx playwright install chromium`.
+4. Aqui: `E2E_USER=<usuário> E2E_PASSWORD=<senha> npm run e2e` (sem as variáveis, os testes são pulados).
+   `E2E_BASE_URL` troca o endereço.
+
+O teste cria um produto "E2E caneca …" com 3 unidades e uma venda `E2E-…` no banco local.
+
 ## Estrutura (spec 017)
 Organizado pelos mesmos contextos do backend — detalhes em ../docs/architecture.md.
 - `src/app/`: só rotas. Cada `page.tsx` tem uma linha que reexporta a tela da feature.
