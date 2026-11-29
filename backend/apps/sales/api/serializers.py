@@ -63,6 +63,12 @@ class SaleInput(LabelFields):
         return attrs
 
 
+class ReceiveInput(serializers.Serializer):
+    """Marcar como recebida (spec 044): `received_on` é o dia em que o dinheiro entrou; sem ele, hoje."""
+
+    received_on = serializers.DateField(required=False)
+
+
 class SaleLabelInput(serializers.Serializer):
     zpl = serializers.CharField(
         max_length=5_000_000,

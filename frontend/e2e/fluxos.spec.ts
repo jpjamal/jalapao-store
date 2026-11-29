@@ -63,6 +63,9 @@ test("login, registrar venda, receber e cancelar", async ({ page }) => {
   const linha = page.getByRole("row").filter({ hasText: referencia });
   await expect(linha).toHaveCount(1);
   await linha.getByRole("button", { name: "Marcar como recebida" }).click();
+  // a janela pergunta "Recebido em" (spec 044); hoje já vem preenchido
+  await expect(page.getByLabel("Recebido em")).toHaveValue(new Date().toLocaleDateString("en-CA"));
+  await page.getByRole("button", { name: "Confirmar recebimento" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Recebimento registrado." })).toBeVisible();
 
   page.once("dialog", (dialog) => dialog.accept());

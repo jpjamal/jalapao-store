@@ -8,6 +8,7 @@ import { allProducts } from "@/features/catalog/api";
 import { allSupplies } from "@/features/supplies/api";
 import { type Supply } from "@/features/supplies/types";
 import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
 import { ErrorMessage } from "@/shared/components/feedback";
 import { PageHeader } from "@/shared/components/page-header";
 import { ConfirmDialog } from "@/shared/components/confirm-dialog";
@@ -21,8 +22,11 @@ import { SaleLabelDialog } from "@/features/sales/components/sale-label-dialog";
 import { SaleForm } from "@/features/sales/components/sale-form";
 import { SalesList } from "@/features/sales/components/sales-list";
 import { SaleDetailDialog } from "@/features/sales/components/sale-detail-dialog";
+import { diaBr } from "@/features/sales/supply-kit";
 
 /* Vendas: a página junta o formulário, a lista e as janelas, e cuida das ações (spec 049). */
+
+const hoje = () => new Date().toLocaleDateString("en-CA");
 
 type Aux = { products: Product[]; supplies: Supply[]; suppliesError: string };
 const NO_AUX: Aux = { products: [], supplies: [], suppliesError: "" };
@@ -52,6 +56,10 @@ export default function Sales() {
   const [editing, setEditing] = useState<Sale | null>(null);
   const [labelSale, setLabelSale] = useState<Sale | null>(null);
   const [deleting, setDeleting] = useState<Sale | null>(null);
+  // "Marcar como recebida" pergunta o dia em que o dinheiro entrou (spec 044)
+  const [receiving, setReceiving] = useState<Sale | null>(null);
+  const [receivedOn, setReceivedOn] = useState("");
+  const [receiveError, setReceiveError] = useState("");
   const [deleteError, setDeleteError] = useState("");
   const deletingNow = useRef(false);
   const feedback = useRef<HTMLDivElement>(null);
@@ -77,17 +85,31 @@ export default function Sales() {
     feedback.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
-  async function action(id: string, kind: "receive" | "cancel") {
+  async function action(id: string, kind: "cancel") {
     if (kind === "cancel" && !window.confirm("Cancelar esta venda, repor o estoque e estornar eventual recebimento?"))
       return;
     setBusy(true);
     setError("");
     try {
       await api(`sales/${id}/${kind}`, { method: "POST", body: "{}" });
-      setNotice(kind === "receive" ? "Recebimento registrado." : "Venda cancelada e estoque reposto.");
+      setNotice("Venda cancelada e estoque reposto.");
       load();
     } catch (e) {
       setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function receive() {
+    if (!receiving) return;
+    setBusy(true);
+    setReceiveError("");
+    try {
+      await api(`sales/${receiving.id}/receive`, { method: "POST", body: JSON.stringify({ received_on: receivedOn }) });
+      setReceiving(null);
+      done(receivedOn === hoje() ? "Recebimento registrado." : `Recebimento registrado em ${diaBr(receivedOn)}.`);
+    } catch (e) {
+      setReceiveError((e as Error).message);
     } finally {
       setBusy(false);
     }
@@ -105,7 +127,7 @@ export default function Sales() {
             }} />
             {!s.received_at && (
               <ListAction showText={text} kind="receive" label="Marcar como recebida" variant="default"
-                disabled={busy} onClick={() => action(s.id, "receive")} />
+                disabled={busy} onClick={() => { setReceivedOn(hoje()); setReceiveError(""); setReceiving(s); }} />
             )}
             <ListAction showText={text} kind="cancel" label="Cancelar venda" disabled={busy}
               onClick={() => action(s.id, "cancel")} />
@@ -151,6 +173,14 @@ export default function Sales() {
         setLabelSale(null);
         done("Etiqueta salva na venda. Ela pode ser gerada novamente pelo histórico.");
       }} />}
+      <ConfirmDialog open={!!receiving} title="Marcar como recebida?" confirmLabel="Confirmar recebimento"
+        busy={busy} error={receiveError} onCancel={() => setReceiving(null)} onConfirm={receive}>
+        <p>{receiving?.reference || "Venda selecionada"} · líquido {brl(receiving?.net || "0")}</p>
+        <p className="mt-2 text-sm text-muted-foreground">O líquido entra no Caixa com a data abaixo.</p>
+        <label htmlFor="received_on" className="mt-3 block">Recebido em</label>
+        <Input id="received_on" type="date" required value={receivedOn}
+          min={receiving?.sold_on} max={hoje()} onChange={(e) => setReceivedOn(e.target.value)} />
+      </ConfirmDialog>
       <ConfirmDialog open={!!deleting} title="Excluir venda?" confirmLabel="Excluir venda"
         busy={busy} error={deleteError} onCancel={() => setDeleting(null)} onConfirm={async () => {
           if (!deleting || deletingNow.current) return;

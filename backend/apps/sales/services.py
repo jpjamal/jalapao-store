@@ -129,18 +129,31 @@ def save_sale_label(*, sale_id, data, actor):
     return label
 
 
+def receipt_day(sale):
+    """Dia em que o dinheiro da venda entrou no Caixa (spec 044): a data do lançamento de recebimento, que pode ser
+    anterior ao clique; venda de líquido zero não tem lançamento e vale o dia do clique."""
+    entry = CashEntry.objects.filter(sale=sale, description="Recebimento de venda").order_by("created_at").first()
+    return entry.occurred_on if entry else timezone.localdate(sale.received_at)
+
+
 @transaction.atomic
-def receive_sale(*, sale_id, actor):
+def receive_sale(*, sale_id, actor, received_on=None):
     sale = Sale.objects.select_for_update().get(pk=sale_id)
     if sale.status == "cancelled":
         raise ValidationError({"status": "Venda cancelada não pode ser recebida."})
     if not sale.received_at:
+        # "Recebido em" (spec 044): o dinheiro pode ter caído antes do clique; não no futuro nem antes da venda
+        received_on = received_on or timezone.localdate()
+        if received_on > timezone.localdate():
+            raise ValidationError({"received_on": "O recebimento não pode ter data futura."})
+        if received_on < sale.sold_on:
+            raise ValidationError({"received_on": "O recebimento não pode ser antes da data da venda."})
         if sale.net > 0:
             CashEntry.objects.create(
                 direction="in",
                 amount=sale.net,
                 description="Recebimento de venda",
-                occurred_on=timezone.localdate(),
+                occurred_on=received_on,
                 sale=sale,
                 actor=actor,
             )
@@ -296,6 +309,9 @@ def edit_sale(*, sale_id, data, actor):
     if "sold_on" in data:
         if data["sold_on"] > timezone.localdate():
             raise ValidationError({"sold_on": "A data da venda não pode ser futura."})
+        # venda recebida não pode ter data depois do recebimento (spec 044)
+        if sale.received_at and data["sold_on"] > receipt_day(sale):
+            raise ValidationError({"sold_on": "A data da venda não pode ser depois do recebimento."})
         sale.sold_on = data["sold_on"]
     for field in ("channel", "reference", "discount", "platform_fee", "shipping_cost"):
         if field in data:

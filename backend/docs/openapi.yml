@@ -2234,6 +2234,17 @@ paths:
         required: true
       tags:
       - sales
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReceiveInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReceiveInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReceiveInput'
       security:
       - jwtAuth: []
       responses:
@@ -5067,6 +5078,14 @@ components:
       description: |-
         * `purchase` - Compra
         * `production` - Produção
+    ReceiveInput:
+      type: object
+      description: 'Marcar como recebida (spec 044): `received_on` é o dia em que
+        o dinheiro entrou; sem ele, hoje.'
+      properties:
+        received_on:
+          type: string
+          format: date
     ResetLinkOk:
       type: object
       properties:

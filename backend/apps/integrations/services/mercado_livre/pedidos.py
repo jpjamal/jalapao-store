@@ -11,7 +11,7 @@ por canal) e a chave de idempotência é derivada dele.
 """
 
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
@@ -164,6 +164,18 @@ def previa(dias=30):
     return linhas
 
 
+def dia_do_pedido(texto):
+    """Dia do pedido no fuso da loja (spec 044). O Mercado Livre manda data e hora com fuso
+    ("2026-11-14T23:30:00.000-04:00"); sem data, ou ilegível, vale hoje."""
+    try:
+        quando = datetime.fromisoformat(str(texto).replace("Z", "+00:00"))
+    except ValueError:
+        return timezone.localdate()
+    if timezone.is_naive(quando):
+        return quando.date()
+    return timezone.localtime(quando).date()
+
+
 def importar(order_ids, *, actor):
     """Cria as vendas dos pedidos pagos e cancela as dos pedidos cancelados. Cada pedido é
     buscado de novo no Mercado Livre: os números vêm de lá, não da tela."""
@@ -195,6 +207,8 @@ def importar(order_ids, *, actor):
                         "platform_fee": lido["taxa"],
                         "shipping_cost": lido["frete"] or Decimal("0.00"),
                         "items": list(agrupado.values()),
+                        # dia do pedido no Mercado Livre, no fuso da loja (spec 044)
+                        "sold_on": dia_do_pedido(lido["data"]),
                     }, actor=actor)
                     venda.external_id = order_id
                     venda.external_channel = CANAL

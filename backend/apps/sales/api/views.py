@@ -8,6 +8,7 @@ from apps.sales.api.filters import SaleFilter
 from apps.sales.api.serializers import (
     SaleEditInput,
     SaleInput,
+    ReceiveInput,
     SaleLabelInput,
     SaleLabelSerializer,
     SaleSerializer,
@@ -72,11 +73,17 @@ class SaleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
         ):
             raise PermissionDenied("Sem permissão para movimentar venda, estoque e caixa.")
 
-    @extend_schema(request=None, responses=SaleSerializer)
+    @extend_schema(request=ReceiveInput, responses=SaleSerializer)
     @action(detail=True, methods=["post"])
     def receive(self, request, pk=None):
         self._change_permission()
-        return Response(SaleSerializer(receive_sale(sale_id=self.get_object().id, actor=request.user)).data)
+        serializer = ReceiveInput(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        sale = receive_sale(
+            sale_id=self.get_object().id, actor=request.user,
+            received_on=serializer.validated_data.get("received_on"),
+        )
+        return Response(SaleSerializer(sale).data)
 
     @extend_schema(request=None, responses=SaleSerializer)
     @action(detail=True, methods=["post"])
