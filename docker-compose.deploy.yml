@@ -62,6 +62,8 @@ services:
       URL_PUBLICA: https://jpsys.duckdns.org/jalapao-store
       # e-mail do usuário jpmorais, preenchido pelo deploy só se estiver em branco (definir_emails)
       JPMORAIS_EMAIL: ${JPMORAIS_EMAIL:-}
+      # nível do log dos apps da loja (spec 050): INFO por padrão; DEBUG só para investigar e depois voltar
+      DJANGO_LOG_LEVEL: ${DJANGO_LOG_LEVEL:-INFO}
     volumes:
       - './dados:/legacy:ro'
       # certificado do IP, do certbot central, só para avisar no painel antes de vencer

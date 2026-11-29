@@ -168,3 +168,20 @@ DEFAULT_FROM_EMAIL = f"Jalapão Store <{EMAIL_HOST_USER or 'nao-responda@localho
 # True só em desenvolvimento e testes: o e-mail vai para o console/memória, sem SMTP.
 EMAIL_SEM_SMTP = False
 URL_PUBLICA = os.getenv("URL_PUBLICA", "http://localhost:3000/jalapao-store").rstrip("/")
+
+# Logs na saída padrão do container (spec 050): `docker compose logs backend` mostra uma linha por evento, com data,
+# nível, origem e mensagem. Apps da loja em INFO (ou `DJANGO_LOG_LEVEL`), o resto em WARNING; erro 500 sai com o
+# traceback por `django.request`. Nada sensível no log: as mensagens são `evento chave=valor` com id, nunca o dado.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"simples": {"format": "%(asctime)s %(levelname)s %(name)s %(message)s"}},
+    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "simples"}},
+    "root": {"level": "WARNING", "handlers": ["console"]},
+    "loggers": {
+        "apps": {"level": os.getenv("DJANGO_LOG_LEVEL", "INFO"), "handlers": ["console"], "propagate": False},
+        # o Django vem em INFO por padrão; aqui fica em WARNING, como o resto
+        "django": {"level": "WARNING", "handlers": ["console"], "propagate": False},
+        "django.request": {"level": "ERROR", "handlers": ["console"], "propagate": False},
+    },
+}

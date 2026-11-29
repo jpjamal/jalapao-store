@@ -118,6 +118,18 @@ Na pasta ~/jalapao-store, usar:
 `docker compose -f docker-compose.deploy.yml --env-file .env.production --env-file .env.backend --env-file ~/traefikproxy/.env.silo.jalapao-store --env-file .env.marketplace`
 seguido de `ps`, `logs --tail 100 jalapao-backend`, `logs --tail 100 jalapao-frontend`, etc.
 Logs do proxy e do certificado ficam no traefikproxy (`logs traefik`, `logs certbot`).
+
+### Logs do backend (spec 050)
+`logs --tail 200 jalapao-backend` mostra uma linha por evento: `data nível origem mensagem`. O que procurar:
+- **Erro 500** ("Resposta inválida do servidor" na tela): linha `ERROR django.request Internal Server Error: /api/v1/...`
+  seguida do traceback, com o arquivo e a linha que falharam.
+- **Avisos da loja** (`apps.*`, nível INFO): `senha.pedido_sem_envio`, `senha.pedido_limite usuario_id=…`,
+  `senha.redefinida usuario_id=…`, `email.enviado|desligado|falhou motivo=…` e os avisos do Mercado Livre.
+- As linhas de acesso do gunicorn (rota e código) vêm junto.
+
+O nível dos apps é `DJANGO_LOG_LEVEL` (padrão `INFO`; `DEBUG` só para investigar e voltar). O resto do Django fica em
+`WARNING`. Nada sensível vai para o log: as mensagens levam id e motivo, nunca senha, token, chave, ZPL ou dado de
+cliente.
 Se `.env.marketplace` ainda não existir, omita apenas essa opção; o script `infra/deploy.sh`
 faz isso automaticamente.
 Backup: `exec -T jalapao-db pg_dump -U jalapao -d jalapao -Fc > backup.dump` em diretório privado.

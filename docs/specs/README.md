@@ -56,7 +56,7 @@ foi feito e o que falta) → `validation.md` (evidência). Regras em
 | [047](047-telas-por-tamanho/spec.md) | Filtros recolhidos no celular, tabelas que cabem no tablet e Estoque mais curto | implementar |
 | [048](048-previa-da-venda/spec.md) | Prévia do líquido e do lucro antes de confirmar a venda, com aviso de preço zero ou abaixo do custo | implementar |
 | [049](049-qualidade-do-frontend/spec.md) | Testes e ESLint no frontend, resposta antiga descartada e tela de vendas dividida | implementada; ponta a ponta só fecha depois da 046 (cartão da Visão geral) |
-| [050](050-logs-do-backend/spec.md) | Logs do backend no container, sem dado sensível | implementar |
+| [050](050-logs-do-backend/spec.md) | Logs do backend no container, sem dado sensível | implementada; conferir o log de produção depois do deploy |
 | [051](051-fluxos-entre-telas/spec.md) | Um caminho só por tarefa: ajuste de estoque sem compra/produção, categorias em Produtos, "Nova venda" global, atalhos | item 1 (ajuste de estoque) implementado; o resto depois da 048 |
 | [052](052-aparencia-e-padroes-visuais/spec.md) | Fontes iguais em todo aparelho, escala de texto, ajuda recolhida, selos, vazios, esqueletos e miniaturas | implementar |
 | [053](053-graficos-nas-telas/spec.md) | Gráficos nas ferramentas (para onde vai o preço), no Caixa e na janela do produto | implementar (depois da 045) |
