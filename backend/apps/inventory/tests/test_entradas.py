@@ -64,8 +64,8 @@ class ReceiptTests(TestCase):
         stock.refresh_from_db()
         self.assertEqual((stock.quantity, stock.value), (22, Decimal(300)))
         report = self.client.get("/api/v1/dashboard/").json()
-        self.assertEqual(Decimal(report["stock_value"]), 300)
-        self.assertEqual(Decimal(report["cash_balance"]), 0)
+        self.assertEqual(Decimal(report["today"]["stock_value"]), 300)
+        self.assertEqual(Decimal(report["today"]["cash_balance"]), 0)
 
     def test_rounding_conserves_cents_and_empty_stock(self):
         self.buy(1, "0.01")

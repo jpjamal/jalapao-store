@@ -148,8 +148,8 @@ class StoreTests(TestCase):
         with self.assertRaises(ValidationError):
             receive_sale(sale_id=sale.id, actor=self.user)
         report = self.client.get("/api/v1/dashboard/").json()
-        self.assertEqual(Decimal(report["cash_balance"]), 0)
-        self.assertEqual(Decimal(report["gross"]), 0)
+        self.assertEqual(Decimal(report["today"]["cash_balance"]), 0)  # spec 045: situação de hoje
+        self.assertEqual(Decimal(report["metrics"]["current"]["gross"]), 0)
 
     def test_api_validates_prices_quantities_and_cash(self):
         bad = self.client.post(

@@ -191,6 +191,13 @@ As specs anteriores à 017 citam os caminhos da época; a tabela acima faz a pon
 | A receber | Líquido das vendas confirmadas não recebidas |
 | Caixa | Entradas efetivas − saídas efetivas, incluindo estornos |
 | Resultado do negócio | Lucro real + entradas manuais que contam − saídas manuais que contam − compras de insumo pagas (menos estornos) das categorias de insumo que contam como despesa (spec 026); ver [caixa](caixa.md) |
+| Período do painel (spec 045) | Vendas confirmadas e não excluídas pela **data da venda**; "Este mês" vai do dia 1 até hoje. O **período anterior** tem o mesmo número de dias e termina no dia antes do início (este mês até o dia 29 compara com os 29 dias anteriores) |
+| Margem | Lucro previsto ÷ faturamento do período, em %; a variação é em **p.p.** (pontos percentuais) |
+| Ticket médio | Faturamento ÷ quantidade de vendas do período |
+| Variação | (atual − anterior) ÷ anterior, em %; sem venda no anterior (ou lucro anterior ≤ 0), não há variação |
+| Lucro por produto | Preço × quantidade − custo do item, antes de desconto, taxas, frete e insumos da venda (não há rateio) |
+
+As contas do painel ficam em `apps/common/services/dashboard.py`; a view só junta e a tela só desenha.
 
 Fluxo de caixa manual não altera automaticamente lucro de vendas. Compra/produção de
 estoque é registrada como entrada e movimento; pagar uma compra gera saída de caixa uma vez.

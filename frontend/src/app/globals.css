@@ -16,6 +16,10 @@
   --success: #4d6b2f;
   --cerrado: #c8670f;
   --logo-background: #f7f2ea;
+  /* gráficos (spec 045): faturamento e lucro. Medidos no verificador de paleta contra o cartão: 3,83 e 7,67:1,
+     distintos para daltonismo e em escala de cinza (luminância 2,01:1) */
+  --chart-1: #c8670f;
+  --chart-2: #3d5a2a;
   --font-display: "Bahnschrift", "Franklin Gothic Medium", Arial, sans-serif;
   --font-body: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
   --font-data: "Consolas", ui-monospace, monospace;
@@ -35,6 +39,9 @@
     --ring: #de8a2b;
     --destructive: #e07a5a;
     --success: #9dbb6a;
+    /* gráficos no escuro: 6,53 e 9,58:1 contra o cartão, distintos para daltonismo (spec 045) */
+    --chart-1: #de8a2b;
+    --chart-2: #a9c98a;
   }
 }
 @theme inline {

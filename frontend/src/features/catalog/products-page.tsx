@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useApi, useLoad } from "@/shared/hooks/use-api";
 import { api } from "@/shared/api/client";
 import { brl } from "@/shared/lib/format";
@@ -354,6 +354,9 @@ const productColumns: SortColumn[] = [
   { key: "active", label: "Status", kind: "text" },
 ];
 
+// o endereço não muda enquanto a tela está aberta: nada a assinar
+const semAssinatura = () => () => {};
+
 export default function Products() {
   // busca, filtros, ordem e página (spec 027): a ordem e os filtros valem para a lista inteira, no servidor;
   // só a resposta da última busca entra (spec 049)
@@ -364,7 +367,12 @@ export default function Products() {
   const categories = categoriesQuery.data?.results ?? null;
   const error = query.error || categoriesQuery.error;
   const [editing, setEditing] = useState<Product | null | undefined>(undefined);
-  const [viewing, setViewing] = useState<Product | null>(null);
+  const [picked, setViewing] = useState<Product | null>(null);
+  // atalho de outra tela (painel, spec 045): /produtos?ver=<id> abre a janela do produto
+  const linkedId = useSyncExternalStore(semAssinatura, () => new URLSearchParams(window.location.search).get("ver"), () => null);
+  const linked = useApi<Product>(linkedId ? `products/${linkedId}` : null);
+  const [linkClosed, setLinkClosed] = useState(false);
+  const viewing = picked ?? (linkClosed ? null : linked.data);
   const load = query.reload;
   function productActions(p: Product, text: boolean) {
     return (
@@ -386,7 +394,7 @@ export default function Products() {
         <DetailDialog
           title={viewing.name}
           subtitle={[viewing.sku, viewing.gtin].filter(Boolean).join(" · ")}
-          onClose={() => setViewing(null)}
+          onClose={() => { setViewing(null); setLinkClosed(true); }}
           actions={productActions(viewing, true)}
         >
           <DetailList

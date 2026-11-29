@@ -56,3 +56,8 @@
 - Anúncios: o formulário recarregado por efeito daria lugar a `key` no componente; refatoração maior, com conta do
   Mercado Livre para testar.
 - O cartão de saldo da Visão geral estoura com número grande (spec 046).
+
+## Depois da spec 045 (29/11/2026)
+
+O painel novo quebra o número grande dentro do cartão. O teste de ponta a ponta passou **inteiro, 3 de 3**, inclusive
+a Visão geral em 375 e 1366 px. O 049-C6 fica ok.

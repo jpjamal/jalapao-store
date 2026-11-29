@@ -1,200 +1,178 @@
 "use client";
+import { Suspense } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useApi } from "@/shared/hooks/use-api";
 import { brl } from "@/shared/lib/format";
 import { Card } from "@/shared/ui/card";
 import { ErrorMessage } from "@/shared/components/feedback";
 import { PageHeader } from "@/shared/components/page-header";
-type Certificate = {
-  expires_at: string;
-  days_left: number;
-  alert: boolean;
-} | null;
-type AuthorizationAlert = {
-  channel: string;
-  channel_label: string;
-  name: string;
-  days_left: number;
-  expires_at: string;
-};
-type Summary = {
-  stock_value: string;
-  gross: string;
-  profit: string;
-  realized_profit: string;
-  business_result: string;
-  unclassified_count: number;
-  receivable: string;
-  cash_balance: string;
-  product_count: number;
-  certificate?: Certificate;
-  authorization_alerts?: AuthorizationAlert[];
-};
+import { type Dashboard as Painel } from "@/features/dashboard/types";
+import { AvisoAutorizacao, AvisoCertificado } from "@/features/dashboard/components/alerts";
+import { PeriodPicker } from "@/features/dashboard/components/period-picker";
+import { KpiCard } from "@/features/dashboard/components/kpi-card";
+import { ChartCard } from "@/features/dashboard/components/chart-card";
+import { BarList } from "@/features/dashboard/components/bar-list";
+import { AttentionList } from "@/features/dashboard/components/attention-list";
+import {
+  channelSummary, diaBr, monthLabel, monthlySummary, percent, productsSummary, variationText,
+} from "@/features/dashboard/lib";
 
-/* A autorização de uma loja de marketplace vence calada: o token renova normalmente até o
-   dia em que não renova mais, e a sincronia simplesmente para. Aviso antes, no painel. */
-function AvisoAutorizacao({ avisos }: { avisos: AuthorizationAlert[] }) {
-  if (!avisos.length) return null;
+/* Visão geral (spec 045): avisos; o período escolhido, com comparação e gráficos; e a situação de hoje. As contas
+   vêm prontas da API; a tela só desenha. O gráfico mensal carrega à parte, para não pesar a primeira tela. */
+const MonthlyChart = dynamic(() => import("@/features/dashboard/components/monthly-chart"), {
+  ssr: false,
+  loading: () => <p role="status" className="h-64 sm:h-72">Carregando gráfico…</p>,
+});
+
+function Tabela({ head, rows }: { head: string[]; rows: (string | number)[][] }) {
   return (
-    <div
-      role="alert"
-      className="border border-destructive text-destructive rounded-md p-4 mb-6"
-    >
-      <b>Autorização de marketplace perto de vencer.</b>
-      <ul className="list-disc pl-5 mt-2 space-y-1">
-        {avisos.map((a) => (
-          <li key={`${a.channel}-${a.name}`}>
-            {a.channel_label} · {a.name} —{" "}
-            {a.days_left < 0
-              ? "já venceu"
-              : `${a.days_left} dia${a.days_left === 1 ? "" : "s"}`}
-            , até{" "}
-            {new Date(a.expires_at).toLocaleDateString("pt-BR")}
-          </li>
-        ))}
-      </ul>
-      <p className="mt-2">
-        Quando vencer, a sincronia para sem avisar.{" "}
-        <Link href="/integracoes" className="underline font-semibold">
-          Autorizar de novo
-        </Link>
-        .
-      </p>
-    </div>
+    <table className="data-table">
+      <thead><tr>{head.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
+      <tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} data-label={head[j]}>{c}</td>)}</tr>)}</tbody>
+    </table>
   );
 }
 
-/* O certificado é de IP, com perfil shortlived: dura ~6 dias e o certbot tenta
-   renovar a cada 12h. Se a renovação falhar em silêncio o site cai — então o
-   painel passa a mostrar os dias restantes, e grita quando encurtam demais. */
-function AvisoCertificado({ cert }: { cert: Certificate }) {
-  if (!cert) return null;
-  const dias = cert.days_left;
-  const quando = new Date(cert.expires_at).toLocaleString("pt-BR", {
-    dateStyle: "short",
-    timeStyle: "short",
-  });
-  if (!cert.alert)
-    return (
-      <p className="text-sm text-muted-foreground mt-6">
-        Certificado HTTPS válido por mais {dias} dia{dias === 1 ? "" : "s"}, até{" "}
-        {quando}. A renovação é automática.
-      </p>
-    );
-  return (
-    <div
-      role="alert"
-      className="border border-destructive text-destructive rounded-md p-4 mb-6"
-    >
-      <b>
-        {dias < 0
-          ? "O certificado HTTPS venceu."
-          : `O certificado HTTPS vence em ${dias} dia${dias === 1 ? "" : "s"} (${quando}).`}
-      </b>{" "}
-      A renovação automática devia ter acontecido antes disso — provavelmente
-      falhou. Confira o certbot na VPS com{" "}
-      <code>docker compose … logs --tail 100 certbot</code> antes que o site saia
-      do ar.
-    </div>
-  );
-}
-export default function Dashboard() {
-  // só a resposta da última chamada entra (spec 049)
-  const { data, error } = useApi<Summary>("dashboard");
+function Periodo({ data }: { data: Painel }) {
+  const { current: atual, change: v } = data.metrics;
+  const semVenda = atual.count === 0 ? "Nenhuma venda neste período" : null;
   return (
     <>
-      <PageHeader
-        eyebrow="O dia a dia da sua loja"
-        title="Visão geral"
-        description="Acompanhe o que você tem, vendeu e recebeu."
-      />
-      <ErrorMessage message={error} />
-      {data?.authorization_alerts?.length ? (
-        <AvisoAutorizacao avisos={data.authorization_alerts} />
-      ) : null}
-      {data?.certificate?.alert && <AvisoCertificado cert={data.certificate} />}
-      {!data && !error ? (
-        <p role="status">Carregando indicadores…</p>
-      ) : (
-        data && (
-          <>
-          {data.unclassified_count > 0 && (
-            <p role="status" className="border border-[var(--cerrado)] rounded-md p-4 mb-6">
-              {data.unclassified_count}{" "}
-              {data.unclassified_count === 1 ? "lançamento do Caixa está" : "lançamentos do Caixa estão"} em{" "}
-              <strong>A classificar</strong> e fora do Resultado do negócio.{" "}
-              <Link href="/caixa" className="underline font-semibold">
-                Classificar agora
-              </Link>
-            </p>
-          )}
-          <div className="grid grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4">
-            {[
-              [
-                "Estoque a custo",
-                brl(data.stock_value),
-                "Valor das unidades pelo custo médio",
-              ],
-              [
-                "Faturamento",
-                brl(data.gross),
-                "Valor bruto das vendas confirmadas",
-              ],
-              [
-                "Lucro previsto",
-                brl(data.profit),
-                "De todas as vendas confirmadas, inclusive as a receber",
-              ],
-              [
-                "Lucro real",
-                brl(data.realized_profit),
-                "Só das vendas já recebidas, após custo, descontos, taxas e frete",
-              ],
-              [
-                "Resultado do negócio",
-                brl(data.business_result),
-                "Lucro real mais entradas e menos despesas que contam (energia e filamento já estão no custo da peça)",
-              ],
-              [
-                "Saldo de caixa",
-                brl(data.cash_balance),
-                "Entradas recebidas menos saídas",
-              ],
-              [
-                "A receber",
-                brl(data.receivable),
-                "Vendas ainda sem recebimento",
-              ],
-              [
-                "Produtos ativos",
-                data.product_count,
-                "Catálogo disponível para venda",
-              ],
-            ].map(([title, value, help]) => (
-              <Card key={title} className="p-3 sm:p-6">
-                <p className="text-sm sm:text-base text-muted-foreground mb-2 sm:mb-4">{title}</p>
-                <p className="money text-lg sm:text-3xl mb-1 sm:mb-3">{value}</p>
-                <p className="text-xs sm:text-sm text-muted-foreground">{help}</p>
-              </Card>
-            ))}
-          </div>
-          </>
-        )
-      )}
-      <Card className="mt-8">
-        <h2>Comece pelo estoque</h2>
-        <p className="text-muted-foreground mb-4">
-          Os produtos antigos mantêm seus parâmetros. Informe as quantidades
-          disponíveis antes de registrar a primeira venda.
-        </p>
-        <div className="flex flex-col sm:flex-row gap-1 sm:gap-5 text-primary font-semibold">
-          <Link href="/estoque" className="py-2">Movimentar estoque →</Link>
-          <Link href="/vendas" className="py-2">Registrar venda →</Link>
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4 mb-4">
+        <KpiCard title="Faturamento" value={brl(atual.gross)} variation={variationText(v.gross_pct)} />
+        <KpiCard title="Lucro previsto" value={brl(atual.profit)}
+          variation={variationText(v.profit_pct, "pct", "sem base de comparação")} />
+        <KpiCard title="Margem" value={percent(atual.margin)} variation={variationText(v.margin_pp, "pp")} />
+        <KpiCard title="Vendas" value={String(atual.count)} variation={variationText(v.count_pct)}
+          support={atual.count ? `Ticket médio ${brl(atual.ticket)}` : undefined} />
+      </div>
+      <div className="grid gap-4">
+        <ChartCard title="Faturamento e lucro por mês" subtitle="Últimos 12 meses, em reais · * mês em andamento"
+          summary={monthlySummary(data.monthly)}
+          table={<Tabela head={["Mês", "Faturamento", "Lucro"]} rows={data.monthly.map((m) => [
+            `${monthLabel(m.month)}${m.partial ? " (em andamento)" : ""}`, brl(m.gross), brl(m.profit)])} />}>
+          <MonthlyChart monthly={data.monthly} />
+        </ChartCard>
+        <div className="grid lg:grid-cols-2 gap-4">
+          <ChartCard title="Vendas por canal" subtitle="Faturamento do período, em reais" empty={semVenda}
+            summary={channelSummary(data.channels)}
+            table={<Tabela head={["Canal", "Faturamento", "Lucro", "Vendas"]} rows={data.channels.map((c) => [
+              c.label, brl(c.gross), brl(c.profit), c.count])} />}>
+            <BarList rows={data.channels.map((c) => ({
+              key: c.channel, label: c.label, value: c.gross,
+              support: `Lucro ${brl(c.profit)} · ${c.count} ${c.count === 1 ? "venda" : "vendas"}`,
+            }))} />
+          </ChartCard>
+          <ChartCard title="Produtos mais vendidos" subtitle="Os 10 de maior faturamento no período" empty={semVenda}
+            summary={productsSummary(data.top_products)}
+            footnote="Lucro do item, antes de taxas, frete e embalagens da venda."
+            table={<Tabela head={["Produto", "Faturamento", "Unidades", "Lucro"]} rows={data.top_products.map((p) => [
+              p.name, brl(p.gross), p.quantity, brl(p.profit)])} />}>
+            <BarList rows={data.top_products.map((p) => ({
+              key: p.product_id, label: p.name, href: `/produtos?ver=${p.product_id}`, value: p.gross,
+              support: `${p.quantity} ${p.quantity === 1 ? "unidade" : "unidades"} · lucro ${brl(p.profit)}`,
+            }))} />
+          </ChartCard>
         </div>
-      </Card>
-      {data?.certificate && !data.certificate.alert && (
-        <AvisoCertificado cert={data.certificate} />
-      )}
+      </div>
     </>
+  );
+}
+
+function Hoje({ data }: { data: Painel }) {
+  const t = data.today;
+  const cartoes: [string, string, string][] = [
+    ["Saldo de caixa", brl(t.cash_balance), "Entradas recebidas menos saídas, desde o início"],
+    ["A receber", brl(t.receivable), "Vendas ainda sem recebimento"],
+    ["Estoque a custo", brl(t.stock_value), "Valor das unidades pelo custo médio"],
+    ["Resultado do negócio", brl(t.business_result), "Lucro real mais entradas e menos despesas que contam, desde o início"],
+    ["Lucro real", brl(t.realized_profit), "Só das vendas já recebidas, desde o início"],
+  ];
+  return (
+    <div className="grid lg:grid-cols-[2fr_1fr] gap-4">
+      <div className="grid grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4">
+        {cartoes.map(([title, value, help]) => (
+          <Card key={title} className="p-3 sm:p-5 min-w-0">
+            <p className="text-sm text-muted-foreground mb-1">{title}</p>
+            <p style={{ whiteSpace: "normal", overflowWrap: "anywhere" }} className="money text-lg sm:text-2xl mb-1">{value}</p>
+            <p className="text-xs sm:text-sm text-muted-foreground">{help}</p>
+          </Card>
+        ))}
+      </div>
+      <AttentionList attention={data.attention} />
+    </div>
+  );
+}
+
+function Conteudo() {
+  const params = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const periodo = params.get("periodo") || (params.get("de") ? "personalizado" : "mes");
+  const de = params.get("de") || "";
+  const ate = params.get("ate") || "";
+  const query = periodo === "personalizado" ? `periodo=personalizado&de=${de}&ate=${ate}` : `periodo=${periodo}`;
+  // só a resposta da última chamada entra (spec 049): trocar o período rápido não mostra número velho
+  const { data, error, loading } = useApi<Painel>(`dashboard?${query}`);
+  const trocar = (next: { periodo: string; de?: string; ate?: string }) => {
+    const q = next.periodo === "personalizado" ? `?de=${next.de}&ate=${next.ate}` : next.periodo === "mes" ? "" : `?periodo=${next.periodo}`;
+    router.replace(`${pathname}${q}`, { scroll: false });
+  };
+  return (
+    <>
+      <PageHeader eyebrow="Loja" title="Visão geral" description="O período escolhido, comparado ao anterior, e a situação de hoje." />
+      <ErrorMessage message={error} />
+      {data?.authorization_alerts?.length ? <AvisoAutorizacao avisos={data.authorization_alerts} /> : null}
+      {data?.certificate?.alert && <AvisoCertificado cert={data.certificate} />}
+      {data && data.unclassified_count > 0 && (
+        <p role="status" className="border border-[var(--cerrado)] rounded-md p-4 mb-6">
+          {data.unclassified_count}{" "}
+          {data.unclassified_count === 1 ? "lançamento do Caixa está" : "lançamentos do Caixa estão"} em{" "}
+          <strong>A classificar</strong> e fora do Resultado do negócio.{" "}
+          <Link href="/caixa" className="underline font-semibold">Classificar agora</Link>
+        </p>
+      )}
+      <section aria-labelledby="titulo-periodo" className="mb-8">
+        <h2 id="titulo-periodo" className="mb-2">Período</h2>
+        <PeriodPicker key={query} periodo={periodo} de={de} ate={ate} onChange={trocar} />
+        {data && (
+          <p className="text-sm text-muted-foreground mb-4" aria-live="polite">
+            {diaBr(data.period.start)} a {diaBr(data.period.end)}, comparado a {diaBr(data.period.previous_start)} a{" "}
+            {diaBr(data.period.previous_end)}{loading ? " · atualizando…" : ""}
+          </p>
+        )}
+        {!data && !error ? <p role="status">Carregando indicadores…</p> : data && <Periodo data={data} />}
+      </section>
+      {data && (
+        <section aria-labelledby="titulo-hoje">
+          <h2 id="titulo-hoje" className="mb-3">Situação de hoje</h2>
+          <Hoje data={data} />
+        </section>
+      )}
+      {data && !data.today.has_sales && (
+        <Card className="mt-8">
+          <h2>Comece pelo estoque</h2>
+          <p className="text-muted-foreground mb-4">
+            Informe as quantidades disponíveis antes de registrar a primeira venda.
+          </p>
+          <div className="flex flex-col sm:flex-row gap-1 sm:gap-5 text-primary font-semibold">
+            <Link href="/entradas" className="py-2">Registrar compra ou produção →</Link>
+            <Link href="/vendas" className="py-2">Registrar venda →</Link>
+          </div>
+        </Card>
+      )}
+      {data?.certificate && !data.certificate.alert && <AvisoCertificado cert={data.certificate} />}
+    </>
+  );
+}
+
+export default function Dashboard() {
+  // useSearchParams pede um limite de Suspense na página
+  return (
+    <Suspense fallback={<p role="status">Carregando indicadores…</p>}>
+      <Conteudo />
+    </Suspense>
   );
 }

@@ -759,6 +759,38 @@ paths:
   /dashboard/:
     get:
       operationId: dashboard_retrieve
+      description: |-
+        Painel (spec 045): período com comparação, série mensal, canais, produtos, "precisa de atenção" e a situação de
+        hoje. As contas ficam em `apps.common.services.dashboard`.
+      parameters:
+      - in: query
+        name: ate
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: de
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: periodo
+        schema:
+          enum:
+          - mes
+          - mes_passado
+          - 30d
+          - ano
+          - personalizado
+          type: string
+          default: mes
+          minLength: 1
+        description: |-
+          * `mes` - mes
+          * `mes_passado` - mes_passado
+          * `30d` - 30d
+          * `ano` - ano
+          * `personalizado` - personalizado
       tags:
       - dashboard
       security:
@@ -3236,22 +3268,26 @@ components:
     Dashboard:
       type: object
       properties:
-        stock_value:
-          type: string
-        gross:
-          type: string
-        profit:
-          type: string
-        realized_profit:
-          type: string
-        business_result:
-          type: string
-        receivable:
-          type: string
-        cash_balance:
-          type: string
-        product_count:
-          type: integer
+        period:
+          $ref: '#/components/schemas/DashboardPeriod'
+        metrics:
+          $ref: '#/components/schemas/DashboardSummary'
+        monthly:
+          type: array
+          items:
+            $ref: '#/components/schemas/DashboardMonth'
+        channels:
+          type: array
+          items:
+            $ref: '#/components/schemas/DashboardChannel'
+        top_products:
+          type: array
+          items:
+            $ref: '#/components/schemas/DashboardProduct'
+        attention:
+          $ref: '#/components/schemas/DashboardAttention'
+        today:
+          $ref: '#/components/schemas/DashboardToday'
         unclassified_count:
           type: integer
         certificate:
@@ -3263,17 +3299,202 @@ components:
           items:
             $ref: '#/components/schemas/AuthorizationAlert'
       required:
+      - attention
       - authorization_alerts
+      - certificate
+      - channels
+      - metrics
+      - monthly
+      - period
+      - today
+      - top_products
+      - unclassified_count
+    DashboardAttention:
+      type: object
+      properties:
+        out_of_stock:
+          $ref: '#/components/schemas/DashboardOutOfStock'
+        overdue:
+          $ref: '#/components/schemas/DashboardOverdue'
+        supplies_zero:
+          $ref: '#/components/schemas/DashboardSuppliesZero'
+      required:
+      - out_of_stock
+      - overdue
+      - supplies_zero
+    DashboardChange:
+      type: object
+      properties:
+        gross_pct:
+          type: string
+          nullable: true
+        profit_pct:
+          type: string
+          nullable: true
+        count_pct:
+          type: string
+          nullable: true
+        ticket_pct:
+          type: string
+          nullable: true
+        margin_pp:
+          type: string
+          nullable: true
+      required:
+      - count_pct
+      - gross_pct
+      - margin_pp
+      - profit_pct
+      - ticket_pct
+    DashboardChannel:
+      type: object
+      properties:
+        channel:
+          type: string
+        label:
+          type: string
+        gross:
+          type: string
+        profit:
+          type: string
+        count:
+          type: integer
+      required:
+      - channel
+      - count
+      - gross
+      - label
+      - profit
+    DashboardMonth:
+      type: object
+      properties:
+        month:
+          type: string
+        gross:
+          type: string
+        profit:
+          type: string
+        partial:
+          type: boolean
+      required:
+      - gross
+      - month
+      - partial
+      - profit
+    DashboardOutOfStock:
+      type: object
+      properties:
+        count:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/_Named'
+      required:
+      - count
+      - items
+    DashboardOverdue:
+      type: object
+      properties:
+        count:
+          type: integer
+        total:
+          type: string
+        days:
+          type: integer
+      required:
+      - count
+      - days
+      - total
+    DashboardPeriod:
+      type: object
+      properties:
+        key:
+          type: string
+        start:
+          type: string
+          format: date
+        end:
+          type: string
+          format: date
+        previous_start:
+          type: string
+          format: date
+        previous_end:
+          type: string
+          format: date
+      required:
+      - end
+      - key
+      - previous_end
+      - previous_start
+      - start
+    DashboardProduct:
+      type: object
+      properties:
+        product_id:
+          type: string
+        name:
+          type: string
+        quantity:
+          type: integer
+        gross:
+          type: string
+        profit:
+          type: string
+      required:
+      - gross
+      - name
+      - product_id
+      - profit
+      - quantity
+    DashboardSummary:
+      type: object
+      properties:
+        current:
+          $ref: '#/components/schemas/_Metrics'
+        previous:
+          $ref: '#/components/schemas/_Metrics'
+        change:
+          $ref: '#/components/schemas/DashboardChange'
+      required:
+      - change
+      - current
+      - previous
+    DashboardSuppliesZero:
+      type: object
+      properties:
+        count:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/_Named'
+      required:
+      - count
+      - items
+    DashboardToday:
+      type: object
+      properties:
+        cash_balance:
+          type: string
+        receivable:
+          type: string
+        stock_value:
+          type: string
+        business_result:
+          type: string
+        realized_profit:
+          type: string
+        has_sales:
+          type: boolean
+      required:
       - business_result
       - cash_balance
-      - certificate
-      - gross
-      - product_count
-      - profit
+      - has_sales
       - realized_profit
       - receivable
       - stock_value
-      - unclassified_count
     DefaultSupply:
       type: object
       description: Uma linha da embalagem padrão do produto (spec 040), por unidade
@@ -5756,6 +5977,36 @@ components:
       required:
       - access
       - refresh
+    _Metrics:
+      type: object
+      properties:
+        gross:
+          type: string
+        profit:
+          type: string
+        count:
+          type: integer
+        ticket:
+          type: string
+        margin:
+          type: string
+          nullable: true
+      required:
+      - count
+      - gross
+      - margin
+      - profit
+      - ticket
+    _Named:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+      required:
+      - id
+      - name
   securitySchemes:
     jwtAuth:
       type: http

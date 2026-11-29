@@ -36,7 +36,8 @@ class RealizedProfitTests(TestCase):
 
     def dashboard(self):
         body = self.client.get("/api/v1/dashboard/").json()
-        return Decimal(body["profit"]), Decimal(body["realized_profit"])
+        # spec 045: lucro previsto do período (as vendas do teste são de hoje) e lucro real desde o início
+        return Decimal(body["metrics"]["current"]["profit"]), Decimal(body["today"]["realized_profit"])
 
     def test_without_sales_both_are_zero(self):
         self.assertEqual(self.dashboard(), (Decimal(0), Decimal(0)))

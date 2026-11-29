@@ -35,11 +35,11 @@ class BusinessResultTests(TestCase):
         return self.client.get("/api/v1/dashboard/").json()
 
     def result(self):
-        return Decimal(self.dashboard()["business_result"])
+        return Decimal(self.dashboard()["today"]["business_result"])
 
     def test_without_anything_the_result_is_zero(self):
         body = self.dashboard()
-        self.assertEqual((Decimal(body["business_result"]), body["unclassified_count"]), (Decimal(0), 0))
+        self.assertEqual((Decimal(body["today"]["business_result"]), body["unclassified_count"]), (Decimal(0), 0))
 
     def test_only_categories_that_count_enter_the_result(self):
         self.cash(self.taxes, "out", "100")  # despesa que conta
@@ -48,7 +48,7 @@ class BusinessResultTests(TestCase):
         self.cash(self.withdrawal, "out", "200")  # retirada do dono: só saldo
         self.cash(self.extra, "in", "30")  # receita que conta
         self.assertEqual(self.result(), Decimal("-70"))
-        self.assertEqual(Decimal(self.dashboard()["cash_balance"]), Decimal("190"))  # 500 + 30 - 100 - 40 - 200
+        self.assertEqual(Decimal(self.dashboard()["today"]["cash_balance"]), Decimal("190"))  # 500 + 30 - 100 - 40 - 200
 
     def test_changing_counts_in_result_changes_the_past_too(self):
         self.cash(self.energy, "out", "40")
@@ -61,11 +61,11 @@ class BusinessResultTests(TestCase):
             direction="out", amount=Decimal("90"), description="Antigo", occurred_on=timezone.localdate(), actor=self.user
         )
         body = self.dashboard()
-        self.assertEqual((Decimal(body["business_result"]), body["unclassified_count"]), (Decimal(0), 1))
+        self.assertEqual((Decimal(body["today"]["business_result"]), body["unclassified_count"]), (Decimal(0), 1))
         old = CashEntry.objects.get()
         self.client.patch(f"/api/v1/cash/{old.pk}/", {"category": str(self.taxes.pk)}, format="json")
         body = self.dashboard()
-        self.assertEqual((Decimal(body["business_result"]), body["unclassified_count"]), (Decimal("-90"), 0))
+        self.assertEqual((Decimal(body["today"]["business_result"]), body["unclassified_count"]), (Decimal("-90"), 0))
 
     def test_system_categories_do_not_count_even_if_the_flag_were_on(self):
         entry = CashEntry.objects.create(
@@ -97,13 +97,13 @@ class SupplyExpenseTests(TestCase):
         return receipt
 
     def result(self):
-        return Decimal(self.client.get("/api/v1/dashboard/").json()["business_result"])
+        return Decimal(self.client.get("/api/v1/dashboard/").json()["today"]["business_result"])
 
     def test_only_supplies_of_categories_that_count_are_an_expense(self):
         self.buy_and_pay(self.box, 2, "50")  # R$ 100 que conta
         self.buy_and_pay(self.varnish, 1, "200")  # R$ 200 que não conta
         self.assertEqual(self.result(), Decimal("-100"))
-        self.assertEqual(Decimal(self.client.get("/api/v1/dashboard/").json()["cash_balance"]), Decimal("-300"))
+        self.assertEqual(Decimal(self.client.get("/api/v1/dashboard/").json()["today"]["cash_balance"]), Decimal("-300"))
 
     def test_unpaid_purchase_is_not_an_expense_yet(self):
         create_supply_receipt(
