@@ -29,6 +29,8 @@ import { ListAction } from "@/shared/components/list-action";
 import { DetailDialog, DetailList, RowTitle, rowOpen } from "@/shared/components/detail-dialog";
 import { StatusBadge } from "@/shared/lib/status";
 import { ProductThumb } from "@/features/catalog/components/product-thumb";
+import { FormErrorsProvider, useFormErrors } from "@/shared/components/form-errors";
+import { Select } from "@/shared/ui/select";
 
 const NO_SUPPLIES: Supply[] = [];
 
@@ -54,6 +56,7 @@ function ProductForm({
   done: () => void;
   cancel: () => void;
 }) {
+  const form = useFormErrors();
   // ativas para escolher; a categoria atual do produto continua aparecendo mesmo se foi desativada
   const options = categories.filter((c) => c.active || c.id === product?.category);
   // produto novo começa na categoria comum mais antiga, a mesma que o backend usa sem escolha
@@ -110,7 +113,8 @@ function ProductForm({
     <Card id="form-produto" className="mb-6">
       <h2>{product ? "Editar produto" : "Novo produto"}</h2>
       <ErrorMessage message={error} />
-      <form
+      <FormErrorsProvider errors={form.errors}>
+<form {...form.formProps}
         onSubmit={async (e) => {
           e.preventDefault();
           setBusy(true);
@@ -155,7 +159,7 @@ function ProductForm({
             });
             done();
           } catch (err) {
-            setError((err as Error).message);
+            setError(form.report(err));
           } finally {
             setBusy(false);
           }
@@ -177,8 +181,9 @@ function ProductForm({
           </div>
           <div>
             <label htmlFor="category">Categoria</label>
-            <select
+            <Select
               id="category"
+              data-field="category"
               value={categoryId}
               onChange={(e) => setCategoryId(e.target.value)}
               required
@@ -189,7 +194,7 @@ function ProductForm({
                   {c.active ? "" : " (inativa)"}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
           <Field
             name="brand"
@@ -345,6 +350,7 @@ function ProductForm({
           </Button>
         </FormActions>
       </form>
+</FormErrorsProvider>
     </Card>
   );
 }

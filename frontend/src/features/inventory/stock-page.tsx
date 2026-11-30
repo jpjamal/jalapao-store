@@ -24,6 +24,7 @@ import {
 } from "@/shared/components/list-toolbar";
 import { SortableTh } from "@/shared/components/sortable-th";
 import { type SortColumn } from "@/shared/lib/list";
+import { FormErrorsProvider, useFormErrors } from "@/shared/components/form-errors";
 type Movement = {
   id: string;
   product_name: string;
@@ -59,6 +60,7 @@ const movementColumns: SortColumn[] = [
 const NO_PRODUCTS: Product[] = [];
 
 export default function Inventory() {
+  const form = useFormErrors();
   // histórico: paginado, então busca, filtros e ordem vão ao servidor (spec 027); só a última resposta entra
   // (spec 049)
   const q = useListQuery({ direction: "", date_from: "", date_to: "" });
@@ -118,7 +120,8 @@ export default function Inventory() {
       <div className="grid xl:grid-cols-[1fr_2fr] gap-5">
         <Card>
           <h2>Ajustar inventário</h2>
-          <form
+          <FormErrorsProvider errors={form.errors}>
+<form {...form.formProps}
             className="space-y-4"
             onSubmit={async (e) => {
               e.preventDefault();
@@ -146,7 +149,7 @@ export default function Inventory() {
                 setCusto("");
                 load();
               } catch (err) {
-                setError((err as Error).message);
+                setError(form.report(err));
               } finally {
                 setBusy(false);
               }
@@ -246,6 +249,7 @@ export default function Inventory() {
               </Button>
             </FormActions>
           </form>
+</FormErrorsProvider>
         </Card>
         <Card>
           <h2>Posição atual</h2>

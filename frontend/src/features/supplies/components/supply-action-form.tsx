@@ -10,6 +10,7 @@ import { FormActions } from "@/shared/components/form-actions";
 import { ErrorMessage } from "@/shared/components/feedback";
 import { Field } from "@/shared/components/fields";
 import { saldoTexto } from "@/features/supplies/format";
+import { FormErrorsProvider, useFormErrors } from "@/shared/components/form-errors";
 
 /* Compra, baixa e ajuste do saldo de um insumo (spec 024, etapa 2). O saldo só muda por aqui:
    compra entra e fica a pagar, baixa ("usei 1 rolo") tira, ajuste corrige para mais ou para menos. */
@@ -35,6 +36,7 @@ export function SupplyActionForm({
   done: (message: string) => void;
   cancel: () => void;
 }) {
+  const form = useFormErrors();
   // o formulário abre no topo da página: com a lista longa, leva a tela até ele
   useEffect(() => {
     document.getElementById("form-acao-insumo")?.scrollIntoView({ block: "start" });
@@ -89,7 +91,7 @@ export function SupplyActionForm({
         );
       }
     } catch (err) {
-      setError((err as Error).message);
+      setError(form.report(err));
     } finally {
       setBusy(false);
     }
@@ -104,7 +106,8 @@ export function SupplyActionForm({
         Saldo atual: <strong>{saldoTexto(supply)}</strong>
       </p>
       <ErrorMessage message={error} />
-      <form onSubmit={submit}>
+      <FormErrorsProvider errors={form.errors}>
+<form {...form.formProps} onSubmit={submit}>
         {action === "buy" ? (
           <div className="grid md:grid-cols-3 gap-4">
             <Field
@@ -200,6 +203,7 @@ export function SupplyActionForm({
           </Button>
         </FormActions>
       </form>
+</FormErrorsProvider>
     </Card>
   );
 }

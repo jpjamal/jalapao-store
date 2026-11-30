@@ -21,7 +21,7 @@ export function SortableTh({
       <button
         type="button"
         onClick={() => onSort(sortKey)}
-        className="inline-flex items-center gap-1 text-left hover:underline [font:inherit] [letter-spacing:inherit] [text-transform:inherit]"
+        className="inline-flex min-h-6 items-center gap-1 text-left hover:underline [font:inherit] [letter-spacing:inherit] [text-transform:inherit]"
       >
         {label}
         <Icon size={14} aria-hidden="true" className={active ? "" : "opacity-40"} />

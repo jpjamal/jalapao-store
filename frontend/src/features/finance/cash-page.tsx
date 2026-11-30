@@ -24,6 +24,8 @@ import {
 } from "@/shared/components/list-toolbar";
 import { SortableTh } from "@/shared/components/sortable-th";
 import { type SortColumn } from "@/shared/lib/list";
+import { FormErrorsProvider, useFormErrors } from "@/shared/components/form-errors";
+import { Select } from "@/shared/ui/select";
 
 /* categorias que o dono pode escolher: não são do sistema, estão ativas e combinam com o tipo */
 const choosable = (categories: CashCategory[], direction: string) =>
@@ -47,6 +49,7 @@ const summaryColumns: SortColumn[] = [
 ];
 
 export default function Cash() {
+  const form = useFormErrors();
   // busca, filtros, ordem e página da lista de lançamentos, no servidor (spec 027)
   const q = useListQuery({ direction: "", category: "", origin: "", date_from: "", date_to: "" });
   // dados da tela: só a resposta da última busca entra (spec 049)
@@ -122,7 +125,8 @@ export default function Cash() {
       {showCategories && <CashCategoriesPanel onChanged={loadCategories} />}
       <Card className="mb-5">
         <h2 id="lancamento-manual">Lançamento manual</h2>
-        <form
+        <FormErrorsProvider errors={form.errors}>
+<form {...form.formProps}
           onSubmit={async (e) => {
             e.preventDefault();
             setBusy(true);
@@ -139,7 +143,7 @@ export default function Cash() {
               load();
               loadCategories();
             } catch (err) {
-              setError((err as Error).message);
+              setError(form.report(err));
             } finally {
               setBusy(false);
             }
@@ -148,7 +152,7 @@ export default function Cash() {
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <div>
               <label htmlFor="direction">Tipo</label>
-              <select
+              <Select
                 id="direction"
                 name="direction"
                 value={direction}
@@ -156,11 +160,11 @@ export default function Cash() {
               >
                 <option value="out">Saída / despesa</option>
                 <option value="in">Entrada</option>
-              </select>
+              </Select>
             </div>
             <div>
               <label htmlFor="category">Categoria</label>
-              <select id="category" name="category" required defaultValue="" key={direction}>
+              <Select id="category" name="category" required defaultValue="" key={direction}>
                 <option value="">Escolha…</option>
                 {options.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -168,7 +172,7 @@ export default function Cash() {
                     {c.counts_in_result ? "" : " (fora do resultado)"}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
             <MoneyField name="amount" label="Valor (R$)" />
             <Field
@@ -192,6 +196,7 @@ export default function Cash() {
             <Button disabled={busy}>{busy ? "Registrando…" : "Registrar lançamento"}</Button>
           </FormActions>
         </form>
+</FormErrorsProvider>
       </Card>
       {summary.length > 0 && (
         <Card className="mb-5">

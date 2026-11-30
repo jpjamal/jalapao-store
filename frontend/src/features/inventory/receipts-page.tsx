@@ -29,6 +29,8 @@ import { SortableTh } from "@/shared/components/sortable-th";
 import { type SortColumn } from "@/shared/lib/list";
 import { ListAction } from "@/shared/components/list-action";
 import { StatusBadge } from "@/shared/lib/status";
+import { FormErrorsProvider, useFormErrors } from "@/shared/components/form-errors";
+import { Select } from "@/shared/ui/select";
 
 type Receipt = {
   id: string;
@@ -84,6 +86,7 @@ const NO_PRODUCTS: Product[] = [];
 const semAssinatura = () => () => {};
 
 export default function Receipts() {
+  const form = useFormErrors();
   // busca, filtros, ordem e página do histórico, no servidor (spec 027); só a última resposta entra (spec 049)
   const q = useListQuery({ kind: "", status: "", paid: "", date_from: "", date_to: "" });
   const productsQuery = useLoad<Product[]>("products:all", (signal) => allProducts(signal));
@@ -145,25 +148,26 @@ export default function Receipts() {
     setPaying(r.rest);
     setPayError(r.error);
   }
-  async function cancel(r: Receipt) {
-    const nome = r.kind === "purchase" ? "compra" : "produção";
-    if (
-      !window.confirm(
-        `Cancelar esta ${nome} de ${r.quantity} × ${r.product_name}? O estoque volta ao que era antes` +
-          `${r.supply_lines?.some((l) => l.taken > 0) ? ", os insumos usados voltam ao saldo" : ""}` +
-          `${r.paid_at ? " e o pagamento é estornado no caixa" : ""}. O registro continua no histórico como cancelado.`,
-      )
-    )
-      return;
+  // cancelar pede confirmação na janela da loja (spec 046)
+  const [cancelling, setCancelling] = useState<Receipt | null>(null);
+  const [cancelError, setCancelError] = useState("");
+  function cancel(r: Receipt) {
+    setCancelError("");
+    setCancelling(r);
+  }
+  async function confirmCancel() {
+    const r = cancelling;
+    if (!r) return;
     setBusy(true);
-    setError("");
+    setCancelError("");
     setNotice("");
     try {
       await api(`receipts/${r.id}/cancel`, { method: "POST", body: "{}" });
+      setCancelling(null);
       setNotice("Entrada cancelada e estoque ajustado.");
       load();
     } catch (e) {
-      setError((e as Error).message);
+      setCancelError((e as Error).message);
     } finally {
       setBusy(false);
     }
@@ -209,7 +213,8 @@ export default function Receipts() {
       )}
       {open && <Card className="mb-5">
         <h2>Nova entrada de estoque</h2>
-        <form
+        <FormErrorsProvider errors={form.errors}>
+<form {...form.formProps}
           onSubmit={async (e) => {
             e.preventDefault();
             setBusy(true);
@@ -246,7 +251,7 @@ export default function Receipts() {
               );
               load();
             } catch (err) {
-              setError((err as Error).message);
+              setError(form.report(err));
             } finally {
               setBusy(false);
             }
@@ -255,7 +260,7 @@ export default function Receipts() {
           <fieldset disabled={busy} className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <div>
               <label htmlFor="kind">Origem</label>
-              <select
+              <Select
                 id="kind"
                 name="kind"
                 value={kind}
@@ -263,7 +268,7 @@ export default function Receipts() {
               >
                 <option value="purchase">Compra de produto</option>
                 <option value="production">Produção própria / 3D</option>
-              </select>
+              </Select>
             </div>
             <div className="md:col-span-2">
               <label htmlFor="product_id">Produto</label>
@@ -362,6 +367,7 @@ export default function Receipts() {
             </Button>
           </FormActions>
         </form>
+</FormErrorsProvider>
       </Card>}
       {viewing && (
         <DetailDialog
@@ -404,6 +410,24 @@ export default function Receipts() {
           />
         </DetailDialog>
       )}
+      <ConfirmDialog
+        open={!!cancelling}
+        title={cancelling?.kind === "production" ? "Cancelar produção?" : "Cancelar compra?"}
+        confirmLabel={cancelling?.kind === "production" ? "Cancelar produção" : "Cancelar compra"}
+        danger
+        busy={busy}
+        error={cancelError}
+        onCancel={() => setCancelling(null)}
+        onConfirm={confirmCancel}
+      >
+        <p>{cancelling ? `${cancelling.quantity} × ${cancelling.product_name}` : ""}</p>
+        <p className="mt-2 text-sm text-muted-foreground">
+          O estoque volta ao que era antes
+          {cancelling?.supply_lines?.some((l) => l.taken > 0) ? ", os insumos usados voltam ao saldo" : ""}
+          {cancelling?.paid_at ? " e o pagamento é estornado no caixa" : ""}. O registro continua no histórico como
+          cancelado.
+        </p>
+      </ConfirmDialog>
       <ConfirmDialog
         open={paying.length > 0}
         title={paying.length > 1 ? "Pagar compras?" : "Pagar compra?"}

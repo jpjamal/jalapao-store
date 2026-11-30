@@ -1,8 +1,17 @@
+"use client";
+import { useEffect, useRef } from "react";
 import { Button } from "@/shared/ui/button";
 
+/* Erro sem campo (spec 046): bloco no topo, e a tela rola até ele quando aparece — no celular, com o formulário
+   rolado, o dono vê que algo deu errado. */
 export function ErrorMessage({ message }: { message: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (message) ref.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+  }, [message]);
   return message ? (
     <div
+      ref={ref}
       role="alert"
       className="border border-destructive text-destructive rounded-md p-3 mb-4 whitespace-pre-wrap"
     >

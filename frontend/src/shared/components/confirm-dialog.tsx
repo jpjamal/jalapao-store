@@ -5,13 +5,15 @@ import { ErrorMessage } from "@/shared/components/feedback";
 import { FormActions } from "@/shared/components/form-actions";
 
 /* Janela flutuante de confirmação (<dialog> nativo: Esc fecha, o foco fica dentro e o fundo não clica).
-   O erro da ação aparece dentro da janela, porque a página atrás fica coberta. */
+   O erro da ação aparece dentro da janela, porque a página atrás fica coberta. Botão de ação com verbo
+   ("Cancelar venda"), na cor de perigo quando apaga ou estorna (`danger`); "Voltar" é a saída (spec 046). */
 export function ConfirmDialog({
   open,
   title,
   children,
   confirmLabel,
   busy = false,
+  danger = false,
   error = "",
   onConfirm,
   onCancel,
@@ -21,6 +23,7 @@ export function ConfirmDialog({
   children: React.ReactNode;
   confirmLabel: string;
   busy?: boolean;
+  danger?: boolean;
   error?: string;
   onConfirm: () => void;
   onCancel: () => void;
@@ -53,11 +56,11 @@ export function ConfirmDialog({
           <div className="mb-4 text-sm">{children}</div>
           <ErrorMessage message={error} />
           <FormActions>
-            <Button type="button" disabled={busy} onClick={onConfirm}>
+            <Button type="button" variant={danger ? "destructive" : "default"} disabled={busy} onClick={onConfirm}>
               {busy ? "Aguarde…" : confirmLabel}
             </Button>
             <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>
-              Cancelar
+              Voltar
             </Button>
           </FormActions>
         </>

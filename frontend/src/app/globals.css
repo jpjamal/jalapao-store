@@ -10,7 +10,8 @@
   --muted: #f1e9dc;
   --muted-foreground: #6d5947;
   --border: #e2d6c4;
-  --input: #c9b79e;
+  /* borda dos campos (spec 046): 3,68:1 sobre o fundo, 4,04:1 sobre o cartão, 3,40:1 sobre --muted */
+  --input: #8f7a60;
   --ring: #c8670f;
   --destructive: #8f210b;
   --success: #4d6b2f;
@@ -48,7 +49,8 @@
     --muted: #2a1e14;
     --muted-foreground: #b7a58e;
     --border: #3a2b1d;
-    --input: #574026;
+    /* 3,79:1 sobre o fundo, 3,55:1 sobre o cartão, 3,27:1 sobre --muted */
+    --input: #8a6a45;
     --ring: #de8a2b;
     --destructive: #e07a5a;
     --success: #9dbb6a;
@@ -177,6 +179,20 @@ main p {
   font-family: var(--font-data);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+/* valor longo (spec 046): fora da célula de tabela, quebra em vez de estourar o cartão. "R$" e o número já vêm
+   ligados por espaço inseparável, então só um valor que não cabe chega a quebrar. */
+.money:not(td) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* alvo de toque (spec 046): caixa de seleção com 24 px, o mínimo da WCAG 2.2 */
+input[type="checkbox"],
+input[type="radio"] {
+  width: 1.5rem;
+  height: 1.5rem;
+  flex-shrink: 0;
+  accent-color: var(--primary);
 }
 a:focus-visible {
   outline: 2px solid var(--ring);

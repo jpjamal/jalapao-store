@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { api } from "@/shared/api/client";
+import { api, ApiError } from "@/shared/api/client";
 import { brl } from "@/shared/lib/format";
 import { MAX_AMOUNT } from "@/shared/lib/money";
 import { type Product } from "@/features/catalog/types";
@@ -20,6 +20,7 @@ import { emptySaleLabel, type SaleLabelDraft } from "@/features/sales/label";
 import { SaleSummary, warningText, type SalePreview } from "@/features/sales/components/sale-summary";
 import { useDebounced } from "@/shared/hooks/use-list-query";
 import { useLoad } from "@/shared/hooks/use-api";
+import { FormErrorsProvider, useFormErrors } from "@/shared/components/form-errors";
 
 /* Formulário "Registrar venda" (separado da página na spec 049, sem mudar o comportamento): itens, canal, data,
    referência, embalagens e insumos, valores e etiqueta. Avisa a página quando a venda é criada. */
@@ -44,6 +45,19 @@ export function SaleForm({
   suppliesError: string;
   onCreated: (sale: Sale) => void;
 }) {
+  const form = useFormErrors();
+  /* Estoque insuficiente vem como `quantity`, com o nome do produto na mensagem: o erro vai para a linha dele. */
+  function reportSaleError(err: unknown) {
+    if (err instanceof ApiError && err.fields.quantity) {
+      const { quantity: msg, ...rest } = err.fields;
+      const row = items.findIndex((it) => {
+        const name = products.find((p) => p.id === it.product_id)?.name;
+        return !!name && msg.includes(name);
+      });
+      return form.report(new ApiError(err.message, { ...rest, [`items.${Math.max(row, 0)}.quantity`]: msg }, err.status));
+    }
+    return form.report(err);
+  }
   const [items, setItems] = useState<Draft[]>(() => [
     initialProduct
       ? { product_id: initialProduct.id, quantity: 1, unit_price: initialProduct.sale_price || "0" }
@@ -109,7 +123,8 @@ export function SaleForm({
   return (
     <Card className="mb-5">
       <h2>Registrar venda</h2>
-      <form
+      <FormErrorsProvider errors={form.errors}>
+<form {...form.formProps}
         onChange={(e) => {
           const f = new FormData(e.currentTarget);
           setValores({
@@ -148,7 +163,7 @@ export function SaleForm({
             setKey(crypto.randomUUID());
             onCreated(sale);
           } catch (err) {
-            setError((err as Error).message);
+            setError(reportSaleError(err));
           } finally {
             setBusy(false);
           }
@@ -170,12 +185,12 @@ export function SaleForm({
               </div>
               <div>
                 <label htmlFor={`qty-${index}`}>Quantidade</label>
-                <Input id={`qty-${index}`} type="number" min="1" step="1" required value={item.quantity}
+                <Input id={`qty-${index}`} data-field={`items.${index}.quantity`} type="number" min="1" step="1" required value={item.quantity}
                   onChange={(e) => update(index, { quantity: Number(e.target.value) })} />
               </div>
               <div>
                 <label htmlFor={`price-${index}`}>Preço unitário (R$)</label>
-                <Input id={`price-${index}`} type="number" min="0" step="0.01" max={MAX_AMOUNT} required
+                <Input id={`price-${index}`} data-field={`items.${index}.unit_price`} type="number" min="0" step="0.01" max={MAX_AMOUNT} required
                   value={item.unit_price} onChange={(e) => update(index, { unit_price: e.target.value })} />
               </div>
               <Button type="button" variant="ghost" className="col-span-2 md:col-span-1" disabled={items.length === 1}
@@ -299,6 +314,7 @@ export function SaleForm({
           </Button>
         </FormActions>
       </form>
+</FormErrorsProvider>
     </Card>
   );
 }

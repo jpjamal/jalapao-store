@@ -49,6 +49,9 @@ const labels: Record<string, string> = {
   amount: "Valor",
   direction: "Tipo",
   occurred_on: "Data",
+  sold_on: "Data da venda",
+  received_on: "Recebido em",
+  received_at: "Recebido em",
   reason: "Motivo",
   delta: "Quantidade",
   username: "Usuário",
@@ -89,6 +92,41 @@ function flatten(value: unknown, prefix = ""): string[] {
     );
   return [`${prefix ? `${prefix}: ` : ""}${String(value)}`];
 }
+/* Erro da API (spec 046): `message` é o texto de sempre (bloco do topo); `fields` tem a mensagem de cada campo, com a
+   chave da API achatada (`printing.weight_g`, `items.1.quantity`); "" guarda os erros sem campo. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly fields: Record<string, string>,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+const GENERAL = ["errors", "detail", "non_field_errors"];
+
+export function fieldErrors(value: unknown, prefix = "", out: Record<string, string> = {}): Record<string, string> {
+  const add = (key: string, msg: string) => {
+    out[key] = out[key] ? `${out[key]} ${msg}` : msg;
+  };
+  if (Array.isArray(value)) {
+    if (value.every((v) => v === null || typeof v !== "object")) value.forEach((v) => add(prefix, String(v)));
+    else value.forEach((v, i) => fieldErrors(v, prefix ? `${prefix}.${i}` : String(i), out));
+  } else if (value && typeof value === "object") {
+    for (const [key, v] of Object.entries(value))
+      fieldErrors(v, GENERAL.includes(key) ? prefix : prefix ? `${prefix}.${key}` : key, out);
+  } else if (value !== undefined && value !== null) add(prefix, String(value));
+  return out;
+}
+
+/* Nome do campo em português, pela última parte da chave (`items.1.quantity` → Quantidade). */
+export function fieldLabel(key: string) {
+  const last = key.split(".").filter((k) => !/^\d+$/.test(k)).pop() ?? key;
+  return labels[last] || last;
+}
+
 export async function api<T>(
   path: string,
   options: RequestInit = {},
@@ -104,7 +142,7 @@ export async function api<T>(
   if (!res.ok) {
     if (res.status === 401 && !path.startsWith("auth/"))
       window.location.assign(`${BASE}/login`);
-    throw new Error(flatten(data).join("\n"));
+    throw new ApiError(flatten(data).join("\n"), fieldErrors(data), res.status);
   }
   return data as T;
 }

@@ -57,7 +57,6 @@ export function SupplyHistory({ refreshKey, onChanged }: { refreshKey: number; o
   );
   const receipts = receiptsQuery.data;
   const movements = movementsQuery.data;
-  const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   // compras na janela de pagamento (uma ou várias); vazio = janela fechada (spec 028)
@@ -100,24 +99,27 @@ export function SupplyHistory({ refreshKey, onChanged }: { refreshKey: number; o
     setPayError(r.error);
   }
 
-  async function cancel(r: SupplyReceipt) {
-    if (
-      !window.confirm(
-        `Cancelar a compra de ${r.quantity} × ${r.supply_name}? O saldo volta ao que era antes` +
-          `${r.paid_at ? " e o pagamento é estornado no caixa" : ""}. O registro continua no histórico como cancelado.`,
-      )
-    )
-      return;
+  // cancelar pede confirmação na janela da loja (spec 046)
+  const [cancelling, setCancelling] = useState<SupplyReceipt | null>(null);
+  const [cancelError, setCancelError] = useState("");
+  function cancel(r: SupplyReceipt) {
+    setCancelError("");
+    setCancelling(r);
+  }
+  async function confirmCancel() {
+    const r = cancelling;
+    if (!r) return;
     setBusy(true);
-    setError("");
+    setCancelError("");
     setNotice("");
     try {
       await api(`supply-receipts/${r.id}/cancel`, { method: "POST", body: "{}" });
+      setCancelling(null);
       setNotice("Compra cancelada e saldo ajustado.");
       load();
       onChanged();
     } catch (err) {
-      setError((err as Error).message);
+      setCancelError((err as Error).message);
     } finally {
       setBusy(false);
     }
@@ -139,7 +141,7 @@ export function SupplyHistory({ refreshKey, onChanged }: { refreshKey: number; o
 
   return (
     <>
-      <ErrorMessage message={error || receiptsQuery.error || movementsQuery.error} />
+      <ErrorMessage message={receiptsQuery.error || movementsQuery.error} />
       {notice && (
         <p id="aviso-pagamento" role="status" className="border border-[var(--success)] text-[var(--success)] rounded-md p-3 mb-4">
           {notice}
@@ -184,6 +186,22 @@ export function SupplyHistory({ refreshKey, onChanged }: { refreshKey: number; o
           />
         </DetailDialog>
       )}
+      <ConfirmDialog
+        open={!!cancelling}
+        title="Cancelar compra?"
+        confirmLabel="Cancelar compra"
+        danger
+        busy={busy}
+        error={cancelError}
+        onCancel={() => setCancelling(null)}
+        onConfirm={confirmCancel}
+      >
+        <p>{cancelling ? `${cancelling.quantity} × ${cancelling.supply_name}` : ""}</p>
+        <p className="mt-2 text-sm text-muted-foreground">
+          O saldo volta ao que era antes{cancelling?.paid_at ? " e o pagamento é estornado no caixa" : ""}. O registro
+          continua no histórico como cancelado.
+        </p>
+      </ConfirmDialog>
       <ConfirmDialog
         open={paying.length > 0}
         title={paying.length > 1 ? "Pagar compras?" : "Pagar compra?"}

@@ -68,8 +68,12 @@ test("login, registrar venda, receber e cancelar", async ({ page }) => {
   await page.getByRole("button", { name: "Confirmar recebimento" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Recebimento registrado." })).toBeVisible();
 
-  page.once("dialog", (dialog) => dialog.accept());
+  // confirmação na janela da loja, não no window.confirm (spec 046)
   await linha.getByRole("button", { name: "Cancelar venda" }).click();
+  const janela = page.getByRole("dialog", { name: "Cancelar venda?" });
+  await expect(janela).toBeVisible();
+  await janela.getByRole("button", { name: "Cancelar venda" }).click();
+  await expect(janela).toBeHidden();
   await expect(page.getByRole("status").filter({ hasText: "Venda cancelada e estoque reposto." })).toBeVisible();
   await expect(linha).toContainText("Cancelada");
 });

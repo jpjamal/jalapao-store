@@ -90,7 +90,11 @@ tamanhos (12, 14, 16, 20, 28 e 40 px) nos tokens `--text-*` de `globals.css`; 12
 legenda e código de produto, nunca para dinheiro. Situação na lista é selo (`StatusBadge`, em
 `shared/lib/status.tsx`), com texto e ícone; cor nova de selo entra nos dois temas e é medida
 contra o fundo do próprio selo. Explicação longa vai para "Como funciona" (`howItWorks` do
-`PageHeader`). O tema escuro acompanha o sistema operacional; cor nova entra nos dois
+`PageHeader`). Formulário (spec 046): `useFormErrors` + `FormErrorsProvider` em
+volta do `<form {...form.formProps}>`, e no `catch` `setError(form.report(err))`. O `Input` e o
+`Select` mostram o erro do próprio campo pelo `name` (ou `data-field`), com `aria-invalid` e foco
+no primeiro erro; o navegador não valida sozinho. Confirmação é sempre o `ConfirmDialog` (`danger`
+para apagar ou estornar), nunca `window.confirm`. O tema escuro acompanha o sistema operacional; cor nova entra nos dois
 blocos. Texto branco sobre o laranja cerrado só passa em tamanho grande — para texto
 pequeno sobre bloco colorido, use o laranja queimado.
 

@@ -95,7 +95,7 @@ export function RowTitle({ onOpen, children }: { onOpen: () => void; children: R
   return (
     <button
       type="button"
-      className="w-full cursor-pointer text-left hover:underline focus-visible:underline"
+      className="w-full min-h-6 cursor-pointer text-left hover:underline focus-visible:underline"
       onClick={onOpen}
       onKeyDown={(e: KeyboardEvent<HTMLButtonElement>) => e.stopPropagation()}
     >

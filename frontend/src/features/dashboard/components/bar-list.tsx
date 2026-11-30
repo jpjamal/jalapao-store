@@ -16,7 +16,7 @@ export function BarList({ rows }: { rows: BarRow[] }) {
           <li key={r.key} className="min-w-0">
             <div className="flex items-baseline justify-between gap-3 text-sm">
               {r.href ? (
-                <Link href={r.href} className="underline truncate">{r.label}</Link>
+                <Link href={r.href} className="inline-block min-h-6 leading-6 underline truncate">{r.label}</Link>
               ) : (
                 <span className="truncate">{r.label}</span>
               )}

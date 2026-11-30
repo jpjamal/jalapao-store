@@ -28,6 +28,8 @@ import { type SortColumn } from "@/shared/lib/list";
 import { ListAction } from "@/shared/components/list-action";
 import { DetailDialog, DetailList, RowTitle, rowOpen } from "@/shared/components/detail-dialog";
 import { StatusBadge } from "@/shared/lib/status";
+import { FormErrorsProvider, useFormErrors } from "@/shared/components/form-errors";
+import { Select } from "@/shared/ui/select";
 
 function SupplyForm({
   supply,
@@ -42,6 +44,7 @@ function SupplyForm({
   done: () => void;
   cancel: () => void;
 }) {
+  const form = useFormErrors();
   // o formulário abre no topo da página: com a lista longa, leva a tela até ele
   useEffect(() => {
     document.getElementById("form-insumo")?.scrollIntoView({ block: "start" });
@@ -59,7 +62,8 @@ function SupplyForm({
     <Card id="form-insumo" className="mb-6">
       <h2>{supply ? "Editar insumo" : "Novo insumo"}</h2>
       <ErrorMessage message={error} />
-      <form
+      <FormErrorsProvider errors={form.errors}>
+<form {...form.formProps}
         onSubmit={async (e) => {
           e.preventDefault();
           setBusy(true);
@@ -85,7 +89,7 @@ function SupplyForm({
             });
             done();
           } catch (err) {
-            setError((err as Error).message);
+            setError(form.report(err));
           } finally {
             setBusy(false);
           }
@@ -94,8 +98,9 @@ function SupplyForm({
         <div className="grid md:grid-cols-3 gap-4">
           <div>
             <label htmlFor="category">Categoria</label>
-            <select
+            <Select
               id="category"
+              data-field="category"
               value={categoryId}
               onChange={(e) => setCategoryId(e.target.value)}
               required
@@ -106,7 +111,7 @@ function SupplyForm({
                   {c.active ? "" : " (inativa)"}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
           <Field name="name" label="Nome do insumo" value={supply?.name} required maxLength={120} />
           {isFilament ? (
@@ -197,6 +202,7 @@ function SupplyForm({
           </Button>
         </FormActions>
       </form>
+</FormErrorsProvider>
     </Card>
   );
 }

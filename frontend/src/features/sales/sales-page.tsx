@@ -100,17 +100,19 @@ export default function Sales() {
     feedback.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
-  async function action(id: string, kind: "cancel") {
-    if (kind === "cancel" && !window.confirm("Cancelar esta venda, repor o estoque e estornar eventual recebimento?"))
-      return;
+  // cancelar pede confirmação na janela da loja (spec 046), com o erro dentro dela
+  const [cancelling, setCancelling] = useState<Sale | null>(null);
+  const [cancelError, setCancelError] = useState("");
+  async function cancelSale() {
+    if (!cancelling) return;
     setBusy(true);
-    setError("");
+    setCancelError("");
     try {
-      await api(`sales/${id}/${kind}`, { method: "POST", body: "{}" });
-      setNotice("Venda cancelada e estoque reposto.");
-      load();
+      await api(`sales/${cancelling.id}/cancel`, { method: "POST", body: "{}" });
+      setCancelling(null);
+      done("Venda cancelada e estoque reposto.");
     } catch (e) {
-      setError((e as Error).message);
+      setCancelError((e as Error).message);
     } finally {
       setBusy(false);
     }
@@ -145,7 +147,7 @@ export default function Sales() {
                 disabled={busy} onClick={() => { setReceivedOn(hoje()); setReceiveError(""); setReceiving(s); }} />
             )}
             <ListAction showText={text} kind="cancel" label="Cancelar venda" disabled={busy}
-              onClick={() => action(s.id, "cancel")} />
+              onClick={() => { setCancelError(""); setCancelling(s); }} />
           </>
         )}
         <ListAction showText={text} kind="label" label={s.has_label ? "Abrir etiqueta" : "Adicionar etiqueta"}
@@ -208,7 +210,15 @@ export default function Sales() {
         <Input id="received_on" type="date" required value={receivedOn}
           min={receiving?.sold_on} max={hoje()} onChange={(e) => setReceivedOn(e.target.value)} />
       </ConfirmDialog>
-      <ConfirmDialog open={!!deleting} title="Excluir venda?" confirmLabel="Excluir venda"
+      <ConfirmDialog open={!!cancelling} title="Cancelar venda?" confirmLabel="Cancelar venda" danger
+        busy={busy} error={cancelError} onCancel={() => setCancelling(null)} onConfirm={cancelSale}>
+        <p>{cancelling?.reference || "Venda selecionada"} · líquido {brl(cancelling?.net || "0")}</p>
+        <p className="mt-2 text-sm text-muted-foreground">
+          O estoque é reposto, os insumos voltam ao saldo e o recebimento, se houver, é estornado no Caixa. A venda
+          continua no histórico como cancelada.
+        </p>
+      </ConfirmDialog>
+      <ConfirmDialog open={!!deleting} title="Excluir venda?" confirmLabel="Excluir venda" danger
         busy={busy} error={deleteError} onCancel={() => setDeleting(null)} onConfirm={async () => {
           if (!deleting || deletingNow.current) return;
           deletingNow.current = true; setBusy(true); setDeleteError("");
