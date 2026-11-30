@@ -1,5 +1,5 @@
 /* Situação → selo (spec 052). Um lugar só para o texto, a cor e o ícone de cada situação das listas. */
-import { CheckCircle2, CircleSlash, Clock, FilePen, PackageX, Send, XCircle } from "lucide-react";
+import { CheckCircle2, CircleSlash, Clock, FilePen, PackageX, PauseCircle, RefreshCw, Send, TrendingDown, XCircle } from "lucide-react";
 import { Badge, type BadgeTone } from "@/shared/ui/badge";
 
 type Status = { label: string; tone: BadgeTone; Icon: typeof Clock };
@@ -15,6 +15,10 @@ export const STATUS = {
   draft: { label: "Rascunho", tone: "neutral", Icon: FilePen },
   published: { label: "Publicado", tone: "info", Icon: Send },
   outOfStock: { label: "Sem estoque", tone: "danger", Icon: PackageX },
+  // spec 054: margem e cobertura do estoque
+  belowCost: { label: "Abaixo do custo", tone: "danger", Icon: TrendingDown },
+  reorder: { label: "Repor", tone: "warning", Icon: RefreshCw },
+  idle: { label: "Parado", tone: "neutral", Icon: PauseCircle },
 } satisfies Record<string, Status>;
 
 export type StatusKey = keyof typeof STATUS;

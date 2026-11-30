@@ -12,4 +12,4 @@
 - [x] Cabeçalho igual em todas as telas (051-C7).
 - [x] `tsc` e `build`; conferir os fluxos no navegador em 375 e 1366 px.
 - [x] `validation.md`.
-- [ ] Commit e deploy (só quando o dono pedir).
+- [x] Commit e deploy (só quando o dono pedir).

@@ -240,6 +240,11 @@ table.data-table tr.sem-estoque {
   table.data-table .col-secondary {
     display: none;
   }
+  /* no tablet a célula aperta um pouco: com a margem (spec 054), Produtos passava 9 px da largura em 768 px */
+  table.data-table th,
+  table.data-table td {
+    padding: 0.6rem;
+  }
 }
 
 /* ---------- telas pequenas e toque ---------- */

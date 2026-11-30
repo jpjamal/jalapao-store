@@ -9,7 +9,7 @@ from apps.common.api.fields import money_limits
 
 from apps.common.domain.money import money
 from apps.catalog.domain.gtin import gtin_error, normalize_gtin
-from apps.catalog.domain.pricing import filament_cost
+from apps.catalog.domain.pricing import filament_cost, margin
 from apps.catalog.models import (
     Category,
     ListingDraft,
@@ -26,6 +26,7 @@ from apps.supplies.domain.pricing import price_per_kg
 from apps.supplies.models import Supply
 from apps.supplies.services import set_product_supplies
 from apps.inventory.models import Stock
+from apps.inventory.domain.coverage import days_left
 
 
 MAX_FILAMENT_LINES = 8
@@ -199,6 +200,10 @@ class ProductSerializer(serializers.ModelSerializer):
     default_supplies = DefaultSupplySerializer(many=True, required=False)
     # primeira foto, para a miniatura da lista (spec 052)
     cover_image = serializers.SerializerMethodField()
+    # margem antes de taxas e cobertura do estoque (spec 054)
+    margin = serializers.SerializerMethodField()
+    sold_60d = serializers.SerializerMethodField()
+    days_left = serializers.SerializerMethodField()
 
     class Meta:
         model = Product
@@ -222,6 +227,9 @@ class ProductSerializer(serializers.ModelSerializer):
             "average_cost",
             "default_supplies",
             "cover_image",
+            "margin",
+            "sold_60d",
+            "days_left",
             "created_at",
             "updated_at",
         ]
@@ -231,6 +239,22 @@ class ProductSerializer(serializers.ModelSerializer):
     @extend_schema_field(serializers.UUIDField(allow_null=True))
     def get_cover_image(self, obj):
         return first_image_id(obj)
+
+    @extend_schema_field(serializers.DecimalField(max_digits=7, decimal_places=1, allow_null=True))
+    def get_margin(self, obj):
+        value = margin(obj.sale_price, obj.cost_price)
+        return None if value is None else str(value)
+
+    @extend_schema_field(serializers.IntegerField())
+    def get_sold_60d(self, obj):
+        # a lista e o detalhe trazem anotado; depois de criar ou editar, conta aqui
+        sold = getattr(obj, "sold_60d", None)
+        return sold if sold is not None else sold_in_window(obj)
+
+    @extend_schema_field(serializers.IntegerField(allow_null=True))
+    def get_days_left(self, obj):
+        stock = getattr(obj, "stock", None)
+        return days_left(stock.quantity if stock else 0, self.get_sold_60d(obj))
 
     def validate_gtin(self, value):
         code = normalize_gtin(value)
@@ -359,6 +383,22 @@ class ProductSerializer(serializers.ModelSerializer):
         else:
             PrintingProfile.objects.filter(product=instance).delete()
         return instance
+
+
+def sold_in_window(product):
+    """Unidades vendidas na janela do ritmo de venda (spec 054), para quando o produto não veio anotado."""
+    from datetime import timedelta
+
+    from django.db.models import Sum
+    from django.utils import timezone
+
+    from apps.inventory.domain.coverage import WINDOW_DAYS
+    from apps.sales.models import SaleItem
+
+    since = timezone.localdate() - timedelta(days=WINDOW_DAYS)
+    return SaleItem.objects.filter(
+        product=product, sale__status="confirmed", sale__deleted_at__isnull=True, sale__sold_on__gte=since,
+    ).aggregate(total=Sum("quantity"))["total"] or 0
 
 
 def first_image_id(product):

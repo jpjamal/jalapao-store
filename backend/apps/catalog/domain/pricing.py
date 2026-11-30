@@ -1,6 +1,6 @@
 """Custo e preço sugerido de uma peça impressa em 3D."""
 
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from apps.common.domain.money import money
 
@@ -46,3 +46,12 @@ def printing_cost(
     energy = Decimal(power_w) * duration * Decimal(energy_price_kwh) / 1000
     total = filament + components_cost(component_lines or []) + energy + Decimal(labor_cost) + Decimal(fixed_cost)
     return money(total), money(total * (1 + Decimal(markup_percent) / 100))
+
+
+def margin(price, cost):
+    """Margem antes de taxas (spec 054): `(preço − custo de referência) ÷ preço`, em %, com uma casa. Sem preço, não
+    há margem (None). As taxas do marketplace ainda não saíram: a calculadora de taxas faz essa conta por canal."""
+    price, cost = Decimal(price or 0), Decimal(cost or 0)
+    if price <= 0:
+        return None
+    return ((price - cost) / price * 100).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)

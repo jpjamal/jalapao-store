@@ -7,4 +7,4 @@
 - [x] Conferir local: forçar um erro numa rota de teste e ver o traceback em `docker compose logs backend`.
 - [x] `docs/operations.md`.
 - [x] `validation.md`.
-- [ ] Commit e deploy (só quando o dono pedir); depois do deploy, conferir o log de produção.
+- [x] Commit e deploy (só quando o dono pedir); depois do deploy, conferir o log de produção.

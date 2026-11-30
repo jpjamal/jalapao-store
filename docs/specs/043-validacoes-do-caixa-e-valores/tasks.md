@@ -9,4 +9,4 @@
 - [x] Frontend: `max` nos campos de dinheiro e na data do Caixa; `tsc` e `build` (043-C4).
 - [x] Conferir no navegador: Caixa com data de amanhã e valor de 1.000.000,01 mostram o erro no campo.
 - [x] `validation.md` com a evidência.
-- [ ] Commit e deploy (só quando o dono pedir).
+- [x] Commit e deploy (só quando o dono pedir).

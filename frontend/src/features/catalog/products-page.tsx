@@ -32,6 +32,7 @@ import { ProductThumb } from "@/features/catalog/components/product-thumb";
 import { FormErrorsProvider, useFormErrors } from "@/shared/components/form-errors";
 import { Select } from "@/shared/ui/select";
 import { ProductSalesChart } from "@/features/catalog/components/product-sales-chart";
+import { coverageText } from "@/features/inventory/coverage";
 
 const NO_SUPPLIES: Supply[] = [];
 
@@ -359,6 +360,7 @@ const productColumns: SortColumn[] = [
   { key: "name", label: "Produto", kind: "text" },
   { key: "category__name", label: "Categoria", kind: "text" },
   { key: "cost_price", label: "Custo de referência", kind: "number" },
+  { key: "margin", label: "Margem", kind: "number" },
   { key: "sale_price", label: "Preço", kind: "number" },
   { key: "stock__quantity", label: "Estoque", kind: "number" },
   { key: "active", label: "Status", kind: "text" },
@@ -366,6 +368,21 @@ const productColumns: SortColumn[] = [
 
 // o endereço não muda enquanto a tela está aberta: nada a assinar
 const semAssinatura = () => () => {};
+
+const pctBr = (v: string) => `${Number(v).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+
+/* Margem antes de taxas (spec 054): negativa ganha o selo "Abaixo do custo"; sem preço, "—". */
+function Margin({ value }: { value?: string | null }) {
+  if (value == null) return <span className="text-muted-foreground">—</span>;
+  if (Number(value) < 0)
+    return (
+      <span className="inline-flex flex-wrap items-center justify-end gap-2">
+        <span>{pctBr(value)}</span>
+        <StatusBadge status="belowCost" />
+      </span>
+    );
+  return <span>{pctBr(value)}</span>;
+}
 
 export default function Products() {
   // busca, filtros, ordem e página (spec 027): a ordem e os filtros valem para a lista inteira, no servidor;
@@ -460,6 +477,8 @@ export default function Products() {
                 (viewing.default_supplies || []).map((l) => `${l.quantity}× ${l.supply_name}`).join(", "),
               ],
               ["Situação", viewing.active ? "Ativo" : "Inativo"],
+              ["Margem antes de taxas", viewing.margin == null ? "Sem preço" : `${pctBr(viewing.margin)}${Number(viewing.margin) < 0 ? " (abaixo do custo)" : ""}`],
+              ["Ritmo de venda", coverageText({ quantity: viewing.quantity, sold_60d: viewing.sold_60d ?? 0, days_left: viewing.days_left ?? null })],
             ]}
           />
           {viewing.description && <p className="text-sm whitespace-pre-line">{viewing.description}</p>}
@@ -522,6 +541,7 @@ export default function Products() {
                   <SortableTh label="Categoria" sortKey="category__name" sort={q.sort} onSort={q.toggleSort} className="col-secondary" />
                   <SortableTh label="Custo de referência" sortKey="cost_price" sort={q.sort} onSort={q.toggleSort} className="col-secondary" />
                   <SortableTh label="Preço" sortKey="sale_price" sort={q.sort} onSort={q.toggleSort} />
+                  <SortableTh label="Margem (antes de taxas)" sortKey="margin" sort={q.sort} onSort={q.toggleSort} />
                   <SortableTh label="Estoque" sortKey="stock__quantity" sort={q.sort} onSort={q.toggleSort} />
                   <th className="col-secondary">Custo médio do estoque</th>
                   <SortableTh label="Status" sortKey="active" sort={q.sort} onSort={q.toggleSort} />
@@ -553,6 +573,7 @@ export default function Products() {
                     <td data-label="Categoria" className="col-secondary">{p.category_name}</td>
                     <td data-label="Custo de referência" className="money col-secondary">{brl(p.cost_price)}</td>
                     <td data-label="Preço" className="money">{brl(p.sale_price)}</td>
+                    <td data-label="Margem (antes de taxas)"><Margin value={p.margin} /></td>
                     <td data-label="Estoque"><StockQuantity quantity={p.quantity} /></td>
                     <td data-label="Custo médio do estoque" className="money col-secondary">
                       <div className="cell-stack">

@@ -62,4 +62,9 @@ export type Product = {
   default_supplies?: { supply: string; supply_name: string; quantity: number }[];
   /* primeira foto, para a miniatura da lista (spec 052) */
   cover_image?: string | null;
+  /* margem antes de taxas, em % com uma casa ("48.6"); sem preço, null (spec 054) */
+  margin?: string | null;
+  /* unidades vendidas nos últimos 60 dias e dias que o saldo dura nesse ritmo (spec 054) */
+  sold_60d?: number;
+  days_left?: number | null;
 };

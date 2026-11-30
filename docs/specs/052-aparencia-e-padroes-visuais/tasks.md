@@ -9,4 +9,4 @@
 - [x] Miniatura em Produtos e Anúncios (052-C7).
 - [x] `tsc` e `build`; conferir em 375 e 1366 px, claro e escuro; Lighthouse da Visão geral e de Vendas.
 - [x] `validation.md` com as medições antes e depois.
-- [ ] Commit e deploy (só quando o dono pedir).
+- [x] Commit e deploy (só quando o dono pedir).

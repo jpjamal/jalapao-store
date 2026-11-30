@@ -10,4 +10,4 @@ Pré-requisito: spec 042 entregue.
 - [x] Tela: data no cadastro e "Recebido em" (044-C5); `tsc` e `build`.
 - [x] Conferir no navegador: venda com data de ontem; receber com data de ontem e ver o Caixa.
 - [x] `validation.md`.
-- [ ] Commit e deploy (só quando o dono pedir).
+- [x] Commit e deploy (só quando o dono pedir).

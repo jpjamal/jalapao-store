@@ -16,4 +16,4 @@ Pré-requisito: specs 042 (campo da data da venda) e 044 (data certa na criaçã
       (045-C7). Conferir os números de um mês contra a lista de vendas filtrada no mesmo período.
 - [x] Atualizar `docs/architecture.md` (Valores gerenciais: margem, ticket, período anterior).
 - [x] `validation.md`.
-- [ ] Commit e deploy (só quando o dono pedir).
+- [x] Commit e deploy (só quando o dono pedir).

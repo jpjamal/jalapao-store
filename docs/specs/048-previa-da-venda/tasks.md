@@ -9,4 +9,4 @@
 - [x] `tsc` e `build`; conferir no navegador em 375 e 1366 px: preço zero, preço abaixo do custo, desconto que zera
       o líquido.
 - [x] `validation.md`.
-- [ ] Commit e deploy (só quando o dono pedir).
+- [x] Commit e deploy (só quando o dono pedir).

@@ -25,6 +25,8 @@ import {
 import { SortableTh } from "@/shared/components/sortable-th";
 import { type SortColumn } from "@/shared/lib/list";
 import { FormErrorsProvider, useFormErrors } from "@/shared/components/form-errors";
+import { coverageCell, coverageStatus, coverageText } from "@/features/inventory/coverage";
+import { StatusBadge } from "@/shared/lib/status";
 type Movement = {
   id: string;
   product_name: string;
@@ -48,6 +50,7 @@ const positionColumns: SortColumn[] = [
   { key: "quantity", label: "Unidades", kind: "number" },
   { key: "stock_value", label: "Valor a custo", kind: "number" },
   { key: "average_cost", label: "Custo médio / un.", kind: "number" },
+  { key: "days_left", label: "Dura", kind: "number" },
 ];
 const movementColumns: SortColumn[] = [
   { key: "created_at", label: "Data", kind: "date" },
@@ -58,6 +61,18 @@ const movementColumns: SortColumn[] = [
 ];
 
 const NO_PRODUCTS: Product[] = [];
+
+/* Por quanto tempo o estoque dura no ritmo dos últimos 60 dias (spec 054), com o selo "Repor" ou "Parado". */
+function Coverage({ p }: { p: Product }) {
+  const c = { quantity: p.quantity, sold_60d: p.sold_60d ?? 0, days_left: p.days_left ?? null };
+  const status = coverageStatus(c);
+  return (
+    <span className="inline-flex flex-wrap items-center justify-end gap-2" title={coverageText(c)}>
+      {coverageCell(c) !== "—" && <span>{coverageCell(c)}</span>}
+      {status ? <StatusBadge status={status} /> : coverageCell(c) === "—" ? <span className="text-muted-foreground">—</span> : null}
+    </span>
+  );
+}
 
 export default function Inventory() {
   const form = useFormErrors();
@@ -81,6 +96,8 @@ export default function Inventory() {
       quantity: (p) => p.quantity,
       stock_value: (p) => p.stock_value,
       average_cost: (p) => (p.quantity ? p.average_cost : null),
+      // sem conta (parado ou sem estoque) vai para o fim, como valor vazio
+      days_left: (p) => p.days_left ?? null,
     },
   });
   const categoryOptions = Array.from(new Map(products.map((p) => [p.category, p.category_name])).entries());
@@ -291,17 +308,22 @@ export default function Inventory() {
                   <SortableTh label="Unidades" sortKey="quantity" sort={position.sort} onSort={position.toggle} />
                   <SortableTh label="Valor a custo" sortKey="stock_value" sort={position.sort} onSort={position.toggle} />
                   <SortableTh label="Custo médio / un." sortKey="average_cost" sort={position.sort} onSort={position.toggle} />
+                  <SortableTh label="Dura" sortKey="days_left" sort={position.sort} onSort={position.toggle} />
                 </tr>
               </thead>
               <tbody>
                 {(position.visible ?? []).map((p) => (
                   <tr key={p.id} className={linhaDeEstoque(p.quantity)}>
-                    <td data-role="title">{p.name}</td>
+                    <td data-role="title">
+                      {/* a conta por extenso fica na janela do produto (spec 054) */}
+                      <Link href={`/produtos?ver=${p.id}`} className="underline-offset-2 hover:underline">{p.name}</Link>
+                    </td>
                     <td data-label="Unidades"><StockQuantity quantity={p.quantity} /></td>
                     <td data-label="Valor a custo" className="money">{brl(p.stock_value)}</td>
                     <td data-label="Custo médio / un." className="money">
                       {p.quantity ? brl(p.average_cost) : "—"}
                     </td>
+                    <td data-label="Dura"><Coverage p={p} /></td>
                   </tr>
                 ))}
               </tbody>

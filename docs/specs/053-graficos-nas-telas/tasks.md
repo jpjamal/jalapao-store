@@ -11,4 +11,4 @@ Pré-requisito: spec 045 entregue (componentes e cores de gráfico).
 - [x] Conferir em 375 e 1366 px, claro e escuro, e só com teclado (053-C5); conferir um mês do gráfico do Caixa
       contra a lista filtrada.
 - [x] `validation.md`.
-- [ ] Commit e deploy (só quando o dono pedir).
+- [x] Commit e deploy (só quando o dono pedir).

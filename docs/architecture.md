@@ -194,6 +194,8 @@ As specs anteriores à 017 citam os caminhos da época; a tabela acima faz a pon
 | Período do painel (spec 045) | Vendas confirmadas e não excluídas pela **data da venda**; "Este mês" vai do dia 1 até hoje. O **período anterior** tem o mesmo número de dias e termina no dia antes do início (este mês até o dia 29 compara com os 29 dias anteriores) |
 | Gráficos do Caixa (spec 053) | `GET /cash/charts/`: entradas, saídas e saldo dos últimos 12 meses pela data do lançamento (meses vazios em zero, o atual parcial) e saídas por categoria no período `date_from`/`date_to` da lista, da maior para a menor, "A classificar" por último |
 | Vendas por mês do produto (spec 053) | `GET /products/{id}/sales-by-month/`: unidades dos últimos 6 meses, só vendas confirmadas e não excluídas, pela data da venda |
+| Margem do produto (spec 054) | `(preço − custo de referência) ÷ preço`, em % com uma casa, **antes das taxas** do marketplace; sem preço, nula. Ordenável (`ordering=margin`) |
+| Quanto o estoque dura (spec 054) | `saldo ÷ (vendidos em 60 dias ÷ 60)`, para baixo; só vendas confirmadas e não excluídas, pela data da venda. Menos de 15 dias: "Repor"; com saldo e sem venda em 60 dias: "Parado". Constantes em `inventory/domain/coverage.py` |
 | Margem | Lucro previsto ÷ faturamento do período, em %; a variação é em **p.p.** (pontos percentuais) |
 | Ticket médio | Faturamento ÷ quantidade de vendas do período |
 | Variação | (atual − anterior) ÷ anterior, em %; sem venda no anterior (ou lucro anterior ≤ 0), não há variação |

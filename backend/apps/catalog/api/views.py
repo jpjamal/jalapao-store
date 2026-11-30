@@ -1,4 +1,9 @@
-from django.db.models import Count, Prefetch, Sum
+from datetime import timedelta
+
+from django.db.models import (
+    Case, Count, DecimalField, ExpressionWrapper, F, IntegerField, Prefetch, Q, Sum, Value, When,
+)
+from django.db.models.functions import Coalesce
 from django.db.models.functions import TruncMonth
 from django.utils import timezone
 from django.http import FileResponse, Http404
@@ -21,6 +26,7 @@ from apps.catalog.api.serializers import (
 from apps.catalog.models import Category, ListingDraft, Product, ProductImage
 from apps.catalog.thumbnails import delete_thumb, ensure_thumb
 from apps.common.domain.months import last_months, month_key
+from apps.inventory.domain.coverage import WINDOW_DAYS
 
 
 class CategoryViewSet(
@@ -61,10 +67,40 @@ class ProductViewSet(
     search_fields = ["name", "sku", "gtin", "brand", "model", "category__name"]
     ordering_fields = [
         "name", "sku", "category__name", "brand", "model", "cost_price", "sale_price", "stock__quantity",
-        "stock__value", "active", "created_at",
+        "stock__value", "active", "created_at", "margin",
     ]
     ordering_text_fields = ["name", "sku", "category__name", "brand", "model"]
     ordering_zero_fields = ["stock__quantity", "stock__value"]
+
+    def get_queryset(self):
+        """Margem antes de taxas (para ordenar) e unidades vendidas na janela do ritmo de venda (spec 054): vendas
+        confirmadas e não excluídas, pela data da venda."""
+        since = timezone.localdate() - timedelta(days=WINDOW_DAYS)
+        return super().get_queryset().annotate(
+            margin=Case(
+                When(
+                    sale_price__gt=0,
+                    then=ExpressionWrapper(
+                        (F("sale_price") - F("cost_price")) * 100 / F("sale_price"),
+                        output_field=DecimalField(max_digits=20, decimal_places=6),
+                    ),
+                ),
+                default=None,
+                output_field=DecimalField(max_digits=20, decimal_places=6),
+            ),
+            sold_60d=Coalesce(
+                Sum(
+                    "saleitem__quantity",
+                    filter=Q(
+                        saleitem__sale__status="confirmed",
+                        saleitem__sale__deleted_at__isnull=True,
+                        saleitem__sale__sold_on__gte=since,
+                    ),
+                ),
+                Value(0),
+                output_field=IntegerField(),
+            ),
+        )
 
     @extend_schema(
         responses=inline_serializer(

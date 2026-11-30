@@ -10,4 +10,4 @@
       README do frontend. Visão geral reprova pelo cartão que estoura (spec 046); as outras 11 telas passam.
 - [x] `tsc` e `build`.
 - [x] `validation.md`.
-- [ ] Commit e deploy (só quando o dono pedir); conferir o CI verde depois do push.
+- [x] Commit e deploy (só quando o dono pedir); conferir o CI verde depois do push.

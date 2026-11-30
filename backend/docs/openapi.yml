@@ -4840,6 +4840,19 @@ components:
           format: uuid
           nullable: true
           readOnly: true
+        margin:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,1})?$
+          nullable: true
+          readOnly: true
+        sold_60d:
+          type: integer
+          readOnly: true
+        days_left:
+          type: integer
+          nullable: true
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -5229,6 +5242,19 @@ components:
           format: uuid
           nullable: true
           readOnly: true
+        margin:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,1})?$
+          nullable: true
+          readOnly: true
+        sold_60d:
+          type: integer
+          readOnly: true
+        days_left:
+          type: integer
+          nullable: true
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -5242,10 +5268,13 @@ components:
       - category_name
       - cover_image
       - created_at
+      - days_left
       - id
+      - margin
       - name
       - quantity
       - sku
+      - sold_60d
       - stock_value
       - updated_at
     ProductImage:

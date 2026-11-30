@@ -10,4 +10,4 @@
 - [x] Conferir no navegador, claro e escuro, 375 e 1366 px: enviar venda com quantidade acima do estoque e ver o
       erro no campo com foco; cancelar venda pela nova janela só com teclado; rodar o script de medição de alvos.
 - [x] `validation.md`.
-- [ ] Commit e deploy (só quando o dono pedir).
+- [x] Commit e deploy (só quando o dono pedir).
