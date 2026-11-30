@@ -16,6 +16,7 @@ from apps.finance.models import CashEntry
 from apps.finance.services import business_result
 from apps.sales.models import Sale, SaleItem
 from apps.supplies.models import ProductSupply, Supply
+from apps.common.domain.months import last_months
 
 PERIODS = ("mes", "mes_passado", "30d", "ano", "personalizado")
 MAX_DAYS = 3 * 366  # período personalizado de no máximo 3 anos, para não virar consulta pesada
@@ -101,12 +102,7 @@ def period_summary(period: Period):
 def monthly_series(hoje):
     """Faturamento e lucro dos últimos 12 meses (independe do período escolhido), com os meses sem venda em zero.
     O mês atual vem marcado como parcial."""
-    months = []
-    year, month = hoje.year, hoje.month
-    for _ in range(12):
-        months.append(date(year, month, 1))
-        year, month = (year, month - 1) if month > 1 else (year - 1, 12)
-    months.reverse()
+    months = last_months(hoje, 12)
     rows = (
         _sales(months[0], hoje)
         .annotate(month=TruncMonth("sold_on"))

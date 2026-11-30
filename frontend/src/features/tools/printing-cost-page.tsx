@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { api } from "@/shared/api/client";
 import {
-  brl, calcular, horasTexto, type Entradas3D,
+  brl, calcular, composicaoCusto, horasTexto, type Entradas3D,
 } from "@/features/tools/lib/custo3d";
 import { FilamentLines, linesToCalc, type FilamentLine } from "@/features/catalog/components/filament-lines";
 import {
@@ -17,6 +17,8 @@ import { Input } from "@/shared/ui/input";
 import { Card } from "@/shared/ui/card";
 import { ErrorMessage } from "@/shared/components/feedback";
 import { PageHeader } from "@/shared/components/page-header";
+import { ChartCard } from "@/shared/components/charts/chart-card";
+import { CompositionBar, CompositionTable } from "@/shared/components/charts/composition-bar";
 
 /* A conta vive em lib/ferramentas/custo3d.ts e é a mesma de antes.
    Esta tela só coleta os números e mostra o resultado. */
@@ -258,6 +260,22 @@ export default function Impressao3D() {
           </div>
         </Card>
       </div>
+
+      {r.precoFinal > 0 && (
+        <div className="mt-6">
+          <ChartCard
+            title="Do que é feito o custo"
+            subtitle={`Preço sugerido de ${brl(r.precoFinal)} repartido em custos e margem`}
+            summary={(() => {
+              const maior = composicaoCusto(r).filter((p) => p.kind === "cost").sort((x, y) => y.value - x.value)[0];
+              return `Preço sugerido de ${brl(r.precoFinal)}: ${maior ? `${maior.label.toLowerCase()} é o maior custo (${brl(maior.value)})` : "sem custos"} e a margem é ${brl(r.lucro)}.`;
+            })()}
+            table={<CompositionTable parts={composicaoCusto(r)} total={r.precoFinal} totalLabel="Preço sugerido" />}
+          >
+            <CompositionBar parts={composicaoCusto(r)} total={r.precoFinal} totalLabel="Preço sugerido" />
+          </ChartCard>
+        </div>
+      )}
 
       <Card className="mt-6">
         <h2>Guardar no catálogo</h2>

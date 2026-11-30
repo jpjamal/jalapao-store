@@ -2,8 +2,12 @@
 
 from decimal import Decimal
 
-from django.db.models import Sum
+from django.db.models import Q, Sum
+from django.db.models.functions import TruncMonth
+from django.utils import timezone
 
+from apps.common.domain.money import money
+from apps.common.domain.months import last_months, month_key
 from apps.finance.models import CashEntry
 
 
@@ -40,3 +44,58 @@ def business_result(realized_profit: Decimal) -> Decimal:
 def unclassified_count() -> int:
     """Lançamentos manuais ainda em "A classificar"."""
     return CashEntry.objects.filter(category__system_key="unclassified").count()
+
+
+# ---------- gráficos do Caixa (spec 053) ----------
+
+
+def monthly_cash(hoje=None):
+    """Entradas, saídas e saldo de cada um dos últimos 12 meses, pela data do lançamento; meses sem lançamento em
+    zero e o mês de hoje marcado como parcial."""
+    hoje = hoje or timezone.localdate()
+    months = last_months(hoje, 12)
+    rows = (
+        CashEntry.objects.filter(occurred_on__range=(months[0], hoje))
+        .annotate(month=TruncMonth("occurred_on"))
+        .values("month")
+        .annotate(
+            in_total=Sum("amount", filter=Q(direction="in")),
+            out_total=Sum("amount", filter=Q(direction="out")),
+        )
+    )
+    found = {(r["month"].year, r["month"].month): r for r in rows}
+    result = []
+    for m in months:
+        row = found.get((m.year, m.month), {})
+        entradas = money(row.get("in_total") or 0)
+        saidas = money(row.get("out_total") or 0)
+        result.append({
+            "month": month_key(m),
+            "in_total": entradas,
+            "out_total": saidas,
+            "balance": money(entradas - saidas),
+            "partial": (m.year, m.month) == (hoje.year, hoje.month),
+        })
+    return result
+
+
+def outflow_by_category(start=None, end=None):
+    """Saídas somadas por categoria no período (de/até opcionais, como a lista), da maior para a menor; "A
+    classificar" sempre por último."""
+    queryset = CashEntry.objects.filter(direction="out")
+    if start:
+        queryset = queryset.filter(occurred_on__gte=start)
+    if end:
+        queryset = queryset.filter(occurred_on__lte=end)
+    rows = queryset.values("category", "category__name", "category__system_key").annotate(total=Sum("amount"))
+    result = [
+        {
+            "category": row["category"],
+            "category_name": row["category__name"],
+            "total": money(row["total"]),
+            "is_unclassified": row["category__system_key"] == "unclassified",
+        }
+        for row in rows
+    ]
+    result.sort(key=lambda r: (r["is_unclassified"], -r["total"], r["category_name"]))
+    return result

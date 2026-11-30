@@ -26,6 +26,7 @@ import { SortableTh } from "@/shared/components/sortable-th";
 import { type SortColumn } from "@/shared/lib/list";
 import { FormErrorsProvider, useFormErrors } from "@/shared/components/form-errors";
 import { Select } from "@/shared/ui/select";
+import { CashCharts } from "@/features/finance/components/cash-charts";
 
 /* categorias que o dono pode escolher: não são do sistema, estão ativas e combinam com o tipo */
 const choosable = (categories: CashCategory[], direction: string) =>
@@ -246,7 +247,7 @@ export default function Cash() {
         </Card>
       )}
       <Card>
-        <h2>Movimentações de caixa</h2>
+        <h2 id="movimentacoes" className="scroll-mt-4">Movimentações de caixa</h2>
         <ListToolbar activeCount={q.activeFilterCount}>
           <SearchBox value={q.search} onChange={q.setSearch} placeholder="Descrição ou categoria…" />
           <FilterSelect
@@ -346,6 +347,15 @@ export default function Cash() {
           onPage={q.setPage}
         />
       </Card>
+      {/* gráficos depois da lista (spec 053): no celular a lista continua aparecendo sem rolar (spec 047) */}
+      <CashCharts
+        dateFrom={q.filters.date_from}
+        dateTo={q.filters.date_to}
+        onClassify={(id) => {
+          q.setFilter("category", id);
+          document.getElementById("movimentacoes")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }}
+      />
     </>
   );
 }

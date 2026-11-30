@@ -1,4 +1,6 @@
-from django.db.models import Count, Prefetch
+from django.db.models import Count, Prefetch, Sum
+from django.db.models.functions import TruncMonth
+from django.utils import timezone
 from django.http import FileResponse, Http404
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
@@ -18,6 +20,7 @@ from apps.catalog.api.serializers import (
 )
 from apps.catalog.models import Category, ListingDraft, Product, ProductImage
 from apps.catalog.thumbnails import delete_thumb, ensure_thumb
+from apps.common.domain.months import last_months, month_key
 
 
 class CategoryViewSet(
@@ -62,6 +65,49 @@ class ProductViewSet(
     ]
     ordering_text_fields = ["name", "sku", "category__name", "brand", "model"]
     ordering_zero_fields = ["stock__quantity", "stock__value"]
+
+    @extend_schema(
+        responses=inline_serializer(
+            name="ProductSalesByMonth",
+            fields={
+                "months": inline_serializer(
+                    name="ProductSalesMonth",
+                    many=True,
+                    fields={
+                        "month": serializers.CharField(),
+                        "quantity": serializers.IntegerField(),
+                        "partial": serializers.BooleanField(),
+                    },
+                ),
+                "total": serializers.IntegerField(),
+            },
+        )
+    )
+    @action(detail=True, methods=["get"], url_path="sales-by-month")
+    def sales_by_month(self, request, pk=None):
+        """Unidades vendidas nos últimos 6 meses (spec 053), pela data da venda; só vendas confirmadas e não
+        excluídas. O mês de hoje é parcial."""
+        from apps.sales.models import SaleItem
+
+        product = self.get_object()
+        hoje = timezone.localdate()
+        months = last_months(hoje, 6)
+        rows = (
+            SaleItem.objects.filter(
+                product=product, sale__status="confirmed", sale__deleted_at__isnull=True,
+                sale__sold_on__range=(months[0], hoje),
+            )
+            .annotate(month=TruncMonth("sale__sold_on"))
+            .values("month")
+            .annotate(units=Sum("quantity"))
+        )
+        found = {(r["month"].year, r["month"].month): r["units"] for r in rows}
+        series = [
+            {"month": month_key(m), "quantity": found.get((m.year, m.month), 0) or 0,
+             "partial": (m.year, m.month) == (hoje.year, hoje.month)}
+            for m in months
+        ]
+        return Response({"months": series, "total": sum(m["quantity"] for m in series)})
 
 
 class ProductImageViewSet(

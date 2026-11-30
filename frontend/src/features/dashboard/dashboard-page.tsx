@@ -12,8 +12,8 @@ import { type Dashboard as Painel } from "@/features/dashboard/types";
 import { AvisoAutorizacao, AvisoCertificado } from "@/features/dashboard/components/alerts";
 import { PeriodPicker } from "@/features/dashboard/components/period-picker";
 import { KpiCard } from "@/features/dashboard/components/kpi-card";
-import { ChartCard } from "@/features/dashboard/components/chart-card";
-import { BarList } from "@/features/dashboard/components/bar-list";
+import { ChartCard } from "@/shared/components/charts/chart-card";
+import { BarList } from "@/shared/components/charts/bar-list";
 import { AttentionList } from "@/features/dashboard/components/attention-list";
 import {
   channelSummary, diaBr, monthLabel, monthlySummary, percent, productsSummary, variationText,

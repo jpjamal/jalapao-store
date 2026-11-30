@@ -2,6 +2,7 @@
    Porte literal de site/assets/custo-3d.js: mesmas entradas, mesma ordem de
    operações, mesmos arredondamentos (nenhum). O backend repete essa conta em
    apps/catalog/domain.py; as duas precisam continuar dando o mesmo número. */
+import type { CompositionPart } from "@/shared/lib/composition";
 
 /* Linha de filamento de uma peça multicolor (spec 024): gramas usadas e o rolo (preço e peso).
    O custo da linha é gramas × preço do rolo ÷ peso do rolo, sem arredondar o preço por grama. */
@@ -108,6 +109,20 @@ export function calcular(entradas: Partial<Entradas3D>): Resultado3D {
       kwh <= 0
     ),
   };
+}
+
+/* "Do que é feito o custo" (spec 053): o preço sugerido repartido em filamento, componentes, energia, mão de obra,
+   custos fixos e margem. Partes zeradas saem da barra. */
+export function composicaoCusto(r: Resultado3D): CompositionPart[] {
+  const parts: CompositionPart[] = [
+    { label: "Filamento", value: r.filamento, kind: "cost" },
+    { label: "Componentes", value: r.componentes, kind: "cost" },
+    { label: "Energia", value: r.energia, kind: "cost" },
+    { label: "Mão de obra", value: r.maoDeObra, kind: "cost" },
+    { label: "Custos fixos", value: r.custoFixo, kind: "cost" },
+    { label: "Margem", value: r.lucro, kind: "profit" },
+  ];
+  return parts.filter((p) => p.value > 0);
 }
 
 export function brl(v: unknown): string {

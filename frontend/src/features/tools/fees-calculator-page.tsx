@@ -5,12 +5,16 @@ import { Input } from "@/shared/ui/input";
 import { Card } from "@/shared/ui/card";
 import {
   calcularMarket,
+  composicaoPreco,
   porcento,
+  type EntradasMarket,
   tabelaVigente,
   type Market,
   type PlanoMeli,
 } from "@/features/tools/lib/marketplace";
 import { PageHeader } from "@/shared/components/page-header";
+import { ChartCard } from "@/shared/components/charts/chart-card";
+import { CompositionBar, CompositionTable } from "@/shared/components/charts/composition-bar";
 
 /* As faixas e alíquotas vivem em lib/ferramentas/marketplace.ts e são as mesmas
    de antes. Isto aqui é simulação para escolher preço: na venda registrada valem
@@ -28,18 +32,32 @@ export default function Calculadora() {
   const [plano, setPlano] = useState<PlanoMeli>("classico");
 
   const t = useMemo(() => tabelaVigente(), []);
-  const r = useMemo(
-    () =>
-      calcularMarket({
-        market,
-        custo: parseFloat(custo) || 0,
-        preco: parseFloat(preco) || 0,
-        recarga: parseFloat(recarga) || 0,
-        taxaCpf: parseFloat(taxaCpf) || 0,
-        plano,
-      }),
+  const entradas: EntradasMarket = useMemo(
+    () => ({
+      market,
+      custo: parseFloat(custo) || 0,
+      preco: parseFloat(preco) || 0,
+      recarga: parseFloat(recarga) || 0,
+      taxaCpf: parseFloat(taxaCpf) || 0,
+      plano,
+    }),
     [market, custo, preco, recarga, taxaCpf, plano],
   );
+  const r = useMemo(() => calcularMarket(entradas), [entradas]);
+  // "Para onde vai o preço" (spec 053): o canal da aba e o outro, com o mesmo preço e a mesma escala
+  const outro: Market = market === "shopee" ? "meli" : "shopee";
+  const entradasOutro = { ...entradas, market: outro };
+  const rOutro = calcularMarket(entradasOutro);
+  const partes = composicaoPreco(entradas, r);
+  const partesOutro = composicaoPreco(entradasOutro, rOutro);
+  const soma = (ps: typeof partes) => ps.reduce((s, p) => s + p.value, 0);
+  const escala = Math.max(entradas.preco, soma(partes), soma(partesOutro));
+  const nome = (m: Market) => (m === "shopee" ? "Shopee" : "Mercado Livre");
+  const naNo = (m: Market) => (m === "shopee" ? "na Shopee" : "no Mercado Livre");
+  const frase = (m: Market, res: typeof r) =>
+    res.lucro >= 0
+      ? `${naNo(m)} sobra ${brl(res.lucro)} de lucro, ${porcento(res.margem)} do preço`
+      : `${naNo(m)} a venda dá prejuízo de ${brl(-res.lucro)}`;
 
   const shopee = market === "shopee";
   const futuro = t.jaValendo ? null : (
@@ -196,6 +214,28 @@ export default function Calculadora() {
           </p>
         </Card>
       </div>
+
+      {!r.vazio && (
+        <div className="mt-6">
+          <ChartCard
+            title="Para onde vai o preço"
+            subtitle={`Preço de ${brl(entradas.preco)} repartido em custo, taxas e lucro, nos dois canais`}
+            summary={`Com preço de ${brl(entradas.preco)}, ${frase(market, r)}; ${frase(outro, rOutro)}.`}
+            table={
+              <div className="grid gap-4 md:grid-cols-2">
+                <div><p className="font-semibold mb-1">{nome(market)}</p><CompositionTable parts={partes} total={entradas.preco} /></div>
+                <div><p className="font-semibold mb-1">{nome(outro)}</p><CompositionTable parts={partesOutro} total={entradas.preco} /></div>
+              </div>
+            }
+            footnote={`Mesma escala nas duas barras. ${shopee ? "No Mercado Livre não há recarga de Ads; o plano é o escolhido acima." : "Na Shopee entram a recarga de Ads e a taxa de CPF digitadas na aba Shopee."}`}
+          >
+            <div className="space-y-5">
+              <CompositionBar label={`${nome(market)} (aba atual)`} parts={partes} total={entradas.preco} scale={escala} />
+              <CompositionBar label={`${nome(outro)}, mesmo preço`} parts={partesOutro} total={entradas.preco} scale={escala} />
+            </div>
+          </ChartCard>
+        </div>
+      )}
 
       <p className="mt-6 text-sm">
         Vai anunciar com Ads?{" "}

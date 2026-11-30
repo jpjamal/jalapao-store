@@ -512,6 +512,34 @@ paths:
               schema:
                 $ref: '#/components/schemas/Cash'
           description: ''
+  /cash/charts/:
+    get:
+      operationId: cash_charts_retrieve
+      description: |-
+        Gráficos do Caixa (spec 053): entradas e saídas dos últimos 12 meses e saídas por categoria no período
+        (`date_from`/`date_to`, os mesmos da lista).
+      parameters:
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+      tags:
+      - cash
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CashCharts'
+          description: ''
   /cash/summary/:
     get:
       operationId: cash_summary_list
@@ -1842,6 +1870,31 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Product'
+          description: ''
+  /products/{id}/sales-by-month/:
+    get:
+      operationId: products_sales_by_month_retrieve
+      description: |-
+        Unidades vendidas nos últimos 6 meses (spec 053), pela data da venda; só vendas confirmadas e não
+        excluídas. O mês de hoje é parcial.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este product.
+        required: true
+      tags:
+      - products
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductSalesByMonth'
           description: ''
   /receipts/:
     get:
@@ -3189,6 +3242,20 @@ components:
         * `in` - Entrada
         * `out` - Saída
         * `both` - Entrada ou saída
+    CashCharts:
+      type: object
+      properties:
+        monthly:
+          type: array
+          items:
+            $ref: '#/components/schemas/CashMonth'
+        outflow_by_category:
+          type: array
+          items:
+            $ref: '#/components/schemas/CashOutflowByCategory'
+      required:
+      - monthly
+      - outflow_by_category
     CashDirectionEnum:
       enum:
       - in
@@ -3197,6 +3264,50 @@ components:
       description: |-
         * `in` - Entrada
         * `out` - Saída
+    CashMonth:
+      type: object
+      properties:
+        month:
+          type: string
+        in_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        out_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        balance:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        partial:
+          type: boolean
+      required:
+      - balance
+      - in_total
+      - month
+      - out_total
+      - partial
+    CashOutflowByCategory:
+      type: object
+      properties:
+        category:
+          type: string
+          format: uuid
+        category_name:
+          type: string
+        total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        is_unclassified:
+          type: boolean
+      required:
+      - category
+      - category_name
+      - is_unclassified
+      - total
     CashSummary:
       type: object
       properties:
@@ -5200,6 +5311,31 @@ components:
       required:
       - file
       - product
+    ProductSalesByMonth:
+      type: object
+      properties:
+        months:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductSalesMonth'
+        total:
+          type: integer
+      required:
+      - months
+      - total
+    ProductSalesMonth:
+      type: object
+      properties:
+        month:
+          type: string
+        quantity:
+          type: integer
+        partial:
+          type: boolean
+      required:
+      - month
+      - partial
+      - quantity
     ProductionSupplyOutput:
       type: object
       description: Insumo que a produção tirou do estoque (spec 041).

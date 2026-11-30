@@ -1,6 +1,6 @@
 /* Spec 049-C1: custo de impressão 3D com os exemplos de docs/custo-impressao-3d.md e das specs 024 e 041. */
-import { expect, it } from "vitest";
-import { brl, calcular, horasTexto, num } from "@/features/tools/lib/custo3d";
+import { describe, expect, it } from "vitest";
+import { brl, calcular, composicaoCusto, horasTexto, num } from "@/features/tools/lib/custo3d";
 
 const maquina = { consumo: 200, kwh: 1.56, maoDeObra: 0, custoFixo: 0, margem: 100 };
 
@@ -40,4 +40,23 @@ it("tempo 2,3 h é 2 h 18 min; número aceita vírgula e ignora negativo", () =>
   expect(num("1,5")).toBe(1.5);
   expect(num(-3)).toBe(0);
   expect(brl(1234.5).replace(/\s/g, " ")).toBe("R$ 1.234,50");
+});
+
+/* Spec 053-C2: "Do que é feito o custo" — as partes somam o preço sugerido. */
+describe("053-C2 composicaoCusto", () => {
+  it("filamento + componentes + energia + mão de obra + custos fixos + margem = preço final", () => {
+    const r = calcular({
+      precoKg: 120, gramas: 85, consumo: 150, horas: 4, minutos: 30, kwh: 0.9, maoDeObra: 5, custoFixo: 2,
+      margem: 60, componentes: [{ quantidade: 2, custo: 1.25 }],
+    } as Parameters<typeof calcular>[0]);
+    const parts = composicaoCusto(r);
+    expect(parts.map((p) => p.label)).toEqual(["Filamento", "Componentes", "Energia", "Mão de obra", "Custos fixos", "Margem"]);
+    expect(parts.reduce((t, p) => t + p.value, 0)).toBeCloseTo(r.precoFinal, 10);
+    expect(parts.at(-1)!.kind).toBe("profit");
+  });
+
+  it("partes zeradas saem da barra", () => {
+    const r = calcular({ precoKg: 100, gramas: 10, consumo: 100, horas: 1, kwh: 1 } as Parameters<typeof calcular>[0]);
+    expect(composicaoCusto(r).map((p) => p.label)).toEqual(["Filamento", "Energia"]);
+  });
 });

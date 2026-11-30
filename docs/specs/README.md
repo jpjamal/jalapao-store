@@ -52,14 +52,14 @@ foi feito e o que falta) → `validation.md` (evidência). Regras em
 | [043](043-validacoes-do-caixa-e-valores/spec.md) | Caixa sem data futura e teto de R$ 1 milhão nos valores em dinheiro | implementada; commit e deploy quando o dono pedir |
 | [044](044-data-da-venda-e-do-recebimento/spec.md) | Data da venda no cadastro e na importação do Mercado Livre; data do recebimento | publicada; conferir a importação com a conta real |
 | [045](045-painel-com-periodo-e-graficos/spec.md) | Painel com período, comparação, gráficos por mês, canal e produto, e "precisa de atenção" | no ar (29/11/2026) |
-| [046](046-acessibilidade-e-formularios/spec.md) | Contraste da borda dos campos, erro no próprio campo e confirmações iguais | no ar (29/11/2026); correção do erro no Caixa, Compras e Estoque vai com a 047 |
-| [047](047-telas-por-tamanho/spec.md) | Filtros recolhidos no celular, tabelas que cabem no tablet e Estoque mais curto | implementada; conferir em produção |
+| [046](046-acessibilidade-e-formularios/spec.md) | Contraste da borda dos campos, erro no próprio campo e confirmações iguais | no ar (29/11/2026) |
+| [047](047-telas-por-tamanho/spec.md) | Filtros recolhidos no celular, tabelas que cabem no tablet e Estoque mais curto | no ar (29/11/2026) |
 | [048](048-previa-da-venda/spec.md) | Prévia do líquido e do lucro antes de confirmar a venda, com aviso de preço zero ou abaixo do custo | no ar (29/11/2026) |
 | [049](049-qualidade-do-frontend/spec.md) | Testes e ESLint no frontend, resposta antiga descartada e tela de vendas dividida | publicada; ponta a ponta passa inteiro desde a 045 |
 | [050](050-logs-do-backend/spec.md) | Logs do backend no container, sem dado sensível | publicada; o dono confere o log de produção |
 | [051](051-fluxos-entre-telas/spec.md) | Um caminho só por tarefa: ajuste de estoque sem compra/produção, categorias em Produtos, "Nova venda" global, atalhos | no ar (29/11/2026); Estoque por botão vem da 047 |
 | [052](052-aparencia-e-padroes-visuais/spec.md) | Fontes iguais em todo aparelho, escala de texto, ajuda recolhida, selos, vazios, esqueletos e miniaturas | no ar (29/11/2026) |
-| [053](053-graficos-nas-telas/spec.md) | Gráficos nas ferramentas (para onde vai o preço), no Caixa e na janela do produto | implementar (depois da 045) |
+| [053](053-graficos-nas-telas/spec.md) | Gráficos nas ferramentas (para onde vai o preço), no Caixa e na janela do produto | implementada; conferir em produção |
 | [054](054-margem-e-cobertura-nas-listas/spec.md) | Margem em Produtos e "quantos dias dura" no Estoque | implementar (depois da 042 e da 044) |
 
 Specs 043 a 054 vêm da [auditoria de 29/11/2026](../auditoria-2026-11.md), que também diz a ordem sugerida.

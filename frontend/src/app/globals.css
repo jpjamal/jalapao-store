@@ -33,6 +33,18 @@
   --badge-info-bg: #e2e7e8;
   --badge-neutral: #6d5947;
   --badge-neutral-bg: #ebe6e0;
+  /* barra de composição (spec 053): parte contra o cartão / texto dentro da parte, medidos com checar_tokens.py.
+     custo 6,52/6,52, taxa 4,04/4,77, taxa alternada 3,15/5,79, lucro 7,67/7,67, prejuízo 8,65/8,65:1 */
+  --comp-cost: #6d5947;
+  --comp-cost-fg: #fffdf9;
+  --comp-fee: #8f7a60;
+  --comp-fee-fg: #110b06;
+  --comp-fee2: #a58c6c;
+  --comp-fee2-fg: #1a120b;
+  --comp-profit: #3d5a2a;
+  --comp-profit-fg: #fffdf9;
+  --comp-loss: #8f210b;
+  --comp-loss-fg: #fffdf9;
   /* fontes (spec 052): as do app primeiro (next/font, ver app/layout.tsx); as antigas ficam de reserva */
   --font-display: var(--font-barlow), "Bahnschrift", "Franklin Gothic Medium", Arial, sans-serif;
   --font-body: var(--font-source-serif), "Iowan Old Style", "Palatino Linotype", Georgia, serif;
@@ -68,6 +80,17 @@
     --badge-info-bg: #302e2c;
     --badge-neutral: #b7a58e;
     --badge-neutral-bg: #352b22;
+    /* composição no escuro: 10,12/10,81, 4,48/4,79, 7,37/7,88, 9,58/10,23, 5,96/6,37:1 */
+    --comp-cost: #d3c2a8;
+    --comp-cost-fg: #17100a;
+    --comp-fee: #9a7b54;
+    --comp-fee-fg: #17100a;
+    --comp-fee2: #b7a58e;
+    --comp-fee2-fg: #17100a;
+    --comp-profit: #a9c98a;
+    --comp-profit-fg: #17100a;
+    --comp-loss: #e07a5a;
+    --comp-loss-fg: #17100a;
   }
 }
 /* Escala de texto com 6 tamanhos (spec 052): 12, 14, 16, 20, 28 e 40 px. As classes do Tailwind caem na escala

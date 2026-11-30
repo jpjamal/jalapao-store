@@ -6,6 +6,7 @@ from rest_framework import mixins, serializers, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from apps.finance import services
 from apps.finance.api.filters import CashFilter
 from apps.finance.api.serializers import CashCategorySerializer, CashSerializer
 from apps.finance.models import CashCategory, CashEntry
@@ -35,6 +36,16 @@ class CashCategoryViewSet(
         return queryset
 
 
+def _two_places(rows, keys):
+    """Valores em dinheiro sempre com duas casas, qualquer que seja o banco."""
+    return [{**row, **{key: f"{row[key]:.2f}" for key in keys}} for row in rows]
+
+
+class CashChartsQuery(serializers.Serializer):
+    date_from = serializers.DateField(required=False)
+    date_to = serializers.DateField(required=False)
+
+
 class CashViewSet(
     mixins.ListModelMixin, mixins.CreateModelMixin, mixins.UpdateModelMixin, viewsets.GenericViewSet
 ):
@@ -46,6 +57,48 @@ class CashViewSet(
     ordering_text_fields = ["description", "category__name"]
     # só PATCH: reclassificar é a única edição permitida num lançamento
     http_method_names = ["get", "post", "patch", "head", "options"]
+
+    @extend_schema(
+        parameters=[CashChartsQuery],
+        responses=inline_serializer(
+            name="CashCharts",
+            fields={
+                "monthly": inline_serializer(
+                    name="CashMonth",
+                    many=True,
+                    fields={
+                        "month": serializers.CharField(),
+                        "in_total": serializers.DecimalField(max_digits=14, decimal_places=2),
+                        "out_total": serializers.DecimalField(max_digits=14, decimal_places=2),
+                        "balance": serializers.DecimalField(max_digits=14, decimal_places=2),
+                        "partial": serializers.BooleanField(),
+                    },
+                ),
+                "outflow_by_category": inline_serializer(
+                    name="CashOutflowByCategory",
+                    many=True,
+                    fields={
+                        "category": serializers.UUIDField(),
+                        "category_name": serializers.CharField(),
+                        "total": serializers.DecimalField(max_digits=14, decimal_places=2),
+                        "is_unclassified": serializers.BooleanField(),
+                    },
+                ),
+            },
+        ),
+    )
+    @action(detail=False, methods=["get"])
+    def charts(self, request):
+        """Gráficos do Caixa (spec 053): entradas e saídas dos últimos 12 meses e saídas por categoria no período
+        (`date_from`/`date_to`, os mesmos da lista)."""
+        query = CashChartsQuery(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        monthly = services.monthly_cash()
+        outflow = services.outflow_by_category(query.validated_data.get("date_from"), query.validated_data.get("date_to"))
+        return Response({
+            "monthly": _two_places(monthly, ("in_total", "out_total", "balance")),
+            "outflow_by_category": _two_places(outflow, ("total",)),
+        })
 
     @extend_schema(
         responses=inline_serializer(

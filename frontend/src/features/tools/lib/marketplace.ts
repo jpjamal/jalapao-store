@@ -5,6 +5,8 @@
    Nas vendas de verdade quem manda são as taxas efetivamente cobradas, digitadas
    no registro da venda. Esta tela só ajuda a escolher preço antes de anunciar. */
 
+import type { CompositionPart } from "@/shared/lib/composition";
+
 export type Market = "shopee" | "meli";
 export type PlanoMeli = "classico" | "premium";
 
@@ -61,6 +63,10 @@ export type EntradasMarket = {
 export type ResultadoMarket = {
   vazio: boolean;
   taxas: number;
+  /* as taxas separadas, para a barra "Para onde vai o preço" (spec 053): comissão em % e o valor fixo (taxa fixa,
+     CPF ou tarifa de baixo valor). comissao + taxaFixa = taxas */
+  comissao: number;
+  taxaFixa: number;
   recarga: number;
   deposito: number;
   lucro: number;
@@ -77,6 +83,8 @@ export function calcularMarket(e: EntradasMarket): ResultadoMarket {
   const vazio: ResultadoMarket = {
     vazio: true,
     taxas: 0,
+    comissao: 0,
+    taxaFixa: 0,
     recarga: 0,
     deposito: 0,
     lucro: 0,
@@ -88,6 +96,8 @@ export function calcularMarket(e: EntradasMarket): ResultadoMarket {
   if (!e.preco) return vazio;
 
   let taxasTotais = 0;
+  let comissaoValor = 0;
+  let fixoValor = 0;
   let encargo = money(0);
   let comissaoFaixa = "—";
 
@@ -96,7 +106,9 @@ export function calcularMarket(e: EntradasMarket): ResultadoMarket {
     // não é mais escolha do vendedor — o programa de frete grátis virou obrigatório
     // e os 6% dele já estão embutidos.
     const faixa = faixaShopee(e.preco);
-    taxasTotais = e.preco * faixa.comissao + faixa.taxaFixa + e.taxaCpf;
+    comissaoValor = e.preco * faixa.comissao;
+    fixoValor = faixa.taxaFixa + e.taxaCpf;
+    taxasTotais = comissaoValor + fixoValor;
     encargo =
       money(faixa.taxaFixa) + (e.taxaCpf ? ` + ${money(e.taxaCpf)} CPF` : "");
     comissaoFaixa = `${(faixa.comissao * 100).toFixed(0)}% · ${faixa.nome}`;
@@ -109,7 +121,9 @@ export function calcularMarket(e: EntradasMarket): ResultadoMarket {
     } else {
       encargo = "R$ 0,00 · isento acima de R$ 79";
     }
-    taxasTotais = e.preco * comissao + extra;
+    comissaoValor = e.preco * comissao;
+    fixoValor = extra;
+    taxasTotais = comissaoValor + fixoValor;
   }
 
   // recarga automática sai do que você recebe: desconta como qualquer dedução
@@ -125,6 +139,8 @@ export function calcularMarket(e: EntradasMarket): ResultadoMarket {
   return {
     vazio: false,
     taxas: taxasTotais,
+    comissao: comissaoValor,
+    taxaFixa: fixoValor,
     recarga,
     deposito,
     lucro,
@@ -136,3 +152,19 @@ export function calcularMarket(e: EntradasMarket): ResultadoMarket {
 }
 
 export const porcento = (v: number) => `${v.toFixed(1).replace(".", ",")}%`;
+
+/* "Para onde vai o preço" (spec 053): o preço repartido em custo, comissão, taxa fixa, Ads e lucro. Com prejuízo,
+   custo e taxas passam do preço e o prejuízo fica como parte à direita. Partes sem valor saem da barra. */
+export function composicaoPreco(e: EntradasMarket, r: ResultadoMarket): CompositionPart[] {
+  if (r.vazio) return [];
+  const parts: CompositionPart[] = [
+    { label: "Custo do produto", value: e.custo, kind: "cost" },
+    { label: "Comissão", value: r.comissao, kind: "fee" },
+    { label: "Taxa fixa", value: r.taxaFixa, kind: "fee" },
+    { label: "Ads (recarga)", value: r.recarga, kind: "fee" },
+    r.lucro >= 0
+      ? { label: "Lucro", value: r.lucro, kind: "profit" }
+      : { label: "Prejuízo", value: -r.lucro, kind: "loss" },
+  ];
+  return parts.filter((p) => p.value > 0 || p.kind === "profit");
+}

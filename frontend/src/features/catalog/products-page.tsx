@@ -31,6 +31,7 @@ import { StatusBadge } from "@/shared/lib/status";
 import { ProductThumb } from "@/features/catalog/components/product-thumb";
 import { FormErrorsProvider, useFormErrors } from "@/shared/components/form-errors";
 import { Select } from "@/shared/ui/select";
+import { ProductSalesChart } from "@/features/catalog/components/product-sales-chart";
 
 const NO_SUPPLIES: Supply[] = [];
 
@@ -462,6 +463,7 @@ export default function Products() {
             ]}
           />
           {viewing.description && <p className="text-sm whitespace-pre-line">{viewing.description}</p>}
+          <ProductSalesChart productId={viewing.id} />
         </DetailDialog>
       )}
       {editing !== undefined && categories && (
