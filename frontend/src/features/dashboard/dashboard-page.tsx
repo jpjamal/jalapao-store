@@ -122,7 +122,7 @@ function Conteudo() {
   };
   return (
     <>
-      <PageHeader eyebrow="Loja" title="Visão geral" description="O período escolhido, comparado ao anterior, e a situação de hoje." />
+      <PageHeader title="Visão geral" description="O período escolhido, comparado ao anterior, e a situação de hoje." />
       <ErrorMessage message={error} />
       {data?.authorization_alerts?.length ? <AvisoAutorizacao avisos={data.authorization_alerts} /> : null}
       {data?.certificate?.alert && <AvisoCertificado cert={data.certificate} />}

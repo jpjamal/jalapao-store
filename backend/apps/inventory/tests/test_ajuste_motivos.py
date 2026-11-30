@@ -48,3 +48,35 @@ class AjusteSemCompraNemProducaoTests(TestCase):
         listed = self.client.get("/api/v1/movements/").json()["results"]
         self.assertIn("Compra / reposição", [row["reason"] for row in listed])
         self.assertTrue(Movement.objects.filter(reason="Compra / reposição").exists())
+
+
+class VendasDoProdutoTests(TestCase):
+    """Spec 051-C5: o atalho "Ver vendas" filtra a lista de vendas pelo produto."""
+
+    def setUp(self):
+        from apps.sales.services import create_sale
+
+        self.user = get_user_model().objects.create_superuser("vendas-051")
+        self.client = APIClient()
+        self.client.force_authenticate(self.user)
+        self.a = Product.objects.create(name="Produto A")
+        self.b = Product.objects.create(name="Produto B")
+        for produto in (self.a, self.b):
+            adjust_stock(product_id=produto.id, delta=5, reason="Inicial", actor=self.user, unit_cost=Decimal("1"))
+
+        def vender(*produtos):
+            import uuid
+
+            return create_sale(data={
+                "idempotency_key": uuid.uuid4(), "channel": "direct",
+                "items": [{"product_id": p.id, "quantity": 1, "unit_price": Decimal("5")} for p in produtos],
+            }, actor=self.user)
+
+        self.so_a = vender(self.a)
+        self.a_e_b = vender(self.a, self.b)
+        self.so_b = vender(self.b)
+
+    def test_051_C5_filtro_por_produto(self):
+        ids = [row["id"] for row in self.client.get(f"/api/v1/sales/?product={self.a.id}").json()["results"]]
+        self.assertEqual(sorted(ids), sorted([str(self.so_a.id), str(self.a_e_b.id)]))
+        self.assertEqual(self.client.get(f"/api/v1/sales/?product={self.b.id}").json()["count"], 2)

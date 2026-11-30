@@ -6,6 +6,7 @@ import { brl } from "@/shared/lib/format";
 import { type Category, type Product, type Printing } from "@/features/catalog/types";
 import { FilamentLines, type FilamentLine } from "@/features/catalog/components/filament-lines";
 import { DefaultSupplies, type KitLine } from "@/features/catalog/components/default-supplies";
+import { CategoriesPanel } from "@/features/catalog/components/categories-panel";
 import {
   ComponentLines, componentsPayload, type ComponentLine,
 } from "@/features/catalog/components/component-lines";
@@ -374,11 +375,28 @@ export default function Products() {
   const [linkClosed, setLinkClosed] = useState(false);
   const viewing = picked ?? (linkClosed ? null : linked.data);
   const load = query.reload;
+  const [showCategories, setShowCategories] = useState(false);
   function productActions(p: Product, text: boolean) {
     return (
       <>
         <ListAction showText={text} kind="edit" label="Editar produto" onClick={() => setEditing(p)} />
         <ListAction showText={text} kind="photos" label="Fotos e anúncios" href={`/anuncios?product=${p.id}`} />
+        {/* atalhos da janela do produto (spec 051): vender, repor e ver as vendas dele */}
+        {text && (
+          <>
+            {p.active && (
+              <ListAction showText kind="sell" label="Vender" href={`/vendas?nova=1&produto=${p.id}`} />
+            )}
+            {p.printing ? (
+              <ListAction showText kind="produce" label="Registrar produção"
+                href={`/entradas?nova=1&produto=${p.id}&origem=producao`} />
+            ) : (
+              <ListAction showText kind="buy" label="Registrar compra"
+                href={`/entradas?nova=1&produto=${p.id}&origem=compra`} />
+            )}
+            <ListAction showText kind="sales" label="Ver vendas" href={`/vendas?produto=${p.id}`} />
+          </>
+        )}
       </>
     );
   }
@@ -387,8 +405,19 @@ export default function Products() {
       <PageHeader
         title="Produtos"
         description="O custo de referência sugere novas compras ou produções. Alterá-lo não muda o estoque já adquirido."
-        actions={<Button onClick={() => setEditing(null)}>Novo produto</Button>}
+        actions={<>
+          <Button onClick={() => setEditing(null)}>Novo produto</Button>
+          {/* categorias de produto dentro de Produtos, como as de insumo e de caixa (spec 051) */}
+          <Button variant="outline" aria-expanded={showCategories} onClick={() => setShowCategories(!showCategories)}>
+            {showCategories ? "Fechar categorias" : "Gerenciar categorias"}
+          </Button>
+        </>}
       />
+      {showCategories && (
+        <Card className="mb-6">
+          <CategoriesPanel onChanged={categoriesQuery.reload} />
+        </Card>
+      )}
       <ErrorMessage message={error} />
       {viewing && (
         <DetailDialog

@@ -193,7 +193,6 @@ export default function Integracoes() {
   return (
     <>
       <PageHeader
-        eyebrow="Canais de venda"
         title="Integrações"
         description="Conecte a loja do marketplace, espelhe os anúncios e escolha quais deles recebem o saldo do seu estoque."
       />

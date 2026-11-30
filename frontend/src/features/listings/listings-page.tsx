@@ -298,7 +298,6 @@ export default function Anuncios() {
 
   return <>
     <PageHeader
-      eyebrow="Marketplaces"
       title="Anúncios"
       description="Prepare um rascunho para cada canal. Salvar não publica; publicar e enviar alterações são ações à parte."
     />

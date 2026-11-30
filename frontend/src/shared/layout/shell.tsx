@@ -4,58 +4,8 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/shared/ui/button";
 import { api, BASE } from "@/shared/api/client";
-import {
-  LayoutDashboard,
-  Package,
-  Tags,
-  Layers,
-  Images,
-  Boxes,
-  ShoppingBag,
-  PackagePlus,
-  Wallet,
-  Calculator,
-  Plug,
-  LogOut,
-  Menu,
-  SearchCheck,
-  X,
-} from "lucide-react";
-
-type Item = { href: string; label: string; Icon: typeof Package };
-const groups: { title: string; items: Item[] }[] = [
-  {
-    title: "Loja",
-    items: [
-      { href: "/", label: "Visão geral", Icon: LayoutDashboard },
-      { href: "/produtos", label: "Produtos", Icon: Package },
-      { href: "/categorias", label: "Categorias", Icon: Tags },
-      { href: "/insumos", label: "Insumos", Icon: Layers },
-      { href: "/estoque", label: "Estoque", Icon: Boxes },
-      { href: "/entradas", label: "Compras / produção", Icon: PackagePlus },
-      { href: "/vendas", label: "Vendas", Icon: ShoppingBag },
-      { href: "/caixa", label: "Caixa", Icon: Wallet },
-    ],
-  },
-  {
-    title: "Marketplaces",
-    items: [
-      { href: "/anuncios", label: "Anúncios", Icon: Images },
-      { href: "/pesquisa-precos", label: "Pesquisa de mercado", Icon: SearchCheck },
-      { href: "/integracoes", label: "Integrações", Icon: Plug },
-    ],
-  },
-  {
-    title: "Apoio",
-    items: [{ href: "/ferramentas", label: "Ferramentas", Icon: Calculator }],
-  },
-];
-const items = groups.flatMap((g) => g.items);
-
-// Página atual também nas subpáginas (/ferramentas/etiquetas destaca Ferramentas).
-function isActive(path: string, href: string) {
-  return href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`);
-}
+import { LogOut, Menu, Plus, X } from "lucide-react";
+import { groups, isActive, navItems as items } from "@/shared/layout/navigation";
 
 function Navigation({ path, onNavigate }: { path: string; onNavigate?: () => void }) {
   return (
@@ -170,7 +120,10 @@ export function Shell({
         <p className="font-[family-name:var(--font-display)] font-semibold truncate">
           {current?.label ?? "Jalapão Store"}
         </p>
-        <Link href="/" className="ml-auto shrink-0" aria-label="Ir para a visão geral">
+        <Link href="/vendas?nova=1" className="ml-auto shrink-0 inline-flex items-center gap-1 rounded-md bg-primary text-primary-foreground font-semibold min-h-10 px-3 text-sm">
+          <Plus size={16} aria-hidden /> Nova venda
+        </Link>
+        <Link href="/" className="shrink-0" aria-label="Ir para a visão geral">
           <img src={`${BASE}/assets/logo-jalapao.svg`} alt="" className="logo h-10 w-10 p-1" />
         </Link>
       </header>
@@ -205,6 +158,10 @@ export function Shell({
       <aside className="hidden lg:flex flex-col gap-6 bg-card border-r p-5 sticky top-0 h-screen overflow-y-auto">
         <Link href="/">
           <img src={`${BASE}/assets/logo-jalapao.svg`} alt="Jalapão Store" className="w-32" />
+        </Link>
+        {/* a tarefa mais comum a um clique de qualquer tela (spec 051) */}
+        <Link href="/vendas?nova=1" className="inline-flex items-center justify-center gap-2 rounded-md bg-primary text-primary-foreground font-semibold min-h-10 px-3">
+          <Plus size={18} aria-hidden /> Nova venda
         </Link>
         <Navigation path={path} />
         <div className="mt-auto">{footer}</div>

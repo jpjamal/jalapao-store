@@ -93,7 +93,6 @@ export default function PesquisaMercado() {
 
   return <>
     <PageHeader
-      eyebrow="Marketplaces"
       title="Pesquisa de mercado"
       description="O que mais vende em cada categoria do Mercado Livre e quais produtos existem no catálogo. Só consulta: nada muda na sua conta."
     />

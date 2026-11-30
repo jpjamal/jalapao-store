@@ -2050,6 +2050,11 @@ paths:
         schema:
           type: integer
       - in: query
+        name: product
+        schema:
+          type: string
+          format: uuid
+      - in: query
         name: received
         schema:
           type: boolean

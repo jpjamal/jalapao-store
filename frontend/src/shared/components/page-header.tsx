@@ -1,8 +1,12 @@
+"use client";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
+import { groupOf } from "@/shared/layout/navigation";
 
-/* Cabeçalho padrão das páginas: título, descrição e ações. No celular as ações descem para
-   baixo do título e ocupam a largura toda; no computador ficam à direita. */
+/* Cabeçalho padrão das páginas: grupo do menu (eyebrow), título, descrição e ações. O grupo vem do endereço da tela
+   (spec 051), igual em todas; subtelas fora do menu podem passar o seu. No celular as ações descem para baixo do
+   título e ocupam a largura toda; no computador ficam à direita. */
 export function PageHeader({
   title,
   description,
@@ -16,6 +20,8 @@ export function PageHeader({
   actions?: React.ReactNode;
   back?: { href: string; label: string };
 }) {
+  const path = usePathname();
+  eyebrow = eyebrow ?? groupOf(path);
   return (
     <header className="mb-6 md:mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">

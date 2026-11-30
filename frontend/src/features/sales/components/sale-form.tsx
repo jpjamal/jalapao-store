@@ -32,8 +32,11 @@ export function SaleForm({
   products,
   supplies,
   suppliesError,
+  initialProduct,
   onCreated,
 }: {
+  /* atalho "Vender" da janela do produto (spec 051): o formulário já abre com ele */
+  initialProduct?: Product;
   products: Product[];
   /* insumos que a loja pode usar na venda (caixa, etiqueta…); sem permissão a lista vem vazia */
   supplies: Supply[];
@@ -41,7 +44,11 @@ export function SaleForm({
   suppliesError: string;
   onCreated: (sale: Sale) => void;
 }) {
-  const [items, setItems] = useState<Draft[]>([novoItem()]);
+  const [items, setItems] = useState<Draft[]>(() => [
+    initialProduct
+      ? { product_id: initialProduct.id, quantity: 1, unit_price: initialProduct.sale_price || "0" }
+      : novoItem(),
+  ]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   // insumos escolhidos à mão; enquanto a pessoa não mexe neles (null), seguem a embalagem padrão dos produtos

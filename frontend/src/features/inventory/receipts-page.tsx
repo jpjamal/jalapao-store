@@ -1,6 +1,6 @@
 "use client";
 import { MAX_AMOUNT } from "@/shared/lib/money";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { useApi, useLoad } from "@/shared/hooks/use-api";
 import { api } from "@/shared/api/client";
 import { brl } from "@/shared/lib/format";
@@ -79,6 +79,9 @@ const receiptColumns: SortColumn[] = [
 
 const NO_PRODUCTS: Product[] = [];
 
+// o endereço não muda enquanto a tela está aberta: nada a assinar
+const semAssinatura = () => () => {};
+
 export default function Receipts() {
   // busca, filtros, ordem e página do histórico, no servidor (spec 027); só a última resposta entra (spec 049)
   const q = useListQuery({ kind: "", status: "", paid: "", date_from: "", date_to: "" });
@@ -86,9 +89,18 @@ export default function Receipts() {
   const rowsQuery = useApi<Page<Receipt>>(`receipts?${q.queryString}`);
   const products = productsQuery.data ?? NO_PRODUCTS;
   const rows = rowsQuery.data;
-  const [kind, setKind] = useState("purchase");
-  const [productId, setProductId] = useState("");
-  const [cost, setCost] = useState("");
+  // atalho da janela do produto (spec 051): ?nova=1&produto=<id>&origem=producao|compra abre o formulário preenchido.
+  // O endereço é lido depois de montar; enquanto a pessoa não mexe, os campos seguem o link.
+  const search = useSyncExternalStore(semAssinatura, () => window.location.search, () => "");
+  const link = new URLSearchParams(search);
+  const [openState, setOpen] = useState<boolean | null>(null);
+  const open = openState ?? link.get("nova") === "1";
+  const [kindState, setKind] = useState<string | null>(null);
+  const kind = kindState ?? (link.get("origem") === "producao" ? "production" : "purchase");
+  const [productIdState, setProductId] = useState<string | null>(null);
+  const productId = productIdState ?? (link.get("produto") || "");
+  const [costState, setCost] = useState<string | null>(null);
+  const cost = costState ?? (products.find((p) => p.id === productId)?.cost_price || "");
   const [quantity, setQuantity] = useState("1");
   // produção dá baixa no filamento e nos componentes da peça (spec 041)
   const [consume, setConsume] = useState(true);
@@ -179,6 +191,10 @@ export default function Receipts() {
       <PageHeader
         title="Compras e produção"
         description="Cada entrada guarda seu próprio custo e atualiza a média do estoque. O histórico das vendas é preservado."
+        actions={
+          // formulário por botão, como em Vendas e Produtos (spec 051): a lista aparece primeiro
+          <Button aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Fechar formulário" : "Nova entrada"}</Button>
+        }
       />
       <ErrorMessage message={error || productsQuery.error || rowsQuery.error} />
       {notice && (
@@ -186,7 +202,7 @@ export default function Receipts() {
           {notice}
         </p>
       )}
-      <Card className="mb-5">
+      {open && <Card className="mb-5">
         <h2>Nova entrada de estoque</h2>
         <form
           onSubmit={async (e) => {
@@ -341,7 +357,7 @@ export default function Receipts() {
             </Button>
           </FormActions>
         </form>
-      </Card>
+      </Card>}
       {viewing && (
         <DetailDialog
           title={viewing.product_name}

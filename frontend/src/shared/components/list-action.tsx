@@ -5,6 +5,9 @@ import Link from "next/link";
 import {
   Banknote,
   Boxes,
+  Factory,
+  List,
+  ShoppingBag,
   FilePenLine,
   Image,
   PackageMinus,
@@ -35,6 +38,9 @@ const icons = {
   stock: Boxes,
   upload: Upload,
   draft: FilePenLine,
+  sell: ShoppingBag,
+  produce: Factory,
+  sales: List,
 } as const;
 
 type ListActionProps = Omit<ComponentProps<typeof Button>, "children" | "size"> & {

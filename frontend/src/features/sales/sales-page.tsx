@@ -1,5 +1,6 @@
 "use client";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
 import { api } from "@/shared/api/client";
 import { brl } from "@/shared/lib/format";
 import { type Product } from "@/features/catalog/types";
@@ -22,6 +23,7 @@ import { SaleLabelDialog } from "@/features/sales/components/sale-label-dialog";
 import { SaleForm } from "@/features/sales/components/sale-form";
 import { SalesList } from "@/features/sales/components/sales-list";
 import { SaleDetailDialog } from "@/features/sales/components/sale-detail-dialog";
+import { NextActions } from "@/features/sales/components/next-actions";
 import { diaBr } from "@/features/sales/supply-kit";
 
 /* Vendas: a página junta o formulário, a lista e as janelas, e cuida das ações (spec 049). */
@@ -44,6 +46,9 @@ async function loadAux(signal: AbortSignal): Promise<Aux> {
   return { products, supplies: s.list.filter((x) => !x.category_is_filament), suppliesError: s.failure };
 }
 
+// o endereço não muda enquanto a tela está aberta: nada a assinar
+const semAssinatura = () => () => {};
+
 const faltouTexto = (sale: Sale) => {
   const faltou = (sale.supplies || []).filter((u) => u.shortfall > 0);
   return faltou.length
@@ -65,13 +70,23 @@ export default function Sales() {
   const feedback = useRef<HTMLDivElement>(null);
   // busca, filtros, ordem e página do histórico, no servidor (spec 027); só a última resposta entra (spec 049)
   const q = useListQuery({ channel: "", status: "", received: "", date_from: "", date_to: "" });
-  const rowsQuery = useApi<Page<Sale>>(`sales?${q.queryString}`);
+  // atalhos de outras telas (spec 051): ?nova=1 abre o formulário; ?produto=<id> preenche o produto (com nova) ou
+  // filtra a lista pelas vendas dele (sem nova). Lido do endereço depois de montar, igual no servidor e no navegador.
+  const search = useSyncExternalStore(semAssinatura, () => window.location.search, () => "");
+  const url = new URLSearchParams(search);
+  const novaPeloLink = url.get("nova") === "1";
+  const produtoDoLink = url.get("produto") || "";
+  const filtroProduto = novaPeloLink ? "" : produtoDoLink;
+  const rowsQuery = useApi<Page<Sale>>(`sales?${q.queryString}${filtroProduto ? `&product=${filtroProduto}` : ""}`);
   const auxQuery = useLoad<Aux>("sales:aux", loadAux);
   const aux = auxQuery.data ?? NO_AUX;
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
-  const [open, setOpen] = useState(false);
+  const [openState, setOpen] = useState<boolean | null>(null);
+  const open = openState ?? novaPeloLink;
+  // a última venda criada, para oferecer as próximas ações no aviso (spec 051)
+  const [created, setCreated] = useState<Sale | null>(null);
   const [importando, setImportando] = useState(false);
   const { reload: reloadRows } = rowsQuery;
   const { reload: reloadAux } = auxQuery;
@@ -159,6 +174,17 @@ export default function Sales() {
       <div ref={feedback}>
         <ErrorMessage message={error || rowsQuery.error || auxQuery.error} />
         {notice && <p role="status" className="text-success mb-4">{notice}</p>}
+        {created && <NextActions sale={created}
+          onReceive={() => { setReceivedOn(hoje()); setReceiveError(""); setReceiving(created); setCreated(null); }}
+          onLabel={() => { setLabelSale(created); setCreated(null); }}
+          onNew={() => { setCreated(null); setNotice(""); setOpen(true); }} />}
+        {filtroProduto && (
+          <p className="text-sm mb-4">
+            Mostrando só as vendas de{" "}
+            <strong>{aux.products.find((p) => p.id === filtroProduto)?.name ?? "um produto"}</strong>.{" "}
+            <Link href="/vendas" className="underline">Ver todas</Link>
+          </p>
+        )}
       </div>
       {viewing && (
         <SaleDetailDialog sale={viewing} actions={saleActions(viewing, true)} onClose={() => setViewing(null)} />
@@ -198,11 +224,13 @@ export default function Sales() {
           e o recebimento será estornado no Caixa. Se já foi cancelada, esses efeitos não serão repetidos.
           O histórico interno será mantido.</p>
       </ConfirmDialog>
-      {open && (
+      {open && (!(novaPeloLink && produtoDoLink) || auxQuery.data) && (
         <SaleForm products={aux.products} supplies={aux.supplies} suppliesError={aux.suppliesError}
+          initialProduct={novaPeloLink ? aux.products.find((p) => p.id === produtoDoLink) : undefined}
           onCreated={(sale) => {
             // falta de saldo de insumo não impede a venda: baixa só o que tem e avisa o que faltou
             setOpen(false);
+            setCreated(sale);
             setNotice("Venda registrada. O estoque foi atualizado; marque como recebida quando o dinheiro entrar." +
               (faltouTexto(sale) ? `${faltouTexto(sale)} Confira o estoque de insumos.` : ""));
             load();
