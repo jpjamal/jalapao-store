@@ -2335,6 +2335,34 @@ paths:
               schema:
                 $ref: '#/components/schemas/MlOrdersPreview'
           description: ''
+  /sales/preview/:
+    post:
+      operationId: sales_preview_create
+      description: Prévia do líquido e do lucro antes de confirmar (spec 048). Não
+        grava nada.
+      tags:
+      - sales
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SalePreviewInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SalePreviewInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SalePreviewInput'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalePreviewOutput'
+          description: ''
   /supplies/:
     get:
       operationId: supplies_list
@@ -3224,6 +3252,14 @@ components:
       - alert
       - days_left
       - expires_at
+    CodeEnum:
+      enum:
+      - preco_zero
+      - abaixo_do_custo
+      type: string
+      description: |-
+        * `preco_zero` - preco_zero
+        * `abaixo_do_custo` - abaixo_do_custo
     ConditionEnum:
       enum:
       - new
@@ -5579,6 +5615,99 @@ components:
           maxLength: 60
       required:
       - zpl
+    SalePreviewInput:
+      type: object
+      description: 'Prévia da venda (spec 048): os mesmos campos da venda, sem a chave
+        de tentativa e sem a etiqueta.'
+      properties:
+        channel:
+          $ref: '#/components/schemas/SaleChannelEnum'
+        discount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          default: '0.00'
+        platform_fee:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          default: '0.00'
+        shipping_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          default: '0.00'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ItemInput'
+        supplies:
+          type: array
+          items:
+            $ref: '#/components/schemas/SaleSupplyInput'
+        sold_on:
+          type: string
+          format: date
+      required:
+      - channel
+      - items
+    SalePreviewOutput:
+      type: object
+      description: 'Números da venda antes de confirmar: custo é estimativa (o custo
+        médio de agora).'
+      properties:
+        gross:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        net:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        items_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        supplies_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        profit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        margin:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,7}(?:\.\d{0,1})?$
+          nullable: true
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/SalePreviewWarning'
+      required:
+      - gross
+      - items_cost
+      - margin
+      - net
+      - profit
+      - supplies_cost
+      - warnings
+    SalePreviewWarning:
+      type: object
+      properties:
+        product_id:
+          type: string
+        code:
+          $ref: '#/components/schemas/CodeEnum'
+        unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+      required:
+      - code
+      - product_id
+      - unit_cost
     SaleSupplyInput:
       type: object
       description: Insumo usado na venda (spec 024, etapa 3).

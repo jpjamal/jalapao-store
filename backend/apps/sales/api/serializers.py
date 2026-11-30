@@ -63,6 +63,36 @@ class SaleInput(LabelFields):
         return attrs
 
 
+class SalePreviewInput(serializers.Serializer):
+    """Prévia da venda (spec 048): os mesmos campos da venda, sem a chave de tentativa e sem a etiqueta."""
+
+    channel = serializers.ChoiceField(choices=Sale.Channel.choices)
+    discount = MoneyField(default=0)
+    platform_fee = MoneyField(default=0)
+    shipping_cost = MoneyField(default=0)
+    items = ItemInput(many=True, allow_empty=False)
+    supplies = SaleSupplyInput(many=True, required=False, default=list)
+    sold_on = serializers.DateField(required=False)
+
+
+class SalePreviewWarning(serializers.Serializer):
+    product_id = serializers.CharField()
+    code = serializers.ChoiceField(choices=["preco_zero", "abaixo_do_custo"])
+    unit_cost = serializers.DecimalField(max_digits=14, decimal_places=2)
+
+
+class SalePreviewOutput(serializers.Serializer):
+    """Números da venda antes de confirmar: custo é estimativa (o custo médio de agora)."""
+
+    gross = serializers.DecimalField(max_digits=14, decimal_places=2)
+    net = serializers.DecimalField(max_digits=14, decimal_places=2)
+    items_cost = serializers.DecimalField(max_digits=14, decimal_places=2)
+    supplies_cost = serializers.DecimalField(max_digits=14, decimal_places=2)
+    profit = serializers.DecimalField(max_digits=14, decimal_places=2)
+    margin = serializers.DecimalField(max_digits=8, decimal_places=1, allow_null=True)
+    warnings = SalePreviewWarning(many=True)
+
+
 class ReceiveInput(serializers.Serializer):
     """Marcar como recebida (spec 044): `received_on` é o dia em que o dinheiro entrou; sem ele, hoje."""
 

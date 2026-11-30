@@ -1,5 +1,6 @@
 import hashlib
 import json
+from dataclasses import dataclass
 from decimal import Decimal
 from django.db import transaction, connection
 from django.core.exceptions import ValidationError
@@ -15,8 +16,78 @@ from apps.sales.models import Sale, SaleItem, SaleLabel, SaleRevision
 from apps.supplies.services import (
     change_supplies_for_sale,
     consume_supplies_for_sale,
+    estimate_supplies_cost,
     restore_supplies_for_sale,
 )
+
+
+@dataclass(frozen=True)
+class SaleQuote:
+    products: dict
+    item_costs: dict
+    items_cost: Decimal
+    discount: Decimal
+    fee: Decimal
+    shipping: Decimal
+    gross: Decimal
+    net: Decimal
+    sold_on: object
+
+
+def quote_sale(*, data, lock=False) -> SaleQuote:
+    """Valida e calcula uma venda sem gravar nada (spec 048): produtos ativos e sem repetição, estoque suficiente,
+    custo de saída de cada item pelo custo médio, bruto e líquido. `create_sale` usa esta mesma função dentro da
+    transação (com `lock=True`, que trava os produtos), para a prévia e a venda nunca divergirem."""
+    rows = data["items"]
+    ids = [row["product_id"] for row in rows]
+    if len(set(ids)) != len(ids):
+        raise ValidationError({"items": "Agrupe o mesmo produto em uma única linha."})
+    query = Product.objects.filter(id__in=ids).order_by("id")
+    products = {p.id: p for p in (query.select_for_update() if lock else query)}
+    if len(products) != len(ids) or any(not p.active for p in products.values()):
+        raise ValidationError({"items": "Produto inexistente ou inativo."})
+    item_costs = {}
+    for row in rows:
+        stock = Stock.objects.get(product_id=row["product_id"])
+        if stock.quantity < row["quantity"]:
+            product = products[row["product_id"]]
+            raise ValidationError(
+                {"quantity": f"Estoque insuficiente para {product.name}. Disponível: {stock.quantity}."}
+            )
+        item_costs[row["product_id"]] = outgoing_cost(stock, row["quantity"])
+    discount, fee, shipping = (data.get(key, Decimal(0)) for key in ("discount", "platform_fee", "shipping_cost"))
+    totals = sale_totals(items=rows, discount=discount, fee=fee, shipping=shipping)
+    sold_on = data.get("sold_on") or timezone.localdate()
+    if sold_on > timezone.localdate():
+        raise ValidationError({"sold_on": "A data da venda não pode ser futura."})
+    return SaleQuote(
+        products=products, item_costs=item_costs, items_cost=sum(item_costs.values(), Decimal(0)),
+        discount=discount, fee=fee, shipping=shipping, gross=totals.gross, net=totals.net, sold_on=sold_on,
+    )
+
+
+def preview_sale(*, data):
+    """Prévia da venda (spec 048): os mesmos números da criação, mais o custo estimado dos insumos e os avisos de
+    preço zero e abaixo do custo. Não grava nada nem baixa estoque."""
+    quote = quote_sale(data=data)
+    supplies_cost = estimate_supplies_cost(data.get("supplies") or [])
+    profit = quote.net - quote.items_cost - supplies_cost
+    warnings = []
+    for row in data["items"]:
+        unit_cost = money(quote.item_costs[row["product_id"]] / row["quantity"])
+        if row["unit_price"] == 0:
+            warnings.append({"product_id": str(row["product_id"]), "code": "preco_zero", "unit_cost": unit_cost})
+        elif row["unit_price"] < unit_cost:
+            warnings.append({"product_id": str(row["product_id"]), "code": "abaixo_do_custo", "unit_cost": unit_cost})
+    return {
+        "gross": quote.gross,
+        "net": quote.net,
+        "items_cost": quote.items_cost,
+        "supplies_cost": supplies_cost,
+        "profit": profit,
+        "margin": (profit / quote.gross * 100).quantize(Decimal("0.1")) if quote.gross else None,
+        "warnings": warnings,
+    }
 
 
 @transaction.atomic
@@ -35,27 +106,11 @@ def create_sale(*, data, actor):
         if existing.request_hash != digest or existing.actor_id != actor.id:
             raise ValidationError({"idempotency_key": "Chave já utilizada com outro conteúdo."})
         return existing
-    rows = data["items"]
-    ids = [row["product_id"] for row in rows]
-    if len(set(ids)) != len(ids):
-        raise ValidationError({"items": "Agrupe o mesmo produto em uma única linha."})
-    products = {p.id: p for p in Product.objects.select_for_update().filter(id__in=ids).order_by("id")}
-    if len(products) != len(ids) or any(not p.active for p in products.values()):
-        raise ValidationError({"items": "Produto inexistente ou inativo."})
-    item_costs = {
-        row["product_id"]: outgoing_cost(Stock.objects.get(product_id=row["product_id"]), row["quantity"])
-        for row in rows
-    }
-    costs = sum(item_costs.values(), Decimal(0))
-    discount, fee, shipping = (
-        data.get(key, Decimal(0)) for key in ("discount", "platform_fee", "shipping_cost")
-    )
-    totals = sale_totals(items=rows, discount=discount, fee=fee, shipping=shipping)
-    gross, net = totals.gross, totals.net
+    quote = quote_sale(data=data, lock=True)
+    rows, products, item_costs = data["items"], quote.products, quote.item_costs
+    costs, discount, fee, shipping = quote.items_cost, quote.discount, quote.fee, quote.shipping
+    gross, net, sold_on = quote.gross, quote.net, quote.sold_on
     label_order_id = data.get("label_order_id", "").strip()
-    sold_on = data.get("sold_on") or timezone.localdate()
-    if sold_on > timezone.localdate():
-        raise ValidationError({"sold_on": "A data da venda não pode ser futura."})
     sale = Sale.objects.create(
         channel=data["channel"],
         sold_on=sold_on,

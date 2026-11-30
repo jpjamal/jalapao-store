@@ -9,12 +9,22 @@ from apps.sales.api.serializers import (
     SaleEditInput,
     SaleInput,
     ReceiveInput,
+    SalePreviewInput,
+    SalePreviewOutput,
     SaleLabelInput,
     SaleLabelSerializer,
     SaleSerializer,
 )
 from apps.sales.models import Sale, SaleLabel
-from apps.sales.services import cancel_sale, create_sale, delete_sale, edit_sale, receive_sale, save_sale_label
+from apps.sales.services import (
+    cancel_sale,
+    create_sale,
+    delete_sale,
+    edit_sale,
+    preview_sale,
+    receive_sale,
+    save_sale_label,
+)
 
 
 class SaleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
@@ -66,6 +76,16 @@ class SaleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
             raise PermissionDenied("Sem permissão para baixar insumos.")
         sale = create_sale(data=serializer.validated_data, actor=request.user)
         return Response(SaleSerializer(sale).data, status=201)
+
+    @extend_schema(request=SalePreviewInput, responses=SalePreviewOutput)
+    @action(detail=False, methods=["post"])
+    def preview(self, request):
+        """Prévia do líquido e do lucro antes de confirmar (spec 048). Não grava nada."""
+        if not request.user.has_perm("sales.add_sale"):
+            raise PermissionDenied("Sem permissão para registrar vendas.")
+        serializer = SalePreviewInput(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        return Response(SalePreviewOutput(preview_sale(data=serializer.validated_data)).data)
 
     def _change_permission(self):
         if not self.request.user.has_perms(

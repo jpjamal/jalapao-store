@@ -17,12 +17,16 @@ import { channels, type Sale } from "@/features/sales/types";
 import { kitFor, supplyCost, type Draft, type SupplyDraft } from "@/features/sales/supply-kit";
 import { SaleLabelEditor } from "@/features/sales/components/sale-label-editor";
 import { emptySaleLabel, type SaleLabelDraft } from "@/features/sales/label";
+import { SaleSummary, warningText, type SalePreview } from "@/features/sales/components/sale-summary";
+import { useDebounced } from "@/shared/hooks/use-list-query";
+import { useLoad } from "@/shared/hooks/use-api";
 
 /* Formulário "Registrar venda" (separado da página na spec 049, sem mudar o comportamento): itens, canal, data,
    referência, embalagens e insumos, valores e etiqueta. Avisa a página quando a venda é criada. */
 
 const hoje = () => new Date().toLocaleDateString("en-CA");
 const novoItem = (): Draft => ({ product_id: "", quantity: 1, unit_price: "0" });
+const VALORES_INICIAIS = { channel: "direct", discount: "0", platform_fee: "0", shipping_cost: "0" };
 
 export function SaleForm({
   products,
@@ -51,6 +55,26 @@ export function SaleForm({
   const automaticReference = useRef("");
   const [saleLabel, setSaleLabel] = useState<SaleLabelDraft>(emptySaleLabel);
   const [readingLabel, setReadingLabel] = useState(false);
+  // valores que a prévia precisa enquanto a pessoa digita (os campos continuam lidos no envio)
+  const [valores, setValores] = useState(VALORES_INICIAIS);
+  // prévia do líquido e do lucro (spec 048): pedida 400 ms depois da última mudança; resposta velha é ignorada
+  const completo = items.every((i) => i.product_id && i.quantity > 0 && i.unit_price !== "");
+  const corpo = completo
+    ? JSON.stringify({
+        channel: valores.channel,
+        discount: valores.discount || "0",
+        platform_fee: valores.platform_fee || "0",
+        shipping_cost: valores.shipping_cost || "0",
+        items,
+        supplies: usedSupplies.filter((u) => u.supply_id),
+      })
+    : null;
+  const corpoEstavel = useDebounced(corpo, 400);
+  const previewQuery = useLoad<SalePreview>(corpoEstavel, (signal) =>
+    api<SalePreview>("sales/preview", { method: "POST", body: corpoEstavel as string, signal }),
+  );
+  const preview = corpoEstavel ? previewQuery.data : null;
+  const avisos = (productId: string) => (preview?.warnings ?? []).filter((w) => w.product_id === productId);
   const suppliesEstimate = usedSupplies.reduce(
     (sum, u) => sum + supplyCost(u, supplies.find((s) => s.id === u.supply_id)),
     0,
@@ -79,6 +103,15 @@ export function SaleForm({
     <Card className="mb-5">
       <h2>Registrar venda</h2>
       <form
+        onChange={(e) => {
+          const f = new FormData(e.currentTarget);
+          setValores({
+            channel: String(f.get("channel") ?? "direct"),
+            discount: String(f.get("discount") ?? "0"),
+            platform_fee: String(f.get("platform_fee") ?? "0"),
+            shipping_cost: String(f.get("shipping_cost") ?? "0"),
+          });
+        }}
         onSubmit={async (e) => {
           e.preventDefault();
           setBusy(true);
@@ -100,6 +133,7 @@ export function SaleForm({
               }),
             });
             setItems([novoItem()]);
+            setValores(VALORES_INICIAIS);
             setEditedSupplies(null);
             setSaleLabel(emptySaleLabel());
             setReference("");
@@ -141,6 +175,9 @@ export function SaleForm({
                 onClick={() => setItems(items.filter((_, i) => i !== index))}>
                 Remover
               </Button>
+              {avisos(item.product_id).map((w) => (
+                <p key={w.code} className="col-span-2 md:col-span-4 text-sm">⚠ {warningText(w)}</p>
+              ))}
             </div>
           ))}
         </div>
@@ -242,12 +279,9 @@ export function SaleForm({
           <MoneyField name="platform_fee" label="Taxas reais da plataforma (R$)" />
           <MoneyField name="shipping_cost" label="Frete pago pela loja (R$)" />
         </div>
-        <p className="my-5">
-          Valor bruto:{" "}
-          <strong className="money">
-            {brl(items.reduce((sum, i) => sum + i.quantity * Number(i.unit_price), 0))}
-          </strong>
-        </p>
+        <SaleSummary preview={preview} discount={valores.discount} fee={valores.platform_fee}
+          shipping={valores.shipping_cost} loading={previewQuery.loading}
+          error={corpoEstavel ? previewQuery.error : ""} />
         <div className="mb-5">
           <SaleLabelEditor value={saleLabel} onChange={updateSaleLabel}
             idPrefix="new-sale-label" onBusyChange={setReadingLabel} allowPdfActions />

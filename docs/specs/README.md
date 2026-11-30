@@ -54,7 +54,7 @@ foi feito e o que falta) → `validation.md` (evidência). Regras em
 | [045](045-painel-com-periodo-e-graficos/spec.md) | Painel com período, comparação, gráficos por mês, canal e produto, e "precisa de atenção" | implementada; conferir em produção |
 | [046](046-acessibilidade-e-formularios/spec.md) | Contraste da borda dos campos, erro no próprio campo e confirmações iguais | implementar |
 | [047](047-telas-por-tamanho/spec.md) | Filtros recolhidos no celular, tabelas que cabem no tablet e Estoque mais curto | implementar |
-| [048](048-previa-da-venda/spec.md) | Prévia do líquido e do lucro antes de confirmar a venda, com aviso de preço zero ou abaixo do custo | implementar |
+| [048](048-previa-da-venda/spec.md) | Prévia do líquido e do lucro antes de confirmar a venda, com aviso de preço zero ou abaixo do custo | implementada; conferir em produção |
 | [049](049-qualidade-do-frontend/spec.md) | Testes e ESLint no frontend, resposta antiga descartada e tela de vendas dividida | publicada; ponta a ponta passa inteiro desde a 045 |
 | [050](050-logs-do-backend/spec.md) | Logs do backend no container, sem dado sensível | publicada; o dono confere o log de produção |
 | [051](051-fluxos-entre-telas/spec.md) | Um caminho só por tarefa: ajuste de estoque sem compra/produção, categorias em Produtos, "Nova venda" global, atalhos | item 1 (ajuste de estoque) implementado; o resto depois da 048 |

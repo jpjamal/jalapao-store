@@ -306,6 +306,28 @@ def consume_supplies_for_sale(*, sale, lines, actor):
     return used
 
 
+def estimate_supplies_cost(lines):
+    """Custo que os insumos da venda teriam agora (spec 048), pela mesma regra de `consume_supplies_for_sale`:
+    a parte sem custo do saldo sai primeiro, o resto pelo custo unitário; falta de saldo baixa só o que tem. Não
+    baixa nada."""
+    ids = [line["supply_id"] for line in lines]
+    if len(set(ids)) != len(ids):
+        raise ValidationError({"supplies": "Agrupe o mesmo insumo em uma única linha."})
+    supplies = {s.id: s for s in Supply.objects.select_related("category", "stock").filter(id__in=ids)}
+    if len(supplies) != len(ids):
+        raise ValidationError({"supplies": "Insumo inexistente."})
+    if any(s.category.is_filament for s in supplies.values()):
+        raise ValidationError({"supplies": "Filamento não sai na venda: ele sai do estoque na produção da peça."})
+    total = money(0)
+    for line in lines:
+        supply = supplies[line["supply_id"]]
+        stock = getattr(supply, "stock", None)
+        quantity, uncosted = (stock.quantity, stock.uncosted) if stock else (0, 0)
+        taken = min(line["quantity"], quantity)
+        total += money(supply.unit_cost or 0) * (taken - min(uncosted, taken))
+    return money(total)
+
+
 @transaction.atomic
 def change_supplies_for_sale(*, sale, lines, actor):
     """Corrige os insumos de uma venda já registrada (spec 042), só pela diferença.
