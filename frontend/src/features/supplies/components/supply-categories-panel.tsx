@@ -174,7 +174,7 @@ export function SupplyCategoriesPanel({ onChanged }: { onChanged: () => void }) 
           cancel={() => setEditing(undefined)}
         />
       )}
-      <ListToolbar>
+      <ListToolbar activeCount={list.activeFilterCount}>
         <SearchBox value={list.search} onChange={list.setSearch} placeholder="Nome da categoria…" />
         <FilterSelect
           label="Situação"

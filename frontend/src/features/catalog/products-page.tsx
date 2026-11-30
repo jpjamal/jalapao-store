@@ -477,7 +477,7 @@ export default function Products() {
         />
       )}
       <Card>
-        <ListToolbar>
+        <ListToolbar activeCount={q.activeFilterCount}>
           <SearchBox
             value={q.search}
             onChange={q.setSearch}
@@ -517,11 +517,11 @@ export default function Products() {
               <thead>
                 <tr>
                   <SortableTh label="Produto" sortKey="name" sort={q.sort} onSort={q.toggleSort} />
-                  <SortableTh label="Categoria" sortKey="category__name" sort={q.sort} onSort={q.toggleSort} />
-                  <SortableTh label="Custo de referência" sortKey="cost_price" sort={q.sort} onSort={q.toggleSort} />
+                  <SortableTh label="Categoria" sortKey="category__name" sort={q.sort} onSort={q.toggleSort} className="col-secondary" />
+                  <SortableTh label="Custo de referência" sortKey="cost_price" sort={q.sort} onSort={q.toggleSort} className="col-secondary" />
                   <SortableTh label="Preço" sortKey="sale_price" sort={q.sort} onSort={q.toggleSort} />
                   <SortableTh label="Estoque" sortKey="stock__quantity" sort={q.sort} onSort={q.toggleSort} />
-                  <th>Custo médio do estoque</th>
+                  <th className="col-secondary">Custo médio do estoque</th>
                   <SortableTh label="Status" sortKey="active" sort={q.sort} onSort={q.toggleSort} />
                   <th>
                     <span className="sr-only">Ações</span>
@@ -548,11 +548,11 @@ export default function Products() {
                         </div>
                       </div>
                     </td>
-                    <td data-label="Categoria">{p.category_name}</td>
-                    <td data-label="Custo de referência" className="money">{brl(p.cost_price)}</td>
+                    <td data-label="Categoria" className="col-secondary">{p.category_name}</td>
+                    <td data-label="Custo de referência" className="money col-secondary">{brl(p.cost_price)}</td>
                     <td data-label="Preço" className="money">{brl(p.sale_price)}</td>
                     <td data-label="Estoque"><StockQuantity quantity={p.quantity} /></td>
-                    <td data-label="Custo médio do estoque" className="money">
+                    <td data-label="Custo médio do estoque" className="money col-secondary">
                       <div className="cell-stack">
                         {p.quantity > 0 ? brl(p.average_cost) : "—"}
                         {p.quantity > 0 && (

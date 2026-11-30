@@ -20,8 +20,10 @@ export function useSort(initial: Sort = null) {
 }
 
 /* Estado de uma lista paginada pelo servidor (spec 027): busca, filtros, ordem e página, e a query pronta
-   (`queryString`). Mudar a busca, um filtro ou a ordem volta à primeira página. */
-export function useListQuery(initialFilters: Record<string, string> = {}) {
+   (`queryString`). Mudar a busca, um filtro ou a ordem volta à primeira página. `pageSize` pede páginas menores
+   (spec 047; a API aceita até 100). */
+export function useListQuery(initialFilters: Record<string, string> = {}, options: { pageSize?: number } = {}) {
+  const { pageSize } = options;
   const [search, setSearchState] = useState("");
   const debouncedSearch = useDebounced(search, 300);
   const [filters, setFilters] = useState<Record<string, string>>(initialFilters);
@@ -54,18 +56,21 @@ export function useListQuery(initialFilters: Record<string, string> = {}) {
 
   const queryString = useMemo(() => {
     const params = new URLSearchParams({ page: String(page) });
+    if (pageSize) params.set("page_size", String(pageSize));
     if (debouncedSearch.trim()) params.set("search", debouncedSearch.trim());
     for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value);
     const ordering = orderingParam(sort);
     if (ordering) params.set("ordering", ordering);
     return params.toString();
-  }, [page, debouncedSearch, filters, sort]);
+  }, [page, pageSize, debouncedSearch, filters, sort]);
 
-  const hasActiveFilters = search.trim() !== "" || Object.entries(filters).some(([k, v]) => v !== (initialFilters[k] ?? ""));
+  // filtros diferentes do inicial, sem a busca: o número do botão "Filtros (n)" no celular (spec 047)
+  const activeFilterCount = Object.entries(filters).filter(([k, v]) => v !== (initialFilters[k] ?? "")).length;
+  const hasActiveFilters = search.trim() !== "" || activeFilterCount > 0;
 
   return {
     search, setSearch, filters, setFilter, sort, toggleSort, setSort: changeSort, page, setPage, queryString,
-    hasActiveFilters, clear,
+    hasActiveFilters, activeFilterCount, clear,
   };
 }
 
@@ -99,6 +104,9 @@ export function useClientList<T>(
     // as funções de `options` descrevem a tela e não mudam de significado entre renderizações
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, search, filters, sort]);
-  const hasActiveFilters = search.trim() !== "" || Object.values(filters).some(Boolean);
-  return { visible, search, setSearch, filters, setFilter, sort, setSort, toggle, hasActiveFilters, clear };
+  const activeFilterCount = Object.values(filters).filter(Boolean).length;
+  const hasActiveFilters = search.trim() !== "" || activeFilterCount > 0;
+  return {
+    visible, search, setSearch, filters, setFilter, sort, setSort, toggle, hasActiveFilters, activeFilterCount, clear,
+  };
 }

@@ -1,13 +1,48 @@
 "use client";
-import { useId } from "react";
+import { Children, isValidElement, useEffect, useId, useRef, useState } from "react";
+import { SlidersHorizontal } from "lucide-react";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { directionLabel, type Sort, type SortColumn } from "@/shared/lib/list";
 
-/* Barra acima de cada listagem (spec 027): busca, filtros, período e "Ordenar por", iguais em todas as telas. */
+/* Barra acima de cada listagem (spec 027): busca, filtros, período e "Ordenar por", iguais em todas as telas.
+   No celular (abaixo de 768 px) só a busca fica à vista; o resto abre pelo botão "Filtros (n)", no mesmo lugar, com
+   o foco no primeiro filtro (spec 047). No computador, tudo numa linha, como antes. */
+export function ListToolbar({ children, activeCount = 0 }: { children: React.ReactNode; activeCount?: number }) {
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+  const panel = useRef<HTMLDivElement>(null);
+  const items = Children.toArray(children);
+  const search = items.filter((c) => isValidElement(c) && c.type === SearchBox);
+  const rest = items.filter((c) => !(isValidElement(c) && c.type === SearchBox));
 
-export function ListToolbar({ children }: { children: React.ReactNode }) {
-  return <div className="flex flex-wrap items-end gap-3 mb-5">{children}</div>;
+  useEffect(() => {
+    if (open) panel.current?.querySelector<HTMLElement>("input, select, button")?.focus();
+  }, [open]);
+
+  return (
+    <div className="flex flex-wrap items-end gap-3 mb-5">
+      {search}
+      {rest.length > 0 && (
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            className="md:hidden"
+            aria-expanded={open}
+            aria-controls={panelId}
+            onClick={() => setOpen(!open)}
+          >
+            <SlidersHorizontal size={16} aria-hidden />
+            {activeCount ? `Filtros (${activeCount})` : "Filtros"}
+          </Button>
+          <div id={panelId} ref={panel} className={open ? "contents" : "hidden md:contents"}>
+            {rest}
+          </div>
+        </>
+      )}
+    </div>
+  );
 }
 
 export function SearchBox({

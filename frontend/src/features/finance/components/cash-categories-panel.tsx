@@ -181,7 +181,7 @@ export function CashCategoriesPanel({ onChanged }: { onChanged: () => void }) {
           cancel={() => setEditing(undefined)}
         />
       )}
-      <ListToolbar>
+      <ListToolbar activeCount={list.activeFilterCount}>
         <SearchBox value={list.search} onChange={list.setSearch} placeholder="Nome da categoria…" />
         <FilterSelect
           label="Vale para"

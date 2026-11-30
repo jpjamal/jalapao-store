@@ -272,7 +272,7 @@ export default function Integracoes() {
           </>
         ) : (
           <div className="overflow-auto mb-4">
-            <ListToolbar>
+            <ListToolbar activeCount={accountList.activeFilterCount}>
               <SearchBox value={accountList.search} onChange={accountList.setSearch} placeholder="Canal ou loja…" />
               <FilterSelect
                 label="Canal"
@@ -374,7 +374,7 @@ export default function Integracoes() {
             produto — nenhum produto foi criado. Cadastre com o mesmo código, ou
             ajuste o código do anúncio no marketplace, e importe de novo.
           </p>
-          <ListToolbar>
+          <ListToolbar activeCount={pendingList.activeFilterCount}>
             <SearchBox value={pendingList.search} onChange={pendingList.setSearch} placeholder="Anúncio, título ou código…" />
             <SortSelect columns={pendingColumns} sort={pendingList.sort} onChange={pendingList.setSort} />
             <ClearFilters visible={pendingList.hasActiveFilters} onClick={pendingList.clear} />
@@ -410,7 +410,7 @@ export default function Integracoes() {
           marketplace nunca sobrescreve o daqui.
         </p>
         {vinculos.length > 0 && (
-          <ListToolbar>
+          <ListToolbar activeCount={linkedList.activeFilterCount}>
             <SearchBox value={linkedList.search} onChange={linkedList.setSearch} placeholder="Anúncio, produto ou código…" />
             <FilterSelect
               label="Marketplace"

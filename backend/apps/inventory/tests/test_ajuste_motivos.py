@@ -80,3 +80,29 @@ class VendasDoProdutoTests(TestCase):
         ids = [row["id"] for row in self.client.get(f"/api/v1/sales/?product={self.a.id}").json()["results"]]
         self.assertEqual(sorted(ids), sorted([str(self.so_a.id), str(self.a_e_b.id)]))
         self.assertEqual(self.client.get(f"/api/v1/sales/?product={self.b.id}").json()["count"], 2)
+
+
+class HistoricoPaginadoTests(TestCase):
+    """Spec 047-C3: o histórico do Estoque vem em páginas de 20 (`page_size`), com teto de 100."""
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_superuser("historico-047")
+        self.client = APIClient()
+        self.client.force_authenticate(self.user)
+        product = Product.objects.create(name="Produto histórico")
+        for _ in range(25):
+            adjust_stock(product_id=product.id, delta=1, reason="Contagem", actor=self.user, unit_cost=Decimal("1"))
+
+    def test_047_C3_pagina_de_20(self):
+        body = self.client.get("/api/v1/movements/?page_size=20").json()
+        self.assertEqual(body["count"], 25)
+        self.assertEqual(len(body["results"]), 20)
+        self.assertEqual(len(self.client.get("/api/v1/movements/?page_size=20&page=2").json()["results"]), 5)
+
+    def test_047_C3_sem_page_size_continua_100_e_teto_de_100(self):
+        self.assertEqual(len(self.client.get("/api/v1/movements/").json()["results"]), 25)
+        Movement.objects.bulk_create([
+            Movement(product=m.product, delta=1, reason="x", balance_after=m.balance_after, actor=self.user)
+            for m in [Movement.objects.first()] * 120
+        ])
+        self.assertEqual(len(self.client.get("/api/v1/movements/?page_size=500").json()["results"]), 100)

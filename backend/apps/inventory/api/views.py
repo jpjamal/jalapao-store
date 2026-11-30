@@ -8,12 +8,15 @@ from apps.inventory.api.filters import MovementFilter, ReceiptFilter
 from apps.inventory.api.serializers import MovementSerializer, PaymentInput, ReceiptInput, ReceiptSerializer
 from apps.inventory.models import Movement, Receipt
 from apps.inventory.services import cancel_receipt, create_receipt, pay_receipt
+from apps.common.api.pagination import SizedPagination
 
 
 class MovementViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, viewsets.GenericViewSet):
     queryset = Movement.objects.select_related("product").all()
     serializer_class = MovementSerializer
     filterset_class = MovementFilter
+    # histórico do Estoque em páginas de 20 (spec 047)
+    pagination_class = SizedPagination
     search_fields = ["product__name", "product__sku", "reason"]
     ordering_fields = ["created_at", "product__name", "delta", "balance_after", "value_delta"]
     ordering_text_fields = ["product__name"]

@@ -1526,6 +1526,12 @@ paths:
         description: Um número de página dentro do conjunto de resultados paginado.
         schema:
           type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Número de resultados a serem retornados por página.
+        schema:
+          type: integer
       - in: query
         name: product
         schema:

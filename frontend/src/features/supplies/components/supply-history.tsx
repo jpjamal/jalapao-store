@@ -221,7 +221,7 @@ export function SupplyHistory({ refreshKey, onChanged }: { refreshKey: number; o
           Compra entra no saldo na hora e fica a pagar. Compra lançada errada pode ser cancelada enquanto o
           insumo não tiver outra movimentação depois dela; o registro continua aqui como cancelado.
         </p>
-        <ListToolbar>
+        <ListToolbar activeCount={rq.activeFilterCount}>
           <SearchBox
             value={rq.search}
             onChange={rq.setSearch}
@@ -277,7 +277,7 @@ export function SupplyHistory({ refreshKey, onChanged }: { refreshKey: number; o
                   <SortableTh label="Data" sortKey="occurred_on" sort={rq.sort} onSort={rq.toggleSort} />
                   <SortableTh label="Insumo / referência" sortKey="supply_name" sort={rq.sort} onSort={rq.toggleSort} />
                   <SortableTh label="Quantidade" sortKey="quantity" sort={rq.sort} onSort={rq.toggleSort} />
-                  <SortableTh label="Custo unitário" sortKey="unit_cost" sort={rq.sort} onSort={rq.toggleSort} />
+                  <SortableTh label="Custo unitário" sortKey="unit_cost" sort={rq.sort} onSort={rq.toggleSort} className="col-secondary" />
                   <SortableTh label="Total" sortKey="total" sort={rq.sort} onSort={rq.toggleSort} />
                   <SortableTh label="Pagamento" sortKey="paid_at" sort={rq.sort} onSort={rq.toggleSort} />
                   <th>
@@ -308,7 +308,7 @@ export function SupplyHistory({ refreshKey, onChanged }: { refreshKey: number; o
                       </div>
                     </td>
                     <td data-label="Quantidade">{r.quantity}</td>
-                    <td data-label="Custo unitário" className="money">
+                    <td data-label="Custo unitário" className="money col-secondary">
                       {brl(r.unit_cost)}
                     </td>
                     <td data-label="Total" className="money">
@@ -352,7 +352,7 @@ export function SupplyHistory({ refreshKey, onChanged }: { refreshKey: number; o
         <p className="text-sm text-muted-foreground mb-4">
           Todas as mudanças de saldo: compras, baixas, ajustes e cancelamentos. O histórico não é apagado.
         </p>
-        <ListToolbar>
+        <ListToolbar activeCount={mq.activeFilterCount}>
           <SearchBox value={mq.search} onChange={mq.setSearch} placeholder="Insumo ou motivo…" />
           <FilterSelect
             label="Tipo"

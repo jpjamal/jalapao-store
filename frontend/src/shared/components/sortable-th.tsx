@@ -8,16 +8,18 @@ export function SortableTh({
   sortKey,
   sort,
   onSort,
+  className,
 }: {
   label: string;
   sortKey: string;
   sort: Sort;
   onSort: (key: string) => void;
+  className?: string;
 }) {
   const active = sort?.key === sortKey;
   const Icon = !active ? ArrowUpDown : sort.dir === "asc" ? ArrowUp : ArrowDown;
   return (
-    <th aria-sort={!active ? "none" : sort.dir === "asc" ? "ascending" : "descending"}>
+    <th className={className} aria-sort={!active ? "none" : sort.dir === "asc" ? "ascending" : "descending"}>
       <button
         type="button"
         onClick={() => onSort(sortKey)}

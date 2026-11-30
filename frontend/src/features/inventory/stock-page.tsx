@@ -63,7 +63,8 @@ export default function Inventory() {
   const form = useFormErrors();
   // histórico: paginado, então busca, filtros e ordem vão ao servidor (spec 027); só a última resposta entra
   // (spec 049)
-  const q = useListQuery({ direction: "", date_from: "", date_to: "" });
+  // 20 por página: com o histórico inteiro a tela passava de 7.000 px no celular (spec 047)
+  const q = useListQuery({ direction: "", date_from: "", date_to: "" }, { pageSize: 20 });
   const productsQuery = useLoad<Product[]>("products:all", (signal) => allProducts(signal));
   const rowsQuery = useApi<Page<Movement>>(`movements?${q.queryString}`);
   const products = productsQuery.data ?? NO_PRODUCTS;
@@ -86,6 +87,8 @@ export default function Inventory() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
+  // formulário por botão, como em Vendas (spec 047): a tela abre pela posição e pelo histórico
+  const [open, setOpen] = useState(false);
   const [delta, setDelta] = useState(0);
   // o produto é estado, e não campo do formulário: form.reset() não limparia
   // o input oculto do seletor de busca
@@ -110,6 +113,11 @@ export default function Inventory() {
           <Link href="/entradas" className="underline">Compras / produção</Link>. Aqui ficam os
           ajustes de inventário (contagem, perda, uso pessoal, devolução). Vendas baixam o estoque automaticamente.
         </p>}
+        actions={
+          <Button aria-expanded={open} onClick={() => setOpen(!open)}>
+            {open ? "Fechar formulário" : "Ajustar inventário"}
+          </Button>
+        }
       />
       <ErrorMessage message={error || productsQuery.error || rowsQuery.error} />
       {notice && (
@@ -117,8 +125,8 @@ export default function Inventory() {
           {notice}
         </p>
       )}
-      <div className="grid xl:grid-cols-[1fr_2fr] gap-5">
-        <Card>
+      <div className={`grid gap-5 ${open ? "xl:grid-cols-[1fr_2fr]" : ""}`}>
+        {open && <Card>
           <h2>Ajustar inventário</h2>
           <FormErrorsProvider errors={form.errors}>
 <form {...form.formProps}
@@ -128,8 +136,8 @@ export default function Inventory() {
               setBusy(true);
               setError("");
               setNotice("");
-              const form = e.currentTarget;
-              const f = new FormData(form);
+              const formEl = e.currentTarget;
+              const f = new FormData(formEl);
               try {
                 await api("movements", {
                   method: "POST",
@@ -141,7 +149,7 @@ export default function Inventory() {
                   }),
                 });
                 setNotice("Movimentação registrada.");
-                form.reset();
+                formEl.reset();
                 setDelta(0);
                 setMotivo("");
                 setProdutoId("");
@@ -250,10 +258,10 @@ export default function Inventory() {
             </FormActions>
           </form>
 </FormErrorsProvider>
-        </Card>
+        </Card>}
         <Card>
           <h2>Posição atual</h2>
-          <ListToolbar>
+          <ListToolbar activeCount={position.activeFilterCount}>
             <SearchBox
               value={position.search}
               onChange={position.setSearch}
@@ -307,7 +315,7 @@ export default function Inventory() {
       </div>
       <Card className="mt-5">
         <h2>Histórico de movimentações</h2>
-        <ListToolbar>
+        <ListToolbar activeCount={q.activeFilterCount}>
           <SearchBox value={q.search} onChange={q.setSearch} placeholder="Produto, código ou motivo…" />
           <FilterSelect
             label="Tipo"

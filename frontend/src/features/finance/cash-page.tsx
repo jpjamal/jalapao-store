@@ -72,6 +72,8 @@ export default function Cash() {
   });
   const [direction, setDirection] = useState("out");
   const [showCategories, setShowCategories] = useState(false);
+  // lançamento manual por botão (spec 047): no celular a lista aparece sem rolar
+  const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -103,11 +105,14 @@ export default function Cash() {
       <PageHeader
         title="Caixa"
         description="Recebimentos e despesas. Vendas pendentes só entram quando marcadas como recebidas."
-        actions={
+        actions={<>
+          <Button aria-expanded={open} onClick={() => setOpen(!open)}>
+            {open ? "Fechar formulário" : "Novo lançamento"}
+          </Button>
           <Button variant="outline" onClick={() => setShowCategories((v) => !v)}>
             {showCategories ? "Fechar categorias" : "Gerenciar categorias"}
           </Button>
-        }
+        </>}
       />
       <ErrorMessage message={error || loadError} />
       {notice && (
@@ -123,7 +128,7 @@ export default function Cash() {
         </p>
       )}
       {showCategories && <CashCategoriesPanel onChanged={loadCategories} />}
-      <Card className="mb-5">
+      {open && <Card className="mb-5">
         <h2 id="lancamento-manual">Lançamento manual</h2>
         <FormErrorsProvider errors={form.errors}>
 <form {...form.formProps}
@@ -131,13 +136,13 @@ export default function Cash() {
             e.preventDefault();
             setBusy(true);
             setError("");
-            const form = e.currentTarget;
+            const formEl = e.currentTarget;
             try {
               await api("cash", {
                 method: "POST",
-                body: JSON.stringify(Object.fromEntries(new FormData(form))),
+                body: JSON.stringify(Object.fromEntries(new FormData(formEl))),
               });
-              form.reset();
+              formEl.reset();
               setDirection("out");
               setNotice("Lançamento registrado.");
               load();
@@ -197,7 +202,7 @@ export default function Cash() {
           </FormActions>
         </form>
 </FormErrorsProvider>
-      </Card>
+      </Card>}
       {summary.length > 0 && (
         <Card className="mb-5">
           <h2>Por categoria</h2>
@@ -205,7 +210,7 @@ export default function Cash() {
             Soma de todos os lançamentos. &ldquo;Conta no resultado&rdquo; mostra o que entra no Resultado do negócio da tela
             inicial.
           </p>
-          <ListToolbar>
+          <ListToolbar activeCount={summaryList.activeFilterCount}>
             <SearchBox value={summaryList.search} onChange={summaryList.setSearch} placeholder="Nome da categoria…" />
             <SortSelect columns={summaryColumns} sort={summaryList.sort} onChange={summaryList.setSort} />
             <ClearFilters visible={summaryList.hasActiveFilters} onClick={summaryList.clear} />
@@ -242,7 +247,7 @@ export default function Cash() {
       )}
       <Card>
         <h2>Movimentações de caixa</h2>
-        <ListToolbar>
+        <ListToolbar activeCount={q.activeFilterCount}>
           <SearchBox value={q.search} onChange={q.setSearch} placeholder="Descrição ou categoria…" />
           <FilterSelect
             label="Tipo"
@@ -276,7 +281,7 @@ export default function Cash() {
           <ListSkeleton label="Carregando lançamentos…" />
         ) : !rows.results.length ? (
           q.hasActiveFilters ? <Empty onClear={q.clear} /> : (
-            <Empty action={<a href="#lancamento-manual" className="text-primary font-semibold py-2">Registrar lançamento ↑</a>}>
+            <Empty action={<Button size="sm" onClick={() => { setOpen(true); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Registrar lançamento</Button>}>
               Nenhum lançamento ainda.
             </Empty>
           )

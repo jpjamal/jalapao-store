@@ -48,7 +48,7 @@ export function SalesList({
   return (
     <Card>
       <h2>Histórico de vendas</h2>
-      <ListToolbar>
+      <ListToolbar activeCount={q.activeFilterCount}>
         <SearchBox value={q.search} onChange={q.setSearch} placeholder="Referência, pedido ou produto…" />
         <FilterSelect label="Canal" value={q.filters.channel} onChange={(v) => q.setFilter("channel", v)}
           options={Object.entries(channels)} />
@@ -75,7 +75,7 @@ export function SalesList({
             <thead>
               <tr>
                 <SortableTh label="Venda" sortKey="sold_on" sort={q.sort} onSort={q.toggleSort} />
-                <SortableTh label="Canal" sortKey="channel" sort={q.sort} onSort={q.toggleSort} />
+                <SortableTh label="Canal" sortKey="channel" sort={q.sort} onSort={q.toggleSort} className="col-secondary" />
                 <SortableTh label="Bruto / líquido" sortKey="gross" sort={q.sort} onSort={q.toggleSort} />
                 <SortableTh label="Lucro" sortKey="profit" sort={q.sort} onSort={q.toggleSort} />
                 <SortableTh label="Situação" sortKey="status" sort={q.sort} onSort={q.toggleSort} />
@@ -99,7 +99,7 @@ export function SalesList({
                       </p>
                     ))}
                   </td>
-                  <td data-label="Canal">{channels[s.channel] || s.channel}</td>
+                  <td data-label="Canal" className="col-secondary">{channels[s.channel] || s.channel}</td>
                   <td data-label="Bruto / líquido" className="money">
                     <div className="cell-stack">
                       {brl(s.gross)}

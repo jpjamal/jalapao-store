@@ -378,7 +378,7 @@ export default function Supplies() {
       )}
       {tab === "cadastro" && (
       <Card>
-        <ListToolbar>
+        <ListToolbar activeCount={q.activeFilterCount}>
           <SearchBox value={q.search} onChange={q.setSearch} placeholder="Nome, cor, material ou categoria…" />
           <FilterSelect
             label="Categoria"
@@ -414,10 +414,10 @@ export default function Supplies() {
               <thead>
                 <tr>
                   <SortableTh label="Insumo" sortKey="name" sort={q.sort} onSort={q.toggleSort} />
-                  <SortableTh label="Categoria" sortKey="category__name" sort={q.sort} onSort={q.toggleSort} />
+                  <SortableTh label="Categoria" sortKey="category__name" sort={q.sort} onSort={q.toggleSort} className="col-secondary" />
                   <SortableTh label="Saldo" sortKey="stock__quantity" sort={q.sort} onSort={q.toggleSort} />
                   <SortableTh label="Custo unitário" sortKey="unit_cost" sort={q.sort} onSort={q.toggleSort} />
-                  <th>Por grama / por kg</th>
+                  <th className="col-secondary">Por grama / por kg</th>
                   <SortableTh label="Status" sortKey="active" sort={q.sort} onSort={q.toggleSort} />
                   <th>
                     <span className="sr-only">Ações</span>
@@ -436,7 +436,7 @@ export default function Supplies() {
                         </p>
                       )}
                     </td>
-                    <td data-label="Categoria">{s.category_name}</td>
+                    <td data-label="Categoria" className="col-secondary">{s.category_name}</td>
                     <td data-label="Saldo">
                       <strong>{s.quantity.toLocaleString("pt-BR")}</strong> {s.unit}
                       {s.category_is_filament && (
@@ -453,7 +453,7 @@ export default function Supplies() {
                         ? s.roll_price != null ? `${brl(s.roll_price)} o rolo` : "—"
                         : s.unit_cost != null ? brl(s.unit_cost) : "—"}
                     </td>
-                    <td data-label="Por grama / por kg" className="money">
+                    <td data-label="Por grama / por kg" className="money col-secondary">
                       {s.price_per_gram != null
                         ? `${brlGrama(s.price_per_gram)} / ${brl(s.price_per_kg ?? 0)}`
                         : "—"}

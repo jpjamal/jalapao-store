@@ -175,7 +175,7 @@ export function CategoriesPanel({ onChanged }: { onChanged?: () => void }) {
       )}
       <Card>
         {data && data.results.length > 0 && (
-          <ListToolbar>
+          <ListToolbar activeCount={list.activeFilterCount}>
             <SearchBox value={list.search} onChange={list.setSearch} placeholder="Nome da categoria…" />
             <FilterSelect
               label="Situação"

@@ -211,6 +211,14 @@ table.data-table tr.sem-estoque {
   background: color-mix(in srgb, var(--destructive) 15%, var(--card));
 }
 
+/* Colunas secundárias (spec 047): somem da tabela entre 768 e 1279 px, para a tabela caber sem rolar para o lado;
+   continuam no cartão do celular e na janela de visualização da linha. */
+@media (min-width: 768px) and (max-width: 1279px) {
+  table.data-table .col-secondary {
+    display: none;
+  }
+}
+
 /* ---------- telas pequenas e toque ---------- */
 
 /* 16px nos campos: abaixo disso o Safari do iPhone dá zoom ao focar */

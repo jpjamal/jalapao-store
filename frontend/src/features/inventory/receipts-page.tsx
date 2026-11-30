@@ -220,8 +220,8 @@ export default function Receipts() {
             setBusy(true);
             setError("");
             setNotice("");
-            const form = e.currentTarget;
-            const data = new FormData(form);
+            const formEl = e.currentTarget;
+            const data = new FormData(formEl);
             try {
               const saved = await api<Receipt>("receipts", {
                 method: "POST",
@@ -232,7 +232,7 @@ export default function Receipts() {
                   consume_supplies: consume,
                 }),
               });
-              form.reset();
+              formEl.reset();
               setProductId("");
               setCost("");
               setQuantity("1");
@@ -443,7 +443,7 @@ export default function Receipts() {
       </ConfirmDialog>
       <Card>
         <h2>Histórico de entradas</h2>
-        <ListToolbar>
+        <ListToolbar activeCount={q.activeFilterCount}>
           <SearchBox
             value={q.search}
             onChange={q.setSearch}
@@ -507,7 +507,7 @@ export default function Receipts() {
                   <SortableTh label="Data / origem" sortKey="occurred_on" sort={q.sort} onSort={q.toggleSort} />
                   <SortableTh label="Produto / referência" sortKey="product_name" sort={q.sort} onSort={q.toggleSort} />
                   <SortableTh label="Quantidade" sortKey="quantity" sort={q.sort} onSort={q.toggleSort} />
-                  <SortableTh label="Custo unitário" sortKey="unit_cost" sort={q.sort} onSort={q.toggleSort} />
+                  <SortableTh label="Custo unitário" sortKey="unit_cost" sort={q.sort} onSort={q.toggleSort} className="col-secondary" />
                   <SortableTh label="Total" sortKey="total" sort={q.sort} onSort={q.toggleSort} />
                   <SortableTh label="Pagamento" sortKey="paid_at" sort={q.sort} onSort={q.toggleSort} />
                   <th>
@@ -543,7 +543,7 @@ export default function Receipts() {
                       </div>
                     </td>
                     <td data-label="Quantidade">{r.quantity}</td>
-                    <td data-label="Custo unitário" className="money">{brl(r.unit_cost)}</td>
+                    <td data-label="Custo unitário" className="money col-secondary">{brl(r.unit_cost)}</td>
                     <td data-label="Total" className="money">{brl(r.total)}</td>
                     <td data-label="Pagamento">
                       {r.status === "cancelled" ? (

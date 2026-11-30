@@ -105,3 +105,19 @@ for (const largura of [375, 1366]) {
     expect(erros).toEqual([]);
   });
 }
+
+/* Spec 047-C1/C4: no celular os filtros ficam atrás de "Filtros (n)", com o foco no primeiro filtro ao abrir. */
+test("filtros recolhidos no celular", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await entrar(page);
+  await page.goto("vendas");
+  const botao = page.getByRole("button", { name: /^Filtros/ });
+  await expect(botao).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByLabel("Canal")).toBeHidden();
+  await expect(page.getByRole("searchbox")).toBeVisible();
+  await botao.click();
+  await expect(botao).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByLabel("Canal")).toBeFocused();
+  await page.getByLabel("Canal").selectOption("direct");
+  await expect(page.getByRole("button", { name: "Filtros (1)" })).toBeVisible();
+});

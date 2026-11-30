@@ -94,7 +94,10 @@ contra o fundo do próprio selo. Explicação longa vai para "Como funciona" (`h
 volta do `<form {...form.formProps}>`, e no `catch` `setError(form.report(err))`. O `Input` e o
 `Select` mostram o erro do próprio campo pelo `name` (ou `data-field`), com `aria-invalid` e foco
 no primeiro erro; o navegador não valida sozinho. Confirmação é sempre o `ConfirmDialog` (`danger`
-para apagar ou estornar), nunca `window.confirm`. O tema escuro acompanha o sistema operacional; cor nova entra nos dois
+para apagar ou estornar), nunca `window.confirm`. Telas por tamanho (spec 047): lista com mais de 3 filtros
+usa o `ListToolbar` com `activeCount`, que recolhe os filtros no celular; formulário longo abre por
+botão; coluna que pode sumir no tablet leva `col-secondary` (e precisa estar na janela da linha).
+No `onSubmit`, o elemento do formulário se chama `formEl`, nunca `form` (esconderia o hook). O tema escuro acompanha o sistema operacional; cor nova entra nos dois
 blocos. Texto branco sobre o laranja cerrado só passa em tamanho grande — para texto
 pequeno sobre bloco colorido, use o laranja queimado.
 

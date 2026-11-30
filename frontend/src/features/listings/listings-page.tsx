@@ -529,7 +529,7 @@ export default function Anuncios() {
     )}
     {drafts.length > 0 && <Card>
       <h2>Rascunhos salvos</h2>
-      <ListToolbar>
+      <ListToolbar activeCount={draftList.activeFilterCount}>
         <SearchBox value={draftList.search} onChange={draftList.setSearch} placeholder="Produto, código ou título…" />
         <FilterSelect
           label="Canal"
