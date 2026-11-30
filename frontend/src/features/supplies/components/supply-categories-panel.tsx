@@ -7,7 +7,7 @@ import { type Page } from "@/shared/api/types";
 import { Button } from "@/shared/ui/button";
 import { Card } from "@/shared/ui/card";
 import { FormActions } from "@/shared/components/form-actions";
-import { ErrorMessage } from "@/shared/components/feedback";
+import { ErrorMessage, ListSkeleton } from "@/shared/components/feedback";
 import { Field } from "@/shared/components/fields";
 import { useClientList } from "@/shared/hooks/use-list-query";
 import {
@@ -198,7 +198,7 @@ export function SupplyCategoriesPanel({ onChanged }: { onChanged: () => void }) 
         <ClearFilters visible={list.hasActiveFilters} onClick={list.clear} />
       </ListToolbar>
       {!rows ? (
-        <p role="status">Carregando categorias…</p>
+        <ListSkeleton rows={3} label="Carregando categorias…" />
       ) : (
         <div className="overflow-auto">
           <table className="data-table">

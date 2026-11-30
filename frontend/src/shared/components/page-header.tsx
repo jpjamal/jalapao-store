@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { groupOf } from "@/shared/layout/navigation";
+import { HowItWorks } from "@/shared/components/how-it-works";
 
 /* Cabeçalho padrão das páginas: grupo do menu (eyebrow), título, descrição e ações. O grupo vem do endereço da tela
    (spec 051), igual em todas; subtelas fora do menu podem passar o seu. No celular as ações descem para baixo do
@@ -13,12 +14,15 @@ export function PageHeader({
   eyebrow,
   actions,
   back,
+  howItWorks,
 }: {
   title: string;
   description?: React.ReactNode;
   eyebrow?: string;
   actions?: React.ReactNode;
   back?: { href: string; label: string };
+  /* explicação longa, recolhida em "Como funciona" (spec 052); a descrição fica numa frase */
+  howItWorks?: React.ReactNode;
 }) {
   const path = usePathname();
   eyebrow = eyebrow ?? groupOf(path);
@@ -37,8 +41,9 @@ export function PageHeader({
         )}
         <h1 className="mb-2">{title}</h1>
         {description && (
-          <p className="text-muted-foreground max-w-2xl">{description}</p>
+          <p className="text-muted-foreground max-w-[65ch]">{description}</p>
         )}
+        {howItWorks && <HowItWorks>{howItWorks}</HowItWorks>}
       </div>
       {actions && (
         <div className="flex flex-col gap-2 sm:flex-row sm:shrink-0 [&>*]:w-full sm:[&>*]:w-auto">

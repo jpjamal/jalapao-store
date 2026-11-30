@@ -94,7 +94,8 @@ export default function PesquisaMercado() {
   return <>
     <PageHeader
       title="Pesquisa de mercado"
-      description="O que mais vende em cada categoria do Mercado Livre e quais produtos existem no catálogo. Só consulta: nada muda na sua conta."
+      description="O que mais vende em cada categoria do Mercado Livre."
+      howItWorks={<p>Mostra também quais produtos existem no catálogo. Só consulta: nada muda na sua conta.</p>}
     />
 
     <div className="flex gap-2 mb-5" role="group" aria-label="Tipo de pesquisa">

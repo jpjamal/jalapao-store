@@ -25,7 +25,7 @@ export function BarList({ rows }: { rows: BarRow[] }) {
             <div className="h-3 rounded-sm bg-muted mt-1">
               <div className="h-3 rounded-sm" style={{ width: `${width}%`, background: "var(--chart-1)" }} />
             </div>
-            <p className="text-xs text-muted-foreground mt-1">{r.support}</p>
+            <p className="text-sm text-muted-foreground mt-1">{r.support}</p>
           </li>
         );
       })}

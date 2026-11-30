@@ -60,4 +60,6 @@ export type Product = {
   printing: Printing | null;
   /* embalagem padrão: insumos sugeridos na venda, por unidade vendida (spec 040) */
   default_supplies?: { supply: string; supply_name: string; quantity: number }[];
+  /* primeira foto, para a miniatura da lista (spec 052) */
+  cover_image?: string | null;
 };

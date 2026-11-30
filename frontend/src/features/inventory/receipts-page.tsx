@@ -11,7 +11,7 @@ import { Card } from "@/shared/ui/card";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Field } from "@/shared/components/fields";
-import { Empty, ErrorMessage } from "@/shared/components/feedback";
+import { Empty, ErrorMessage, ListSkeleton } from "@/shared/components/feedback";
 import { ProductPicker } from "@/features/catalog/components/product-picker";
 import { FormActions } from "@/shared/components/form-actions";
 import { ConfirmDialog } from "@/shared/components/confirm-dialog";
@@ -28,6 +28,7 @@ import {
 import { SortableTh } from "@/shared/components/sortable-th";
 import { type SortColumn } from "@/shared/lib/list";
 import { ListAction } from "@/shared/components/list-action";
+import { StatusBadge } from "@/shared/lib/status";
 
 type Receipt = {
   id: string;
@@ -190,7 +191,11 @@ export default function Receipts() {
     <>
       <PageHeader
         title="Compras e produção"
-        description="Cada entrada guarda seu próprio custo e atualiza a média do estoque. O histórico das vendas é preservado."
+        description="Compras e produções que entram no estoque."
+        howItWorks={<>
+          <p>Cada entrada guarda seu próprio custo e atualiza a média do estoque. O histórico das vendas é preservado.</p>
+          <p>Um registro por produto. Use a mesma referência para itens da mesma compra. Entrada lançada errada pode ser cancelada enquanto o produto não tiver outra movimentação depois dela; o registro continua aqui como cancelado. Depois disso, corrija pelos ajustes de estoque.</p>
+        </>}
         actions={
           // formulário por botão, como em Vendas e Produtos (spec 051): a lista aparece primeiro
           <Button aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Fechar formulário" : "Nova entrada"}</Button>
@@ -414,12 +419,6 @@ export default function Receipts() {
       </ConfirmDialog>
       <Card>
         <h2>Histórico de entradas</h2>
-        <p className="text-sm text-muted-foreground mb-4">
-          Um registro por produto. Use a mesma referência para itens da mesma
-          compra. Entrada lançada errada pode ser cancelada enquanto o produto não
-          tiver outra movimentação depois dela; o registro continua aqui como
-          cancelado. Depois disso, corrija pelos ajustes de estoque.
-        </p>
         <ListToolbar>
           <SearchBox
             value={q.search}
@@ -461,11 +460,13 @@ export default function Receipts() {
           onClear={sel.clear}
         />
         {!rows ? (
-          <p>Carregando…</p>
+          <ListSkeleton label="Carregando entradas…" />
         ) : !rows.results.length ? (
-          <Empty>
-            {q.hasActiveFilters ? "Nenhuma entrada encontrada com esses filtros." : "Nenhuma compra ou produção registrada."}
-          </Empty>
+          q.hasActiveFilters ? <Empty onClear={q.clear} /> : (
+            <Empty action={<Button size="sm" onClick={() => setOpen(true)}>Registrar entrada</Button>}>
+              Nenhuma compra ou produção ainda.
+            </Empty>
+          )
         ) : (
           <div className="overflow-auto">
             <table className="data-table">
@@ -522,18 +523,21 @@ export default function Receipts() {
                     <td data-label="Total" className="money">{brl(r.total)}</td>
                     <td data-label="Pagamento">
                       {r.status === "cancelled" ? (
-                        "Cancelada"
+                        <StatusBadge status="cancelled" />
                       ) : r.kind === "production" ? (
                         "Sem saída automática"
                       ) : r.paid_at ? (
-                        "Paga"
+                        <StatusBadge status="paid" />
                       ) : (
+                        <span className="inline-flex flex-wrap items-center gap-2">
+                        <StatusBadge status="payable" />
                         <ListAction
                           kind="pay"
                           label={`Pagar ${brl(r.total)}`}
                           disabled={busy}
                           onClick={() => { setPayError(""); setPaying([r]); }}
                         />
+                        </span>
                       )}
                     </td>
                     <td data-role="actions">

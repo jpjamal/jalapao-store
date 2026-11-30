@@ -2,7 +2,7 @@
 import { brl } from "@/shared/lib/format";
 import { type Page } from "@/shared/api/types";
 import { Card } from "@/shared/ui/card";
-import { Empty } from "@/shared/components/feedback";
+import { Empty, ListSkeleton } from "@/shared/components/feedback";
 import { Pagination } from "@/shared/components/pagination";
 import { type useListQuery } from "@/shared/hooks/use-list-query";
 import {
@@ -13,6 +13,8 @@ import { type SortColumn } from "@/shared/lib/list";
 import { RowTitle, rowOpen } from "@/shared/components/detail-dialog";
 import { channels, type Sale } from "@/features/sales/types";
 import { diaBr } from "@/features/sales/supply-kit";
+import { Button } from "@/shared/ui/button";
+import { StatusBadge } from "@/shared/lib/status";
 
 /* Histórico de vendas (separado da página na spec 049): busca, filtros, ordem, tabela e paginação. As ações de
    cada linha vêm da página, que também cuida das janelas (ver, corrigir, etiqueta, excluir). */
@@ -35,11 +37,13 @@ export function SalesList({
   q,
   onView,
   actions,
+  onNew,
 }: {
   rows: Page<Sale> | null;
   q: ReturnType<typeof useListQuery>;
   onView: (sale: Sale) => void;
   actions: (sale: Sale) => React.ReactNode;
+  onNew: () => void;
 }) {
   return (
     <Card>
@@ -58,9 +62,13 @@ export function SalesList({
         <ClearFilters visible={q.hasActiveFilters} onClick={q.clear} />
       </ListToolbar>
       {!rows ? (
-        <p role="status">Carregando…</p>
+        <ListSkeleton label="Carregando vendas…" />
       ) : !rows.results.length ? (
-        <Empty>{q.hasActiveFilters ? "Nenhuma venda encontrada com esses filtros." : "Nenhuma venda registrada."}</Empty>
+        q.hasActiveFilters ? <Empty onClear={q.clear} /> : (
+          <Empty action={<Button size="sm" onClick={onNew}>Registrar venda</Button>}>
+            Nenhuma venda ainda.
+          </Empty>
+        )
       ) : (
         <div className="overflow-auto">
           <table className="data-table">
@@ -95,11 +103,11 @@ export function SalesList({
                   <td data-label="Bruto / líquido" className="money">
                     <div className="cell-stack">
                       {brl(s.gross)}
-                      <p className="text-xs text-muted-foreground">Líquido {brl(s.net)}</p>
+                      <p className="text-sm text-muted-foreground">Líquido {brl(s.net)}</p>
                     </div>
                   </td>
                   <td data-label="Lucro" className="money">{brl(s.profit)}</td>
-                  <td data-label="Situação">{saleStatus(s)}</td>
+                  <td data-label="Situação"><StatusBadge status={s.status === "cancelled" ? "cancelled" : s.received_at ? "received" : "receivable"} /></td>
                   <td data-role="actions">
                     <div className="flex flex-wrap gap-2">{actions(s)}</div>
                   </td>

@@ -1,4 +1,4 @@
-from django.db.models import Count
+from django.db.models import Count, Prefetch
 from django.http import FileResponse, Http404
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
@@ -17,6 +17,7 @@ from apps.catalog.api.serializers import (
     ProductSerializer,
 )
 from apps.catalog.models import Category, ListingDraft, Product, ProductImage
+from apps.catalog.thumbnails import delete_thumb, ensure_thumb
 
 
 class CategoryViewSet(
@@ -46,7 +47,9 @@ class ProductViewSet(
     queryset = (
         Product.objects.select_related("printing", "stock", "category")
         .prefetch_related(
-            "printing__filaments__filament", "printing__components__supply", "default_supplies__supply"
+            "printing__filaments__filament", "printing__components__supply", "default_supplies__supply",
+            # capa da lista (spec 052): uma consulta para todas as linhas
+            Prefetch("images", queryset=ProductImage.objects.only("id", "product_id", "position", "created_at")),
         )
         .all()
     )
@@ -84,14 +87,25 @@ class ProductImageViewSet(
             raise serializers.ValidationError({"image": "Retire a foto dos rascunhos antes de excluí-la."})
         file = image.file
         image.delete()
+        delete_thumb(file.name, file.storage)
         file.delete(save=False)
         return Response(status=204)
 
-    @extend_schema(responses={200: OpenApiTypes.BINARY})
+    @extend_schema(
+        parameters=[
+            OpenApiParameter(
+                "thumb", OpenApiTypes.BOOL, description="Miniatura JPEG de até 96 px de lado (spec 052)."
+            )
+        ],
+        responses={200: OpenApiTypes.BINARY},
+    )
     @action(detail=True, methods=["get"], url_path="content")
     def content(self, request, pk=None):
         image = self.get_object()
         try:
+            if request.query_params.get("thumb") in {"1", "true"}:
+                name = ensure_thumb(image)
+                return FileResponse(image.file.storage.open(name, "rb"), content_type="image/jpeg")
             return FileResponse(image.file.open("rb"), content_type=image.mime_type)
         except FileNotFoundError as exc:
             raise Http404("Foto não encontrada no armazenamento.") from exc
@@ -116,7 +130,14 @@ class ListingDraftViewSet(
     mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.CreateModelMixin,
     mixins.UpdateModelMixin, viewsets.GenericViewSet,
 ):
-    queryset = ListingDraft.objects.select_related("product", "listing").prefetch_related("ordered_images").all()
+    queryset = (
+        ListingDraft.objects.select_related("product", "listing")
+        .prefetch_related(
+            "ordered_images",
+            Prefetch("product__images", queryset=ProductImage.objects.only("id", "product_id", "position", "created_at")),
+        )
+        .all()
+    )
     serializer_class = ListingDraftSerializer
     filterset_fields = ["product", "channel"]
     search_fields = ["title", "product__name", "product__sku"]

@@ -13,7 +13,7 @@ import { CashCategoriesPanel } from "@/features/finance/components/cash-categori
 import { Card } from "@/shared/ui/card";
 import { Button } from "@/shared/ui/button";
 import { Field, MoneyField } from "@/shared/components/fields";
-import { ErrorMessage, Empty } from "@/shared/components/feedback";
+import { ErrorMessage, Empty, ListSkeleton } from "@/shared/components/feedback";
 import { FormActions } from "@/shared/components/form-actions";
 import { PageHeader } from "@/shared/components/page-header";
 import { Pagination } from "@/shared/components/pagination";
@@ -121,7 +121,7 @@ export default function Cash() {
       )}
       {showCategories && <CashCategoriesPanel onChanged={loadCategories} />}
       <Card className="mb-5">
-        <h2>Lançamento manual</h2>
+        <h2 id="lancamento-manual">Lançamento manual</h2>
         <form
           onSubmit={async (e) => {
             e.preventDefault();
@@ -268,9 +268,13 @@ export default function Cash() {
           <ClearFilters visible={q.hasActiveFilters} onClick={q.clear} />
         </ListToolbar>
         {!rows ? (
-          <p>Carregando…</p>
+          <ListSkeleton label="Carregando lançamentos…" />
         ) : !rows.results.length ? (
-          <Empty>{q.hasActiveFilters ? "Nenhum lançamento encontrado com esses filtros." : "Nenhum lançamento registrado."}</Empty>
+          q.hasActiveFilters ? <Empty onClear={q.clear} /> : (
+            <Empty action={<a href="#lancamento-manual" className="text-primary font-semibold py-2">Registrar lançamento ↑</a>}>
+              Nenhum lançamento ainda.
+            </Empty>
+          )
         ) : (
           <div className="overflow-auto">
             <table className="data-table">

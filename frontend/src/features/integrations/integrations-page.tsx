@@ -194,7 +194,8 @@ export default function Integracoes() {
     <>
       <PageHeader
         title="Integrações"
-        description="Conecte a loja do marketplace, espelhe os anúncios e escolha quais deles recebem o saldo do seu estoque."
+        description="Conecte a loja do marketplace e espelhe os anúncios."
+        howItWorks={<p>Depois de conectar, escolha quais anúncios recebem o saldo do seu estoque. O interruptor de cada anúncio começa desligado.</p>}
       />
 
       <ErrorMessage message={erro} />
@@ -430,7 +431,7 @@ export default function Integracoes() {
         {!vinculos.length ? (
           <Empty>Nenhum anúncio vinculado.</Empty>
         ) : !linkedList.visible?.length ? (
-          <Empty>Nenhum anúncio encontrado com esses filtros.</Empty>
+          <Empty onClear={linkedList.clear} />
         ) : (
           <div className="overflow-auto">
             <table className="data-table">

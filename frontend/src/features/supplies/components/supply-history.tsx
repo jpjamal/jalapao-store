@@ -11,7 +11,7 @@ import { PayDialogBody, PaySelectionBar, SelectBox } from "@/shared/components/p
 import { useSelection } from "@/shared/hooks/use-selection";
 import { payInOrder } from "@/shared/lib/pay";
 import { Pagination } from "@/shared/components/pagination";
-import { ErrorMessage, Empty } from "@/shared/components/feedback";
+import { ErrorMessage, Empty, ListSkeleton } from "@/shared/components/feedback";
 import { useListQuery } from "@/shared/hooks/use-list-query";
 import {
   ClearFilters, DateRange, FilterSelect, ListToolbar, SearchBox, SortSelect,
@@ -20,6 +20,7 @@ import { SortableTh } from "@/shared/components/sortable-th";
 import { type SortColumn } from "@/shared/lib/list";
 import { ListAction } from "@/shared/components/list-action";
 import { DetailDialog, DetailList, RowTitle, rowOpen } from "@/shared/components/detail-dialog";
+import { StatusBadge } from "@/shared/lib/status";
 
 const today = () => new Date().toLocaleDateString("en-CA");
 const receiptColumns: SortColumn[] = [
@@ -237,11 +238,11 @@ export function SupplyHistory({ refreshKey, onChanged }: { refreshKey: number; o
           onClear={sel.clear}
         />
         {!receipts ? (
-          <p>Carregando…</p>
+          <ListSkeleton label="Carregando compras…" />
         ) : !receipts.results.length ? (
-          <Empty>
-            {rq.hasActiveFilters ? "Nenhuma compra encontrada com esses filtros." : "Nenhuma compra de insumo registrada."}
-          </Empty>
+          rq.hasActiveFilters ? <Empty onClear={rq.clear} /> : (
+            <Empty>Nenhuma compra de insumo ainda. Use “Comprar” na lista de insumos.</Empty>
+          )
         ) : (
           <div className="overflow-auto">
             <table className="data-table">
@@ -297,12 +298,15 @@ export function SupplyHistory({ refreshKey, onChanged }: { refreshKey: number; o
                     </td>
                     <td data-label="Pagamento">
                       {r.status === "cancelled" ? (
-                        "Cancelada"
+                        <StatusBadge status="cancelled" />
                       ) : r.paid_at ? (
-                        "Paga"
+                        <StatusBadge status="paid" />
                       ) : (
-                        <ListAction kind="pay" label={`Pagar ${brl(r.total)}`} disabled={busy}
-                          onClick={() => { setPayError(""); setPaying([r]); }} />
+                        <span className="inline-flex flex-wrap items-center gap-2">
+                          <StatusBadge status="payable" />
+                          <ListAction kind="pay" label={`Pagar ${brl(r.total)}`} disabled={busy}
+                            onClick={() => { setPayError(""); setPaying([r]); }} />
+                        </span>
                       )}
                     </td>
                     <td data-role="actions">
@@ -348,11 +352,11 @@ export function SupplyHistory({ refreshKey, onChanged }: { refreshKey: number; o
           <ClearFilters visible={mq.hasActiveFilters} onClick={mq.clear} />
         </ListToolbar>
         {!movements ? (
-          <p>Carregando…</p>
+          <ListSkeleton label="Carregando movimentos…" />
         ) : !movements.results.length ? (
-          <Empty>
-            {mq.hasActiveFilters ? "Nenhum movimento encontrado com esses filtros." : "Nenhum movimento ainda."}
-          </Empty>
+          mq.hasActiveFilters ? <Empty onClear={mq.clear} /> : (
+            <Empty>Nenhum movimento ainda. Compras, baixas e vendas aparecem aqui.</Empty>
+          )
         ) : (
           <div className="overflow-auto">
             <table className="data-table">

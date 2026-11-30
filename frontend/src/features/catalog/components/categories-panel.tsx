@@ -7,7 +7,7 @@ import { type Page } from "@/shared/api/types";
 import { Button } from "@/shared/ui/button";
 import { Card } from "@/shared/ui/card";
 import { FormActions } from "@/shared/components/form-actions";
-import { ErrorMessage, Empty } from "@/shared/components/feedback";
+import { ErrorMessage, Empty, ListSkeleton } from "@/shared/components/feedback";
 import { Field } from "@/shared/components/fields";
 import { useClientList } from "@/shared/hooks/use-list-query";
 import {
@@ -194,11 +194,11 @@ export function CategoriesPanel({ onChanged }: { onChanged?: () => void }) {
           </ListToolbar>
         )}
         {!data ? (
-          <p role="status">Carregando categorias…</p>
+          <ListSkeleton rows={3} label="Carregando categorias…" />
         ) : !data.results.length ? (
-          <Empty>Nenhuma categoria cadastrada.</Empty>
+          <Empty action={<Button size="sm" onClick={() => setEditing(null)}>Cadastrar categoria</Button>}>Nenhuma categoria ainda.</Empty>
         ) : !list.visible?.length ? (
-          <Empty>Nenhuma categoria encontrada com esses filtros.</Empty>
+          <Empty onClear={list.clear} />
         ) : (
           <div className="overflow-auto">
             <table className="data-table">

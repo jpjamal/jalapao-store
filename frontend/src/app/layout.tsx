@@ -1,7 +1,19 @@
 import type { Metadata, Viewport } from "next";
+import { Barlow_Semi_Condensed, IBM_Plex_Mono, Source_Serif_4 } from "next/font/google";
 import { BASE } from "@/shared/api/client";
 import { ServiceWorker } from "@/shared/pwa/service-worker";
 import "./globals.css";
+
+/* Fontes da marca servidas pelo próprio app (spec 052): o next/font baixa no build, então são as mesmas no
+   Android, iPhone, Windows e Mac e nenhuma requisição de fonte sai para fora do domínio. */
+const display = Barlow_Semi_Condensed({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+  variable: "--font-barlow",
+});
+const body = Source_Serif_4({ subsets: ["latin"], weight: ["400"], display: "swap", variable: "--font-source-serif" });
+const data = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400"], display: "swap", variable: "--font-plex-mono" });
 
 export const metadata: Metadata = {
   title: "Jalapão Store | Gestão",
@@ -30,7 +42,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="pt-BR">
+    <html lang="pt-BR" className={`${display.variable} ${body.variable} ${data.variable}`}>
       <body>
         {children}
         <ServiceWorker />

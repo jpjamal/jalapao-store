@@ -24,7 +24,7 @@ function Navigation({ path, onNavigate }: { path: string; onNavigate?: () => voi
                     href={href}
                     onClick={onNavigate}
                     aria-current={active ? "page" : undefined}
-                    className={`flex items-center gap-3 rounded-md px-3 min-h-11 text-[0.95rem] lg:text-sm lg:min-h-10 ${
+                    className={`flex items-center gap-3 rounded-md px-3 min-h-11 text-base lg:text-sm lg:min-h-10 ${
                       active ? "bg-primary text-primary-foreground" : "hover:bg-muted"
                     }`}
                   >
@@ -120,7 +120,7 @@ export function Shell({
         <p className="font-[family-name:var(--font-display)] font-semibold truncate">
           {current?.label ?? "Jalapão Store"}
         </p>
-        <Link href="/vendas?nova=1" className="ml-auto shrink-0 inline-flex items-center gap-1 rounded-md bg-primary text-primary-foreground font-semibold min-h-10 px-3 text-sm">
+        <Link href="/vendas?nova=1" className="ml-auto shrink-0 inline-flex items-center gap-1 rounded-md bg-primary text-primary-foreground font-[family-name:var(--font-display)] font-semibold min-h-10 px-3 text-sm">
           <Plus size={16} aria-hidden /> Nova venda
         </Link>
         <Link href="/" className="shrink-0" aria-label="Ir para a visão geral">
@@ -160,7 +160,7 @@ export function Shell({
           <img src={`${BASE}/assets/logo-jalapao.svg`} alt="Jalapão Store" className="w-32" />
         </Link>
         {/* a tarefa mais comum a um clique de qualquer tela (spec 051) */}
-        <Link href="/vendas?nova=1" className="inline-flex items-center justify-center gap-2 rounded-md bg-primary text-primary-foreground font-semibold min-h-10 px-3">
+        <Link href="/vendas?nova=1" className="inline-flex items-center justify-center gap-2 rounded-md bg-primary text-primary-foreground font-[family-name:var(--font-display)] font-semibold min-h-10 px-3">
           <Plus size={18} aria-hidden /> Nova venda
         </Link>
         <Navigation path={path} />

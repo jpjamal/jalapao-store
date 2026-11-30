@@ -22,11 +22,13 @@ import { FormActions } from "@/shared/components/form-actions";
 import { PageHeader } from "@/shared/components/page-header";
 import { Pagination } from "@/shared/components/pagination";
 import { Card } from "@/shared/ui/card";
-import { ErrorMessage, Empty } from "@/shared/components/feedback";
+import { ErrorMessage, Empty, ListSkeleton } from "@/shared/components/feedback";
 import { Field, MoneyField } from "@/shared/components/fields";
 import { StockQuantity, linhaDeEstoque } from "@/shared/components/stock-quantity";
 import { ListAction } from "@/shared/components/list-action";
 import { DetailDialog, DetailList, RowTitle, rowOpen } from "@/shared/components/detail-dialog";
+import { StatusBadge } from "@/shared/lib/status";
+import { ProductThumb } from "@/features/catalog/components/product-thumb";
 
 const NO_SUPPLIES: Supply[] = [];
 
@@ -498,9 +500,11 @@ export default function Products() {
           <ClearFilters visible={q.hasActiveFilters} onClick={q.clear} />
         </ListToolbar>
         {!data ? (
-          <p role="status">Carregando catálogo…</p>
+          <ListSkeleton label="Carregando catálogo…" />
         ) : !data.results.length ? (
-          <Empty>Nenhum produto encontrado.</Empty>
+          q.hasActiveFilters ? <Empty onClear={q.clear} /> : (
+            <Empty action={<Button size="sm" onClick={() => setEditing(null)}>Cadastrar produto</Button>}>Nenhum produto ainda.</Empty>
+          )
         ) : (
           <div className="overflow-auto">
             <table className="data-table">
@@ -522,16 +526,21 @@ export default function Products() {
                 {data.results.map((p) => (
                   <tr key={p.id} {...rowOpen(() => setViewing(p), linhaDeEstoque(p.quantity))}>
                     <td data-role="title">
-                      <RowTitle onOpen={() => setViewing(p)}><strong>{p.name}</strong></RowTitle>
-                      <p className="text-xs text-muted-foreground font-normal">
-                        {p.sku}
-                        {p.gtin ? ` · ${p.gtin}` : ""}
-                      </p>
-                      {(p.brand || p.model) && (
-                        <p className="text-xs text-muted-foreground font-normal">
-                          {[p.brand, p.model].filter(Boolean).join(" ")}
-                        </p>
-                      )}
+                      <div className="flex items-start gap-3">
+                        <ProductThumb imageId={p.cover_image} />
+                        <div className="min-w-0">
+                          <RowTitle onOpen={() => setViewing(p)}><strong>{p.name}</strong></RowTitle>
+                          <p className="text-xs text-muted-foreground font-normal">
+                            {p.sku}
+                            {p.gtin ? ` · ${p.gtin}` : ""}
+                          </p>
+                          {(p.brand || p.model) && (
+                            <p className="text-xs text-muted-foreground font-normal">
+                              {[p.brand, p.model].filter(Boolean).join(" ")}
+                            </p>
+                          )}
+                        </div>
+                      </div>
                     </td>
                     <td data-label="Categoria">{p.category_name}</td>
                     <td data-label="Custo de referência" className="money">{brl(p.cost_price)}</td>
@@ -541,11 +550,11 @@ export default function Products() {
                       <div className="cell-stack">
                         {p.quantity > 0 ? brl(p.average_cost) : "—"}
                         {p.quantity > 0 && (
-                          <p className="text-xs text-muted-foreground">Total {brl(p.stock_value)}</p>
+                          <p className="text-sm text-muted-foreground">Total {brl(p.stock_value)}</p>
                         )}
                       </div>
                     </td>
-                    <td data-label="Status">{p.active ? "Ativo" : "Inativo"}</td>
+                    <td data-label="Status"><StatusBadge status={p.active ? "active" : "inactive"} /></td>
                     <td data-role="actions">
                       <div className="flex flex-wrap items-center justify-end md:justify-start gap-x-3 gap-y-2">
                       {productActions(p, false)}

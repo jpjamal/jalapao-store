@@ -197,6 +197,8 @@ class ProductSerializer(serializers.ModelSerializer):
     )
     # embalagem padrão: insumos sugeridos na venda deste produto (spec 040)
     default_supplies = DefaultSupplySerializer(many=True, required=False)
+    # primeira foto, para a miniatura da lista (spec 052)
+    cover_image = serializers.SerializerMethodField()
 
     class Meta:
         model = Product
@@ -219,11 +221,16 @@ class ProductSerializer(serializers.ModelSerializer):
             "stock_value",
             "average_cost",
             "default_supplies",
+            "cover_image",
             "created_at",
             "updated_at",
         ]
         read_only_fields = ["id", "sku", "created_at", "updated_at"]
         extra_kwargs = {"cost_price": money_limits(), "sale_price": money_limits()}
+
+    @extend_schema_field(serializers.UUIDField(allow_null=True))
+    def get_cover_image(self, obj):
+        return first_image_id(obj)
 
     def validate_gtin(self, value):
         code = normalize_gtin(value)
@@ -354,6 +361,12 @@ class ProductSerializer(serializers.ModelSerializer):
         return instance
 
 
+def first_image_id(product):
+    """Id da primeira foto (ordem do modelo: posição, data); usa o prefetch quando houver."""
+    images = list(product.images.all())
+    return images[0].pk if images else None
+
+
 class ProductImageSerializer(serializers.ModelSerializer):
     class Meta:
         model = ProductImage
@@ -416,6 +429,13 @@ class ListingDraftSerializer(serializers.ModelSerializer):
     # preenchido quando o rascunho já virou anúncio (spec 012)
     published_item_id = serializers.CharField(source="listing.item_id", read_only=True, allow_null=True)
     pending_changes = serializers.SerializerMethodField()
+    # capa: a primeira foto escolhida no rascunho, ou a primeira do produto (spec 052)
+    cover_image = serializers.SerializerMethodField()
+
+    @extend_schema_field(serializers.UUIDField(allow_null=True))
+    def get_cover_image(self, obj):
+        chosen = sorted(obj.ordered_images.all(), key=lambda row: (row.position, row.pk))
+        return chosen[0].image_id if chosen else first_image_id(obj.product)
 
     @extend_schema_field(serializers.BooleanField())
     def get_pending_changes(self, draft):
@@ -431,7 +451,7 @@ class ListingDraftSerializer(serializers.ModelSerializer):
         fields = [
             "id", "product", "product_name", "product_sku", "channel", "title", "description",
             "price", "brand", "model", "condition", "category_id", "attributes", "image_ids",
-            "published_item_id", "pending_changes", "created_at", "updated_at",
+            "published_item_id", "pending_changes", "cover_image", "created_at", "updated_at",
         ]
         read_only_fields = ["id", "product_name", "product_sku", "created_at", "updated_at"]
 

@@ -83,8 +83,14 @@ São o **único** lugar para mexer em cor — nada de hex solto em componente.
 | `--cerrado` `#c8670f` | dominante, **só em bloco** — nunca texto pequeno |
 | `--destructive` `--success` | valores negativos e positivos |
 
-Tipografia: Bahnschrift nos títulos e rótulos, serifada no corpo, Consolas em número
-(classe `.money`). O tema escuro acompanha o sistema operacional; cor nova entra nos dois
+Tipografia (spec 052): Barlow Semi Condensed nos títulos, rótulos e botões, Source Serif 4 no
+texto, IBM Plex Mono em número (classe `.money`). As três vêm do `next/font` em `app/layout.tsx`:
+baixadas no build e servidas pelo próprio app, iguais em todo aparelho. Escala de texto com 6
+tamanhos (12, 14, 16, 20, 28 e 40 px) nos tokens `--text-*` de `globals.css`; 12 px só para
+legenda e código de produto, nunca para dinheiro. Situação na lista é selo (`StatusBadge`, em
+`shared/lib/status.tsx`), com texto e ícone; cor nova de selo entra nos dois temas e é medida
+contra o fundo do próprio selo. Explicação longa vai para "Como funciona" (`howItWorks` do
+`PageHeader`). O tema escuro acompanha o sistema operacional; cor nova entra nos dois
 blocos. Texto branco sobre o laranja cerrado só passa em tamanho grande — para texto
 pequeno sobre bloco colorido, use o laranja queimado.
 

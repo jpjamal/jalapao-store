@@ -22,6 +22,8 @@ import { type SortColumn } from "@/shared/lib/list";
 import { ListAction } from "@/shared/components/list-action";
 import { DetailDialog, DetailList, RowTitle, rowOpen } from "@/shared/components/detail-dialog";
 import { ChevronLeft, ChevronRight, ImagePlus } from "lucide-react";
+import { StatusBadge } from "@/shared/lib/status";
+import { ProductThumb } from "@/features/catalog/components/product-thumb";
 
 type Channel = "mercado_livre" | "shopee";
 type ProductImage = {
@@ -47,6 +49,8 @@ type Draft = {
   category_id: string;
   attributes: Atributos;
   image_ids: string[];
+  /* capa: primeira foto escolhida ou do produto (spec 052) */
+  cover_image?: string | null;
   published_item_id: string | null;
   pending_changes: boolean;
 };
@@ -495,7 +499,7 @@ export default function Anuncios() {
           {publicacao.avisos.map((a, i) => <p key={i} className="text-sm mt-1">! {a}</p>)}
         </div>}
       </Card>}
-    </> : <Card className="mb-5"><Empty>Escolha um produto para preparar o anúncio.</Empty></Card>}
+    </> : <p className="text-muted-foreground mb-5">Escolha um produto acima para preparar o anúncio.</p>}
 
     {viewing && (
       <DetailDialog
@@ -542,7 +546,9 @@ export default function Anuncios() {
         <SortSelect columns={draftColumns} sort={draftList.sort} onChange={draftList.setSort} />
         <ClearFilters visible={draftList.hasActiveFilters} onClick={draftList.clear} />
       </ListToolbar>
-      {!draftList.visible?.length && <Empty>Nenhum rascunho encontrado com esses filtros.</Empty>}
+      {!draftList.visible?.length && (draftList.hasActiveFilters
+        ? <Empty onClear={draftList.clear} />
+        : <Empty>Nenhum rascunho ainda. Escolha um produto acima para preparar o primeiro.</Empty>)}
       <div className="overflow-auto"><table className="data-table">
         <thead><tr>
           <SortableTh label="Produto" sortKey="product" sort={draftList.sort} onSort={draftList.toggle} />
@@ -552,12 +558,18 @@ export default function Anuncios() {
           <th><span className="sr-only">Ações</span></th>
         </tr></thead>
         <tbody>{(draftList.visible ?? []).map((item) => <tr key={item.id} {...rowOpen(() => setViewing(item))}>
-          <td data-role="title"><RowTitle onOpen={() => setViewing(item)}>{item.product_name}<span className="block text-xs text-muted-foreground font-normal">{item.product_sku}</span></RowTitle></td>
+          <td data-role="title"><div className="flex items-start gap-3"><ProductThumb imageId={item.cover_image} />
+            <RowTitle onOpen={() => setViewing(item)}>{item.product_name}<span className="block text-xs text-muted-foreground font-normal">{item.product_sku}</span></RowTitle></div></td>
           <td data-label="Canal">{channels[item.channel]}</td>
           <td data-label="Título">{item.title || "Sem título"}</td>
-          <td data-label="Situação">{item.published_item_id
-            ? `Publicado · ${item.published_item_id}${item.pending_changes ? " · alterações não enviadas" : ""}`
-            : "Rascunho"}</td>
+          <td data-label="Situação">{item.published_item_id ? (
+            <span className="inline-flex flex-col items-end sm:items-start gap-1">
+              <StatusBadge status="published" />
+              <span className="text-xs text-muted-foreground">
+                {item.published_item_id}{item.pending_changes ? " · alterações não enviadas" : ""}
+              </span>
+            </span>
+          ) : <StatusBadge status="draft" />}</td>
           <td data-role="actions"><ListAction kind="edit" label="Editar rascunho" onClick={() => editarRascunho(item)} /></td>
         </tr>)}</tbody></table></div>
     </Card>}

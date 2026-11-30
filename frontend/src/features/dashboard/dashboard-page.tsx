@@ -6,7 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useApi } from "@/shared/hooks/use-api";
 import { brl } from "@/shared/lib/format";
 import { Card } from "@/shared/ui/card";
-import { ErrorMessage } from "@/shared/components/feedback";
+import { ErrorMessage, Skeleton } from "@/shared/components/feedback";
 import { PageHeader } from "@/shared/components/page-header";
 import { type Dashboard as Painel } from "@/features/dashboard/types";
 import { AvisoAutorizacao, AvisoCertificado } from "@/features/dashboard/components/alerts";
@@ -23,8 +23,21 @@ import {
    vêm prontas da API; a tela só desenha. O gráfico mensal carrega à parte, para não pesar a primeira tela. */
 const MonthlyChart = dynamic(() => import("@/features/dashboard/components/monthly-chart"), {
   ssr: false,
-  loading: () => <p role="status" className="h-64 sm:h-72">Carregando gráfico…</p>,
+  loading: () => <Skeleton className="h-64 sm:h-72 w-full" />,
 });
+
+/* Esqueleto da Visão geral (spec 052): mesmos blocos e alturas dos cartões e do gráfico, para a tela não pular. */
+function PainelCarregando() {
+  return (
+    <div role="status" aria-label="Carregando indicadores…">
+      <span className="sr-only">Carregando indicadores…</span>
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4 mb-4">
+        {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-32" />)}
+      </div>
+      <Skeleton className="h-80 w-full" />
+    </div>
+  );
+}
 
 function Tabela({ head, rows }: { head: string[]; rows: (string | number)[][] }) {
   return (
@@ -97,7 +110,7 @@ function Hoje({ data }: { data: Painel }) {
           <Card key={title} className="p-3 sm:p-5 min-w-0">
             <p className="text-sm text-muted-foreground mb-1">{title}</p>
             <p style={{ whiteSpace: "normal", overflowWrap: "anywhere" }} className="money text-lg sm:text-2xl mb-1">{value}</p>
-            <p className="text-xs sm:text-sm text-muted-foreground">{help}</p>
+            <p className="text-sm text-muted-foreground">{help}</p>
           </Card>
         ))}
       </div>
@@ -143,7 +156,7 @@ function Conteudo() {
             {diaBr(data.period.previous_end)}{loading ? " · atualizando…" : ""}
           </p>
         )}
-        {!data && !error ? <p role="status">Carregando indicadores…</p> : data && <Periodo data={data} />}
+        {!data && !error ? <PainelCarregando /> : data && <Periodo data={data} />}
       </section>
       {data && (
         <section aria-labelledby="titulo-hoje">
@@ -171,7 +184,7 @@ function Conteudo() {
 export default function Dashboard() {
   // useSearchParams pede um limite de Suspense na página
   return (
-    <Suspense fallback={<p role="status">Carregando indicadores…</p>}>
+    <Suspense fallback={<PainelCarregando />}>
       <Conteudo />
     </Suspense>
   );

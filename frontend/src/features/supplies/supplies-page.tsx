@@ -17,7 +17,7 @@ import { Input } from "@/shared/ui/input";
 import { FormActions } from "@/shared/components/form-actions";
 import { PageHeader } from "@/shared/components/page-header";
 import { Pagination } from "@/shared/components/pagination";
-import { ErrorMessage, Empty } from "@/shared/components/feedback";
+import { ErrorMessage, Empty, ListSkeleton } from "@/shared/components/feedback";
 import { Field } from "@/shared/components/fields";
 import { useListQuery } from "@/shared/hooks/use-list-query";
 import {
@@ -27,6 +27,7 @@ import { SortableTh } from "@/shared/components/sortable-th";
 import { type SortColumn } from "@/shared/lib/list";
 import { ListAction } from "@/shared/components/list-action";
 import { DetailDialog, DetailList, RowTitle, rowOpen } from "@/shared/components/detail-dialog";
+import { StatusBadge } from "@/shared/lib/status";
 
 function SupplyForm({
   supply,
@@ -255,7 +256,8 @@ export default function Supplies() {
     <>
       <PageHeader
         title="Insumos"
-        description="O que a loja consome para fabricar, embalar e operar: filamento, embalagens, etiquetas, colas, ferramentas. Insumo não é produto: não se vende nem aparece em vendas e anúncios."
+        description="O que a loja consome para fabricar, embalar e operar."
+        howItWorks={<p>Filamento, embalagens, etiquetas, colas, ferramentas. Insumo não é produto: não se vende nem aparece em vendas e anúncios.</p>}
         actions={
           tab === "cadastro" ? (
             <div className="flex flex-wrap gap-2">
@@ -395,9 +397,11 @@ export default function Supplies() {
           <ClearFilters visible={q.hasActiveFilters} onClick={q.clear} />
         </ListToolbar>
         {!data ? (
-          <p role="status">Carregando insumos…</p>
+          <ListSkeleton label="Carregando insumos…" />
         ) : !data.results.length ? (
-          <Empty>Nenhum insumo encontrado.</Empty>
+          q.hasActiveFilters ? <Empty onClear={q.clear} /> : (
+            <Empty action={<Button size="sm" onClick={() => setEditing(null)}>Cadastrar insumo</Button>}>Nenhum insumo ainda.</Empty>
+          )
         ) : (
           <div className="overflow-auto">
             <table className="data-table">
@@ -448,7 +452,7 @@ export default function Supplies() {
                         ? `${brlGrama(s.price_per_gram)} / ${brl(s.price_per_kg ?? 0)}`
                         : "—"}
                     </td>
-                    <td data-label="Status">{s.active ? "Ativo" : "Inativo"}</td>
+                    <td data-label="Status"><StatusBadge status={s.active ? "active" : "inactive"} /></td>
                     <td data-role="actions">
                       <div className="flex flex-wrap gap-2">
                         {supplyActions(s, false)}

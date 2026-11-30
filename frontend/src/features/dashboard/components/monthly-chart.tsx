@@ -21,7 +21,7 @@ export default function MonthlyChart({ monthly }: { monthly: Dashboard["monthly"
           <CartesianGrid vertical={false} stroke="var(--border)" />
           <XAxis dataKey="mes" tick={{ fill: "var(--muted-foreground)", fontSize: 12 }} interval="preserveStartEnd"
             tickLine={false} axisLine={{ stroke: "var(--border)" }} />
-          <YAxis tickFormatter={brlCurto} width={72} tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
+          <YAxis tickFormatter={brlCurto} width={76} tick={{ fill: "var(--muted-foreground)", fontSize: 14 }}
             tickLine={false} axisLine={false} domain={[(min: number) => Math.min(0, min), "auto"]} />
           <ReferenceLine y={0} stroke="var(--muted-foreground)" />
           <Tooltip
@@ -29,7 +29,7 @@ export default function MonthlyChart({ monthly }: { monthly: Dashboard["monthly"
             contentStyle={{ background: "var(--card)", border: "1px solid var(--border)", color: "var(--foreground)" }}
             cursor={{ fill: "var(--muted)" }}
           />
-          <Legend verticalAlign="top" align="left" height={28} wrapperStyle={{ fontSize: 13 }} />
+          <Legend verticalAlign="top" align="left" height={28} wrapperStyle={{ fontSize: 14 }} />
           <Bar dataKey="Faturamento" fill="var(--chart-1)" radius={[2, 2, 0, 0]} />
           <Bar dataKey="Lucro" fill="var(--chart-2)" radius={[2, 2, 0, 0]} />
         </BarChart>

@@ -159,7 +159,8 @@ export default function Sales() {
     <>
       <PageHeader
         title="Vendas"
-        description="Da saída do produto ao dinheiro recebido. Venda de marketplace, do site ou direta: todas baixam o estoque e entram no caixa ao receber."
+        description="Da saída do produto ao dinheiro recebido."
+        howItWorks={<p>Venda de marketplace, do site ou direta: todas baixam o estoque na hora e entram no caixa quando você marca como recebida.</p>}
         actions={<>
           <Button aria-expanded={open} onClick={() => { setOpen(!open); setImportando(false); }}>
             {open ? "Fechar formulário" : "Nova venda"}
@@ -236,7 +237,8 @@ export default function Sales() {
             load();
           }} />
       )}
-      <SalesList rows={rowsQuery.data} q={q} onView={setViewing} actions={(s) => saleActions(s, false)} />
+      <SalesList rows={rowsQuery.data} q={q} onView={setViewing} actions={(s) => saleActions(s, false)}
+        onNew={() => { setCreated(null); setNotice(""); setImportando(false); setOpen(true); }} />
     </>
   );
 }

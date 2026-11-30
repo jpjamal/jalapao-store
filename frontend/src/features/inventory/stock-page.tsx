@@ -11,7 +11,7 @@ import { Button } from "@/shared/ui/button";
 import { Card } from "@/shared/ui/card";
 import { Field } from "@/shared/components/fields";
 import { Input } from "@/shared/ui/input";
-import { ErrorMessage, Empty } from "@/shared/components/feedback";
+import { ErrorMessage, Empty, ListSkeleton } from "@/shared/components/feedback";
 import { FormActions } from "@/shared/components/form-actions";
 import { PageHeader } from "@/shared/components/page-header";
 import { Pagination } from "@/shared/components/pagination";
@@ -102,11 +102,12 @@ export default function Inventory() {
     <>
       <PageHeader
         title="Estoque"
-        description={<>
+        description="Saldo de cada produto e ajustes de inventário."
+        howItWorks={<p>
           Para reposição, use{" "}
           <Link href="/entradas" className="underline">Compras / produção</Link>. Aqui ficam os
-          ajustes de inventário. Vendas baixam o estoque automaticamente.
-        </>}
+          ajustes de inventário (contagem, perda, uso pessoal, devolução). Vendas baixam o estoque automaticamente.
+        </p>}
       />
       <ErrorMessage message={error || productsQuery.error || rowsQuery.error} />
       {notice && (
@@ -293,9 +294,9 @@ export default function Inventory() {
                 ))}
               </tbody>
             </table>
-            {!products.length && <Empty>Nenhum produto cadastrado.</Empty>}
+            {!products.length && <Empty action={<Link href="/produtos" className="text-primary font-semibold py-2">Cadastrar produto →</Link>}>Nenhum produto ainda.</Empty>}
             {products.length > 0 && !position.visible?.length && (
-              <Empty>Nenhum produto encontrado com esses filtros.</Empty>
+              <Empty onClear={position.clear} />
             )}
           </div>
         </Card>
@@ -320,9 +321,13 @@ export default function Inventory() {
           <ClearFilters visible={q.hasActiveFilters} onClick={q.clear} />
         </ListToolbar>
         {!rows ? (
-          <p>Carregando…</p>
+          <ListSkeleton label="Carregando movimentações…" />
         ) : !rows.results.length ? (
-          <Empty>{q.hasActiveFilters ? "Nenhuma movimentação encontrada com esses filtros." : "Nenhuma movimentação registrada."}</Empty>
+          q.hasActiveFilters ? <Empty onClear={q.clear} /> : (
+            <Empty action={<Link href="/entradas?nova=1" className="text-primary font-semibold py-2">Registrar compra ou produção →</Link>}>
+              Nenhuma movimentação ainda.
+            </Empty>
+          )
         ) : (
           <div className="overflow-auto">
             <table className="data-table">

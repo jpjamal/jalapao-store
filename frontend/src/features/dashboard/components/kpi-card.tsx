@@ -19,7 +19,7 @@ export function KpiCard({
       <p className="text-sm text-muted-foreground mb-1">{title}</p>
       <p style={{ whiteSpace: "normal", overflowWrap: "anywhere" }} className="money text-lg sm:text-2xl xl:text-3xl mb-1">{value}</p>
       <p className="text-xs sm:text-sm">{variation}</p>
-      {support && <p className="text-xs sm:text-sm text-muted-foreground mt-1">{support}</p>}
+      {support && <p className="text-sm text-muted-foreground mt-1">{support}</p>}
     </Card>
   );
 }
