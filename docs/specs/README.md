@@ -60,8 +60,9 @@ foi feito e o que falta) → `validation.md` (evidência). Regras em
 | [051](051-fluxos-entre-telas/spec.md) | Um caminho só por tarefa: ajuste de estoque sem compra/produção, categorias em Produtos, "Nova venda" global, atalhos | no ar (29/11/2026); Estoque por botão vem da 047 |
 | [052](052-aparencia-e-padroes-visuais/spec.md) | Fontes iguais em todo aparelho, escala de texto, ajuda recolhida, selos, vazios, esqueletos e miniaturas | no ar (29/11/2026) |
 | [053](053-graficos-nas-telas/spec.md) | Gráficos nas ferramentas (para onde vai o preço), no Caixa e na janela do produto | no ar (29/11/2026) |
-| [054](054-margem-e-cobertura-nas-listas/spec.md) | Margem em Produtos e "quantos dias dura" no Estoque | implementada; conferir em produção |
+| [054](054-margem-e-cobertura-nas-listas/spec.md) | Margem em Produtos e "quantos dias dura" no Estoque | no ar (29/11/2026) |
+| [055](055-producao-3d-pelo-estoque/spec.md) | Aviso de produção 3D no Ajustar inventário | implementada; conferir em produção |
 
 Specs 043 a 054 vêm da [auditoria de 29/11/2026](../auditoria-2026-11.md), que também diz a ordem sugerida.
 
-Próxima spec: **055**.
+Próxima spec: **056**.

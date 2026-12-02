@@ -7,7 +7,7 @@ import { brl } from "@/shared/lib/format";
 import { type Product } from "@/features/catalog/types";
 import { type Page } from "@/shared/api/types";
 import { allProducts } from "@/features/catalog/api";
-import { Button } from "@/shared/ui/button";
+import { Button, buttonVariants } from "@/shared/ui/button";
 import { Card } from "@/shared/ui/card";
 import { Field } from "@/shared/components/fields";
 import { Input } from "@/shared/ui/input";
@@ -27,6 +27,9 @@ import { type SortColumn } from "@/shared/lib/list";
 import { FormErrorsProvider, useFormErrors } from "@/shared/components/form-errors";
 import { coverageCell, coverageStatus, coverageText } from "@/features/inventory/coverage";
 import { StatusBadge } from "@/shared/lib/status";
+import { linhaInsumo, productionHint, productionLink } from "@/features/inventory/production";
+import { TriangleAlert } from "lucide-react";
+import { cn } from "@/shared/lib/utils";
 type Movement = {
   id: string;
   product_name: string;
@@ -71,6 +74,32 @@ function Coverage({ p }: { p: Product }) {
       {coverageCell(c) !== "—" && <span>{coverageCell(c)}</span>}
       {status ? <StatusBadge status={status} /> : coverageCell(c) === "—" ? <span className="text-muted-foreground">—</span> : null}
     </span>
+  );
+}
+
+/* Entrada de peça 3D pelo ajuste não baixa insumos (spec 055): avisa, diz o que a produção baixaria e leva para
+   Compras e produção já preenchida. Não bloqueia: contagem que achou peça a mais continua sendo ajuste. */
+function ProductionHint({ product, delta }: { product: Product | null; delta: number }) {
+  const hint = productionHint(product, delta);
+  if (!product || !hint) return null;
+  return (
+    <div
+      role="status"
+      className="rounded-lg border border-[color-mix(in_srgb,var(--badge-warning)_35%,transparent)] bg-[var(--badge-warning-bg)] p-4 text-sm"
+    >
+      <p className="flex items-start gap-2 font-semibold text-[var(--badge-warning)]">
+        <TriangleAlert aria-hidden className="size-4 mt-0.5 shrink-0" />
+        Peça 3D: este ajuste não baixa os insumos.
+      </p>
+      <p className="mt-2">
+        {hint.uses.length
+          ? `Se é produção, registre como produção para sair ${hint.uses.map(linhaInsumo).join(", ")}.`
+          : "Se é produção, registre como produção. Esta peça ainda não tem filamento nem componente cadastrado nos parâmetros 3D."}
+      </p>
+      <Link href={productionLink(product.id, delta)} className={cn(buttonVariants({ variant: "outline" }), "mt-3 [font-family:var(--font-display)]")}>
+        Registrar como produção
+      </Link>
+    </div>
   );
 }
 
@@ -203,6 +232,7 @@ export default function Inventory() {
               required
               onChange={(e) => setDelta(Number(e.target.value))}
             />
+            <ProductionHint product={produto} delta={delta} />
             {delta > 0 && (
               <div>
                 <label htmlFor="unit_cost">Custo unitário da entrada (R$)</label>

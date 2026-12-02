@@ -31,6 +31,7 @@ import { ListAction } from "@/shared/components/list-action";
 import { StatusBadge } from "@/shared/lib/status";
 import { FormErrorsProvider, useFormErrors } from "@/shared/components/form-errors";
 import { Select } from "@/shared/ui/select";
+import { composition, linhaInsumo } from "@/features/inventory/production";
 
 type Receipt = {
   id: string;
@@ -49,25 +50,6 @@ type Receipt = {
   supply_lines?: { supply: string; supply_name: string; unit: string; requested: number; taken: number }[];
 };
 
-/* O que a produção de `quantity` peças vai tirar dos insumos (spec 041): filamento em gramas (para cima) e
-   componentes. Mesma regra do backend (`production_requirements`). */
-function composition(product: Product | undefined, quantity: number) {
-  const p = product?.printing;
-  if (!p || !(quantity > 0)) return [];
-  return [
-    ...(p.filaments || []).map((l) => ({
-      name: l.filament_name,
-      amount: Math.ceil(Number(l.grams) * quantity - 1e-9),
-      unit: "g",
-    })),
-    ...(p.components || []).map((l) => ({ name: l.supply_name, amount: l.quantity * quantity, unit: l.unit })),
-  ];
-}
-/* "360 g de PLA Preto" no filamento; "6× LED 001" nos componentes */
-const linhaInsumo = (l: { amount: number; unit: string; name: string }) =>
-  l.unit === "g"
-    ? `${l.amount.toLocaleString("pt-BR")} g de ${l.name}`
-    : `${l.amount.toLocaleString("pt-BR")}× ${l.name}`;
 // compra confirmada e ainda sem pagamento (produção não gera saída; cancelada não se paga)
 const isPayable = (r: Receipt) => r.kind === "purchase" && r.status === "confirmed" && !r.paid_at;
 const today = () => new Date().toLocaleDateString("en-CA");
@@ -105,7 +87,9 @@ export default function Receipts() {
   const productId = productIdState ?? (link.get("produto") || "");
   const [costState, setCost] = useState<string | null>(null);
   const cost = costState ?? (products.find((p) => p.id === productId)?.cost_price || "");
-  const [quantity, setQuantity] = useState("1");
+  const [quantityState, setQuantity] = useState<string | null>(null);
+  // a quantidade também vem do link (spec 055: "Registrar como produção" no Ajustar inventário)
+  const quantity = quantityState ?? (Number(link.get("quantidade")) > 0 ? String(Number(link.get("quantidade"))) : "1");
   // produção dá baixa no filamento e nos componentes da peça (spec 041)
   const [consume, setConsume] = useState(true);
   // chave da tentativa (idempotência): uma nova a cada entrada registrada
