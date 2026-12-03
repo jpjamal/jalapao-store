@@ -80,7 +80,7 @@ function Periodo({ data }: { data: Painel }) {
           </ChartCard>
           <ChartCard title="Produtos mais vendidos" subtitle="Os 10 de maior faturamento no período" empty={semVenda}
             summary={productsSummary(data.top_products)}
-            footnote="Lucro do item, antes de taxas, frete e embalagens da venda."
+            footnote="Lucro das vendas, já sem taxas, frete e embalagens. Em venda com vários produtos, esses custos são divididos pelo valor de cada item."
             table={<Tabela head={["Produto", "Faturamento", "Unidades", "Lucro"]} rows={data.top_products.map((p) => [
               p.name, brl(p.gross), p.quantity, brl(p.profit)])} />}>
             <BarList rows={data.top_products.map((p) => ({

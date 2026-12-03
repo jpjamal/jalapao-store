@@ -61,8 +61,9 @@ foi feito e o que falta) → `validation.md` (evidência). Regras em
 | [052](052-aparencia-e-padroes-visuais/spec.md) | Fontes iguais em todo aparelho, escala de texto, ajuda recolhida, selos, vazios, esqueletos e miniaturas | no ar (29/11/2026) |
 | [053](053-graficos-nas-telas/spec.md) | Gráficos nas ferramentas (para onde vai o preço), no Caixa e na janela do produto | no ar (29/11/2026) |
 | [054](054-margem-e-cobertura-nas-listas/spec.md) | Margem em Produtos e "quantos dias dura" no Estoque | no ar (29/11/2026) |
-| [055](055-producao-3d-pelo-estoque/spec.md) | Aviso de produção 3D no Ajustar inventário | implementada; conferir em produção |
+| [055](055-producao-3d-pelo-estoque/spec.md) | Aviso de produção 3D no Ajustar inventário | no ar (02/12/2026) |
+| [056](056-lucro-real-por-produto/spec.md) | Lucro real por produto no painel (rateio dos custos da venda) | implementada; conferir em produção |
 
 Specs 043 a 054 vêm da [auditoria de 29/11/2026](../auditoria-2026-11.md), que também diz a ordem sugerida.
 
-Próxima spec: **056**.
+Próxima spec: **057**.

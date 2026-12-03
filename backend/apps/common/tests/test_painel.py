@@ -115,8 +115,29 @@ class CanaisEProdutosTests(PainelBase):
         self.assertEqual(sum(c["gross"] for c in canais), dashboard.period_metrics(p.start, p.end)["gross"])
         top = dashboard.top_products(p.start, p.end)
         self.assertEqual([t["name"] for t in top], ["Caneca", "Luminária"])
-        self.assertEqual((top[0]["quantity"], top[0]["gross"], top[0]["profit"]), (3, Decimal("130"), Decimal("100")))
-        self.assertEqual(top[1]["profit"], Decimal("15"))
+        # lucro gravado nas vendas (spec 056), não o do item: caneca 40 + 12, luminária 10
+        self.assertEqual((top[0]["quantity"], top[0]["gross"], top[0]["profit"]), (3, Decimal("130"), Decimal("52")))
+        self.assertEqual(top[1]["profit"], Decimal("10"))
+
+    def test_056_C2_venda_com_varios_itens_divide_os_custos_da_venda(self):
+        # itens: 2 canecas a 50 (custo 40) e 1 luminária a 50 (custo 30): lucro dos itens 80; a venda pagou taxa,
+        # frete e embalagem e ficou com 65. Custos da venda 15 divididos pelo valor: 10 e 5.
+        self.venda(date(2026, 11, 3), "150", "65",
+                   itens=[(self.caneca, 2, "50", "40"), (self.luminaria, 1, "50", "30")])
+        self.venda(date(2026, 11, 9), "50", "18", itens=[(self.luminaria, 1, "50", "30")])
+        # não entram: cancelada, excluída e fora do período
+        self.venda(date(2026, 11, 6), "50", "20", status="cancelled", itens=[(self.caneca, 1, "50", "20")])
+        self.venda(date(2026, 11, 7), "50", "20", deleted=True, itens=[(self.caneca, 1, "50", "20")])
+        self.venda(date(2026, 9, 7), "50", "20", itens=[(self.caneca, 1, "50", "20")])
+        p = dashboard.period_bounds("mes", None, None, HOJE)
+        top = {t["name"]: t for t in dashboard.top_products(p.start, p.end)}
+        self.assertEqual((top["Caneca"]["gross"], top["Caneca"]["profit"]), (Decimal("100"), Decimal("50")))
+        self.assertEqual((top["Luminária"]["gross"], top["Luminária"]["profit"]), (Decimal("100"), Decimal("33")))
+        self.assertEqual(top["Luminária"]["quantity"], 2)
+        # a soma dos produtos fecha com o lucro das vendas do período
+        self.assertEqual(sum(t["profit"] for t in top.values()), dashboard.period_metrics(p.start, p.end)["profit"])
+        # empate no faturamento: ordem pelo nome
+        self.assertEqual(list(top), ["Caneca", "Luminária"])
 
 
 class AtencaoTests(PainelBase):

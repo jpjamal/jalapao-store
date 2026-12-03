@@ -7,13 +7,14 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
-from django.db.models import Count, DecimalField, ExpressionWrapper, F, Q, Sum
+from django.db.models import Count, Q, Sum
 from django.db.models.functions import TruncMonth
 
 from apps.catalog.models import PrintingComponent, PrintingFilament, Product
 from apps.common.domain.money import money
 from apps.finance.models import CashEntry
 from apps.finance.services import business_result
+from apps.sales.domain.allocation import allocate_profit
 from apps.sales.models import Sale, SaleItem
 from apps.supplies.models import ProductSupply, Supply
 from apps.common.domain.months import last_months
@@ -23,7 +24,6 @@ MAX_DAYS = 3 * 366  # período personalizado de no máximo 3 anos, para não vir
 OVERDUE_DAYS = 15
 ATTENTION_ITEMS = 5
 ZERO = Decimal("0")
-DECIMAL = DecimalField(max_digits=16, decimal_places=2)
 
 
 @dataclass(frozen=True)
@@ -135,27 +135,37 @@ def by_channel(start, end):
 
 
 def top_products(start, end, limit=10):
-    """Produtos de maior faturamento no período. O lucro é o do item (preço × quantidade − custo), antes de
-    desconto, taxa, frete e insumos da venda, que não se dividem por produto sem um rateio que o dono não pediu."""
-    revenue = ExpressionWrapper(F("unit_price") * F("quantity"), output_field=DECIMAL)
-    rows = (
+    """Produtos de maior faturamento no período. O faturamento é preço × quantidade; o lucro é o **lucro gravado na
+    venda** (já sem desconto, taxa, frete e embalagem), dividido entre os itens pelo valor de cada um quando a venda
+    tem mais de um produto (spec 056, `sales/domain/allocation.py`)."""
+    items = (
         SaleItem.objects.filter(
             sale__status="confirmed", sale__deleted_at__isnull=True, sale__sold_on__range=(start, end)
         )
-        .values("product_id", "product__name")
-        # nomes diferentes dos campos: `quantity` aqui seria a soma, e o F("quantity") acima leria a soma
-        .annotate(units=Sum("quantity"), revenue=Sum(revenue), cost=Sum("cost_total"))
-        .order_by("-revenue", "product__name")[:limit]
+        .order_by("sale_id", "id")
+        .values_list("sale_id", "sale__profit", "product_id", "product__name", "quantity", "unit_price", "cost_total")
     )
+    by_sale = {}
+    for sale_id, sale_profit, product_id, name, quantity, unit_price, cost in items:
+        by_sale.setdefault(sale_id, (sale_profit, []))[1].append((product_id, name, quantity, unit_price * quantity, cost))
+    products = {}
+    for sale_profit, lines in by_sale.values():
+        profits = allocate_profit([(value, cost) for *_, value, cost in lines], sale_profit)
+        for (product_id, name, quantity, value, _), profit in zip(lines, profits):
+            row = products.setdefault(product_id, {"name": name, "quantity": 0, "gross": ZERO, "profit": ZERO})
+            row["quantity"] += quantity
+            row["gross"] += value
+            row["profit"] += profit
+    ranked = sorted(products.items(), key=lambda kv: (-kv[1]["gross"], kv[1]["name"]))[:limit]
     return [
         {
-            "product_id": str(r["product_id"]),
-            "name": r["product__name"],
-            "quantity": r["units"],
-            "gross": money(r["revenue"]),
-            "profit": money(r["revenue"] - r["cost"]),
+            "product_id": str(product_id),
+            "name": row["name"],
+            "quantity": row["quantity"],
+            "gross": money(row["gross"]),
+            "profit": money(row["profit"]),
         }
-        for r in rows
+        for product_id, row in ranked
     ]
 
 
