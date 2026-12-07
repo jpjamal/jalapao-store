@@ -78,3 +78,18 @@ it("046-C2 erro da API vai para o campo; o que não tem campo na tela volta para
   await waitFor(() => expect(document.activeElement).toBe(valor));
   expect(screen.getByTestId("topo").textContent).toBe("Data da venda: Data futura.\nConfira.");
 });
+
+it("057-C2 erro corrigido some enquanto digita; digitando, nenhum erro novo aparece antes de sair do campo", async () => {
+  render(h(Form, { onSubmit: vi.fn() }));
+  const form = screen.getByRole("button", { name: "Salvar" }).closest("form")!;
+  fireEvent.submit(form);
+  const nome = screen.getByLabelText("Nome");
+  await waitFor(() => expect(nome.getAttribute("aria-invalid")).toBe("true"));
+  fireEvent.input(nome, { target: { value: "Fone" } });
+  await waitFor(() => expect(nome.getAttribute("aria-invalid")).toBeNull());
+  expect(screen.queryByText("Preencha este campo.")).toBeNull();
+  // valor que fica inválido durante a digitação só é marcado ao sair do campo
+  const valor = screen.getByLabelText("Valor");
+  fireEvent.input(valor, { target: { value: "2000000" } });
+  expect(valor.getAttribute("aria-invalid")).toBeNull();
+});

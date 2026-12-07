@@ -134,6 +134,19 @@ export function useFormErrors() {
           return next;
         });
       },
+      // enquanto digita: erro corrigido some na hora (spec 057); erro novo só aparece ao sair do campo
+      onInput: (e: React.FormEvent<HTMLFormElement>) => {
+        const el = e.target as Element;
+        if (!isControl(el) || !el.hasAttribute("data-field")) return;
+        if (localMessage(el)) return;
+        const field = fieldOf(el);
+        setErrors((prev) => {
+          if (!(field in prev)) return prev;
+          const next = { ...prev };
+          delete next[field];
+          return next;
+        });
+      },
       // ao enviar: checagem local antes do onSubmit da tela; com erro, o envio para aqui
       onSubmitCapture: (e: React.FormEvent<HTMLFormElement>) => {
         const found = checkAll();

@@ -46,7 +46,7 @@ export function DefaultSupplies({
         </p>
       )}
       {lines.map((l, index) => (
-        <div key={l.uid} className="grid grid-cols-2 md:grid-cols-[2fr_1fr_auto] gap-3 items-end mb-3">
+        <div key={l.uid} className="grid grid-cols-2 md:grid-cols-[2fr_1fr_auto] gap-3 items-start mb-3">
           <div className="col-span-2 md:col-span-1">
             <label htmlFor={`kit-${index}`}>Insumo</label>
             <select
@@ -79,7 +79,7 @@ export function DefaultSupplies({
               onChange={(e) => update(l.uid, { quantity: e.target.value })}
             />
           </div>
-          <Button type="button" variant="ghost" onClick={() => onChange(lines.filter((o) => o.uid !== l.uid))}>
+          <Button type="button" variant="ghost" className="mt-(--label-offset)" onClick={() => onChange(lines.filter((o) => o.uid !== l.uid))}>
             Remover
           </Button>
         </div>

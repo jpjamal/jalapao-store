@@ -77,7 +77,7 @@ export function FilamentLines({
         </p>
       )}
       {lines.map((l, i) => (
-        <div key={l.uid} className="grid sm:grid-cols-[1fr_140px_auto] gap-3 items-end mb-3">
+        <div key={l.uid} className="grid sm:grid-cols-[1fr_140px_auto] gap-3 items-start mb-3">
           <div>
             <label htmlFor={`fil-${i}`}>Filamento</label>
             <select
@@ -108,7 +108,7 @@ export function FilamentLines({
               required
             />
           </div>
-          <Button type="button" variant="outline" onClick={() => onChange(lines.filter((_, j) => j !== i))}>
+          <Button type="button" variant="outline" className="sm:mt-(--label-offset)" onClick={() => onChange(lines.filter((_, j) => j !== i))}>
             Remover
           </Button>
           {l.outdated && (

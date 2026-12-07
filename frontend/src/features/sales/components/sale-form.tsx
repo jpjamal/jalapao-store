@@ -172,7 +172,7 @@ export function SaleForm({
         <ErrorMessage message={error} />
         <div className="space-y-3">
           {items.map((item, index) => (
-            <div key={index} className="grid grid-cols-2 md:grid-cols-[2fr_1fr_1fr_auto] gap-3 items-end border-b pb-4">
+            <div key={index} className="grid grid-cols-2 md:grid-cols-[2fr_1fr_1fr_auto] gap-3 items-start border-b pb-4">
               <div className="col-span-2 md:col-span-1">
                 <label htmlFor={`item-${index}`}>Produto</label>
                 <ProductPicker
@@ -193,7 +193,7 @@ export function SaleForm({
                 <Input id={`price-${index}`} data-field={`items.${index}.unit_price`} type="number" min="0" step="0.01" max={MAX_AMOUNT} required
                   value={item.unit_price} onChange={(e) => update(index, { unit_price: e.target.value })} />
               </div>
-              <Button type="button" variant="ghost" className="col-span-2 md:col-span-1" disabled={items.length === 1}
+              <Button type="button" variant="ghost" className="col-span-2 md:col-span-1 md:mt-(--label-offset)" disabled={items.length === 1}
                 onClick={() => setItems(items.filter((_, i) => i !== index))}>
                 Remover
               </Button>
@@ -248,7 +248,7 @@ export function SaleForm({
             </p>
           ) : null}
           {usedSupplies.map((u, index) => (
-            <div key={index} className="grid grid-cols-2 md:grid-cols-[2fr_1fr_auto] gap-3 items-end mb-3">
+            <div key={index} className="grid grid-cols-2 md:grid-cols-[2fr_1fr_auto] gap-3 items-start mb-3">
               <div className="col-span-2 md:col-span-1">
                 <label htmlFor={`sup-${index}`}>Insumo</label>
                 <select id={`sup-${index}`} value={u.supply_id} required
@@ -273,7 +273,7 @@ export function SaleForm({
                     editSupplies(usedSupplies.map((r, i) => (i === index ? { ...r, quantity: Number(e.target.value) } : r)))
                   } />
               </div>
-              <Button type="button" variant="ghost" onClick={() => editSupplies(usedSupplies.filter((_, i) => i !== index))}>
+              <Button type="button" variant="ghost" className="mt-(--label-offset)" onClick={() => editSupplies(usedSupplies.filter((_, i) => i !== index))}>
                 Remover
               </Button>
             </div>

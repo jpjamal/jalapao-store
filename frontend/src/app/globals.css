@@ -162,7 +162,14 @@ h2 {
 label {
   display: block;
   font-size: var(--text-sm);
+  line-height: 1.5;
   margin-bottom: 0.35rem;
+}
+/* Linhas de campos lado a lado (spec 057): alinhadas pelo topo, para a mensagem de erro embaixo de um campo não
+   subir o rótulo e a caixa dele. O botão da linha ("Remover") desce a altura de um rótulo para ficar na altura das
+   caixas. */
+:root {
+  --label-offset: calc(var(--text-sm) * 1.5 + 0.35rem);
 }
 input,
 select,

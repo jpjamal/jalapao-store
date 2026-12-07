@@ -126,7 +126,7 @@ export function EditSaleDialog({ sale, products, supplies, onSaved, onClose }: {
           <div className="border rounded-md p-4">
             <h3>Produtos</h3>
             {rows.map((r, index) => (
-              <div key={r.key} className="grid grid-cols-2 md:grid-cols-[2fr_1fr_1fr_auto] gap-3 items-end border-b pb-3 mb-3">
+              <div key={r.key} className="grid grid-cols-2 md:grid-cols-[2fr_1fr_1fr_auto] gap-3 items-start border-b pb-3 mb-3">
                 <div className="col-span-2 md:col-span-1">
                   <label htmlFor={`edit-item-${index}`}>Produto</label>
                   {r.id ? (
@@ -148,7 +148,7 @@ export function EditSaleDialog({ sale, products, supplies, onSaved, onClose }: {
                   <Input id={`edit-price-${index}`} type="number" min="0" max={MAX_AMOUNT} step="0.01" required value={r.unit_price}
                     onChange={(e) => setRow(r.key, { unit_price: e.target.value })} />
                 </div>
-                <Button type="button" variant="ghost" disabled={rows.length === 1}
+                <Button type="button" variant="ghost" className="md:mt-(--label-offset)" disabled={rows.length === 1}
                   onClick={() => setRows((all) => all.filter((o) => o.key !== r.key))}>
                   Remover
                 </Button>
@@ -169,7 +169,7 @@ export function EditSaleDialog({ sale, products, supplies, onSaved, onClose }: {
             {used.map((u, index) => {
               const old = before.get(u.supply_id);
               return (
-                <div key={index} className="grid grid-cols-2 md:grid-cols-[2fr_1fr_auto] gap-3 items-end mb-3">
+                <div key={index} className="grid grid-cols-2 md:grid-cols-[2fr_1fr_auto] gap-3 items-start mb-3">
                   <div className="col-span-2 md:col-span-1">
                     <label htmlFor={`edit-sup-${index}`}>Insumo</label>
                     <select id={`edit-sup-${index}`} value={u.supply_id} required
@@ -193,7 +193,7 @@ export function EditSaleDialog({ sale, products, supplies, onSaved, onClose }: {
                     <Input id={`edit-supq-${index}`} type="number" min="1" step="1" required value={u.quantity}
                       onChange={(e) => editUsed(used.map((o, i) => (i === index ? { ...o, quantity: Number(e.target.value) } : o)))} />
                   </div>
-                  <Button type="button" variant="ghost" onClick={() => editUsed(used.filter((_, i) => i !== index))}>
+                  <Button type="button" variant="ghost" className="mt-(--label-offset)" onClick={() => editUsed(used.filter((_, i) => i !== index))}>
                     Remover
                   </Button>
                 </div>
