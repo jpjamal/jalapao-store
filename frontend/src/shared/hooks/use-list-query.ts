@@ -21,12 +21,18 @@ export function useSort(initial: Sort = null) {
 
 /* Estado de uma lista paginada pelo servidor (spec 027): busca, filtros, ordem e página, e a query pronta
    (`queryString`). Mudar a busca, um filtro ou a ordem volta à primeira página. `pageSize` pede páginas menores
-   (spec 047; a API aceita até 100). */
-export function useListQuery(initialFilters: Record<string, string> = {}, options: { pageSize?: number } = {}) {
+   (spec 047; a API aceita até 100). `uiOnly` são chaves só da tela, que não vão para a API, e `uncounted` são
+   chaves que não somam no "Filtros (n)" (spec 058: o período conta uma vez, não De e Até). */
+export function useListQuery(
+  initialFilters: Record<string, string> = {},
+  options: { pageSize?: number; uiOnly?: string[]; uncounted?: string[] } = {},
+) {
   const { pageSize } = options;
+  const uiOnly = (options.uiOnly || []).join(",");
+  const uncounted = options.uncounted || [];
   const [search, setSearchState] = useState("");
   const debouncedSearch = useDebounced(search, 300);
-  const [filters, setFilters] = useState<Record<string, string>>(initialFilters);
+  const [filters, setFiltersState] = useState<Record<string, string>>(initialFilters);
   const [sort, setSort] = useState<Sort>(null);
   const [page, setPage] = useState(1);
 
@@ -35,7 +41,11 @@ export function useListQuery(initialFilters: Record<string, string> = {}, option
     setPage(1);
   }, []);
   const setFilter = useCallback((key: string, value: string) => {
-    setFilters((current) => ({ ...current, [key]: value }));
+    setFiltersState((current) => ({ ...current, [key]: value }));
+    setPage(1);
+  }, []);
+  const setFilters = useCallback((changes: Record<string, string>) => {
+    setFiltersState((current) => ({ ...current, ...changes }));
     setPage(1);
   }, []);
   const toggleSort = useCallback((key: string) => {
@@ -48,7 +58,7 @@ export function useListQuery(initialFilters: Record<string, string> = {}, option
   }, []);
   const clear = useCallback(() => {
     setSearchState("");
-    setFilters(initialFilters);
+    setFiltersState(initialFilters);
     setPage(1);
     // a ordem escolhida não faz parte de "limpar filtros"
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -58,18 +68,20 @@ export function useListQuery(initialFilters: Record<string, string> = {}, option
     const params = new URLSearchParams({ page: String(page) });
     if (pageSize) params.set("page_size", String(pageSize));
     if (debouncedSearch.trim()) params.set("search", debouncedSearch.trim());
-    for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value);
+    const hidden = uiOnly.split(",");
+    for (const [key, value] of Object.entries(filters)) if (value && !hidden.includes(key)) params.set(key, value);
     const ordering = orderingParam(sort);
     if (ordering) params.set("ordering", ordering);
     return params.toString();
-  }, [page, pageSize, debouncedSearch, filters, sort]);
+  }, [page, pageSize, debouncedSearch, filters, sort, uiOnly]);
 
   // filtros diferentes do inicial, sem a busca: o número do botão "Filtros (n)" no celular (spec 047)
-  const activeFilterCount = Object.entries(filters).filter(([k, v]) => v !== (initialFilters[k] ?? "")).length;
+  const activeFilterCount = Object.entries(filters)
+    .filter(([k, v]) => !uncounted.includes(k) && v !== (initialFilters[k] ?? "")).length;
   const hasActiveFilters = search.trim() !== "" || activeFilterCount > 0;
 
   return {
-    search, setSearch, filters, setFilter, sort, toggleSort, setSort: changeSort, page, setPage, queryString,
+    search, setSearch, filters, setFilter, setFilters, sort, toggleSort, setSort: changeSort, page, setPage, queryString,
     hasActiveFilters, activeFilterCount, clear,
   };
 }

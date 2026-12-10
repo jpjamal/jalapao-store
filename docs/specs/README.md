@@ -64,7 +64,8 @@ foi feito e o que falta) → `validation.md` (evidência). Regras em
 | [055](055-producao-3d-pelo-estoque/spec.md) | Aviso de produção 3D no Ajustar inventário | no ar (02/12/2026) |
 | [056](056-lucro-real-por-produto/spec.md) | Lucro real por produto no painel (rateio dos custos da venda) | no ar (03/12/2026) |
 | [057](057-campos-alinhados-com-erro/spec.md) | Campos lado a lado alinhados com mensagem de erro | implementada; conferir em produção |
+| [058](058-data-e-periodo-nas-vendas/spec.md) | Data em coluna própria e período no histórico de vendas | implementada; falta commit e deploy |
 
 Specs 043 a 054 vêm da [auditoria de 29/11/2026](../auditoria-2026-11.md), que também diz a ordem sugerida.
 
-Próxima spec: **058**.
+Próxima spec: **059**.

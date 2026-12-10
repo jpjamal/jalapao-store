@@ -69,7 +69,10 @@ export default function Sales() {
   const deletingNow = useRef(false);
   const feedback = useRef<HTMLDivElement>(null);
   // busca, filtros, ordem e página do histórico, no servidor (spec 027); só a última resposta entra (spec 049)
-  const q = useListQuery({ channel: "", status: "", received: "", date_from: "", date_to: "" });
+  const q = useListQuery(
+    { channel: "", status: "", received: "", periodo: "", date_from: "", date_to: "" },
+    { uiOnly: ["periodo"], uncounted: ["date_from", "date_to"] },
+  );
   // atalhos de outras telas (spec 051): ?nova=1 abre o formulário; ?produto=<id> preenche o produto (com nova) ou
   // filtra a lista pelas vendas dele (sem nova). Lido do endereço depois de montar, igual no servidor e no navegador.
   const search = useSyncExternalStore(semAssinatura, () => window.location.search, () => "");

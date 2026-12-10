@@ -6,7 +6,7 @@ import { Empty, ListSkeleton } from "@/shared/components/feedback";
 import { Pagination } from "@/shared/components/pagination";
 import { type useListQuery } from "@/shared/hooks/use-list-query";
 import {
-  ClearFilters, DateRange, FilterSelect, ListToolbar, SearchBox, SortSelect,
+  ClearFilters, FilterSelect, ListToolbar, SearchBox, SortSelect,
 } from "@/shared/components/list-toolbar";
 import { SortableTh } from "@/shared/components/sortable-th";
 import { type SortColumn } from "@/shared/lib/list";
@@ -15,6 +15,7 @@ import { channels, type Sale } from "@/features/sales/types";
 import { diaBr } from "@/features/sales/supply-kit";
 import { Button } from "@/shared/ui/button";
 import { StatusBadge } from "@/shared/lib/status";
+import { SalesPeriod } from "@/features/sales/components/sales-period";
 
 /* Histórico de vendas (separado da página na spec 049): busca, filtros, ordem, tabela e paginação. As ações de
    cada linha vêm da página, que também cuida das janelas (ver, corrigir, etiqueta, excluir). */
@@ -56,8 +57,8 @@ export function SalesList({
           options={[["confirmed", "Confirmadas"], ["cancelled", "Canceladas"]]} />
         <FilterSelect label="Recebimento" value={q.filters.received} onChange={(v) => q.setFilter("received", v)}
           options={[["true", "Recebidas"], ["false", "A receber"]]} />
-        <DateRange from={q.filters.date_from} to={q.filters.date_to}
-          onFrom={(v) => q.setFilter("date_from", v)} onTo={(v) => q.setFilter("date_to", v)} />
+        <SalesPeriod periodo={q.filters.periodo} from={q.filters.date_from} to={q.filters.date_to}
+          onChange={q.setFilters} />
         <SortSelect columns={saleColumns} sort={q.sort} onChange={q.setSort} />
         <ClearFilters visible={q.hasActiveFilters} onClick={q.clear} />
       </ListToolbar>
@@ -71,10 +72,11 @@ export function SalesList({
         )
       ) : (
         <div className="overflow-auto">
-          <table className="data-table">
+          <table className="data-table titulo-primeiro">
             <thead>
               <tr>
-                <SortableTh label="Venda" sortKey="sold_on" sort={q.sort} onSort={q.toggleSort} />
+                <SortableTh label="Data" sortKey="sold_on" sort={q.sort} onSort={q.toggleSort} />
+                <th>Venda</th>
                 <SortableTh label="Canal" sortKey="channel" sort={q.sort} onSort={q.toggleSort} className="col-secondary" />
                 <SortableTh label="Bruto / líquido" sortKey="gross" sort={q.sort} onSort={q.toggleSort} />
                 <SortableTh label="Lucro" sortKey="profit" sort={q.sort} onSort={q.toggleSort} />
@@ -85,10 +87,9 @@ export function SalesList({
             <tbody>
               {rows.results.map((s) => (
                 <tr key={s.id} {...rowOpen(() => onView(s))}>
+                  <td data-label="Data" className="whitespace-nowrap">{diaBr(s.sold_on)}</td>
                   <td data-role="title">
-                    <RowTitle onOpen={() => onView(s)}>
-                      {diaBr(s.sold_on)} {s.reference && `· ${s.reference}`}
-                    </RowTitle>
+                    <RowTitle onOpen={() => onView(s)}>{s.reference || "Sem referência"}</RowTitle>
                     {s.items.map((i, n) => (
                       <p key={n} className="text-xs text-muted-foreground">{i.quantity}× {i.product_name}</p>
                     ))}

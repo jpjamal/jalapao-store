@@ -306,6 +306,15 @@ select {
     padding: 0.5rem 0.875rem;
     margin-bottom: 0.75rem;
   }
+  /* `titulo-primeiro`: o título abre o cartão mesmo sem ser a primeira coluna (spec 058: Data vem antes de Venda
+     no histórico de vendas). Só onde a classe está; nas outras tabelas a ordem do cartão segue a das colunas. */
+  table.data-table.titulo-primeiro tbody tr {
+    display: flex;
+    flex-direction: column;
+  }
+  table.data-table.titulo-primeiro td[data-role="title"] {
+    order: -1;
+  }
   table.data-table tr.sem-estoque {
     background: color-mix(in srgb, var(--destructive) 15%, var(--background));
     border-color: color-mix(in srgb, var(--destructive) 45%, var(--border));
