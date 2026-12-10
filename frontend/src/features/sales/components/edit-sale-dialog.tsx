@@ -135,7 +135,7 @@ export function EditSaleDialog({ sale, products, supplies, onSaved, onClose }: {
                     <ProductPicker id={`edit-item-${index}`} required
                       products={products.filter((p) => p.id === r.product_id || !rows.some((o) => o.product_id === p.id))}
                       value={r.product_id}
-                      onChange={(id, p) => setRow(r.key, { product_id: id, name: p?.name || "", unit_price: p?.sale_price || "0" })} />
+                      onChange={(id, p) => setRow(r.key, { product_id: id, name: p?.name || "", unit_price: Number(p?.sale_price) > 0 ? String(p?.sale_price) : "" })} />
                   )}
                 </div>
                 <div>
@@ -145,7 +145,7 @@ export function EditSaleDialog({ sale, products, supplies, onSaved, onClose }: {
                 </div>
                 <div>
                   <label htmlFor={`edit-price-${index}`}>Preço unitário (R$)</label>
-                  <Input id={`edit-price-${index}`} type="number" min="0" max={MAX_AMOUNT} step="0.01" required value={r.unit_price}
+                  <Input id={`edit-price-${index}`} type="number" min="0.01" max={MAX_AMOUNT} step="0.01" required value={r.unit_price}
                     onChange={(e) => setRow(r.key, { unit_price: e.target.value })} />
                 </div>
                 <Button type="button" variant="ghost" className="md:mt-(--label-offset)" disabled={rows.length === 1}
@@ -155,7 +155,7 @@ export function EditSaleDialog({ sale, products, supplies, onSaved, onClose }: {
               </div>
             ))}
             <Button type="button" variant="outline"
-              onClick={() => setRows((all) => [...all, { key: crypto.randomUUID(), product_id: "", name: "", quantity: 1, unit_price: "0" }])}>
+              onClick={() => setRows((all) => [...all, { key: crypto.randomUUID(), product_id: "", name: "", quantity: 1, unit_price: "" }])}>
               Adicionar produto
             </Button>
           </div>

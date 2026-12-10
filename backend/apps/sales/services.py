@@ -21,6 +21,24 @@ from apps.supplies.services import (
 )
 
 
+def last_prices() -> list[dict]:
+    """Último preço de venda de cada produto (spec 059), para sugerir no formulário: o geral e o de cada canal.
+    Só vendas confirmadas e não excluídas; "última" é a de data de venda mais recente e, no empate, a registrada por
+    último. O volume da loja é pequeno: uma consulta e o resto em Python (igual em Postgres e SQLite)."""
+    rows = (
+        # preço zero (venda antiga ou importada) não serve de sugestão
+        SaleItem.objects.filter(sale__status="confirmed", sale__deleted_at__isnull=True, unit_price__gt=0)
+        .order_by("-sale__sold_on", "-sale__created_at", "-created_at", "-id")
+        .values_list("product_id", "unit_price", "sale__sold_on", "sale__channel")
+    )
+    result: dict = {}
+    for product_id, unit_price, sold_on, channel in rows.iterator():
+        price = {"unit_price": unit_price, "sold_on": sold_on, "channel": channel}
+        entry = result.setdefault(product_id, {"product_id": product_id, "last": price, "by_channel": {}})
+        entry["by_channel"].setdefault(channel, price)
+    return list(result.values())
+
+
 @dataclass(frozen=True)
 class SaleQuote:
     products: dict
@@ -279,6 +297,11 @@ def _edit_items(sale, rows, remove_ids, actor):
     touched = [row["id"] for row in existing] + list(remove_ids)
     if len(set(touched)) != len(touched) or any(i not in items for i in touched):
         raise ValidationError({"items": "Item repetido ou que não pertence a esta venda."})
+    # spec 059: preço zero não entra pela correção. Item que já estava a zero (venda antiga ou importada do Mercado
+    # Livre) pode seguir assim, para corrigir só a data ou a taxa; mudar o preço para zero ou item novo a zero, não.
+    for index, row in enumerate(rows):
+        if row["unit_price"] <= 0 and (not row.get("id") or items[row["id"]].unit_price != row["unit_price"]):
+            raise ValidationError({f"items.{index}.unit_price": "Informe o preço de venda (maior que zero)."})
     removed = set(remove_ids)
     kept_products = {item.product_id for item in items.values() if item.id not in removed}
     new_ids = [row["product_id"] for row in new]

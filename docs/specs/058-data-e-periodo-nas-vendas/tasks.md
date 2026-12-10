@@ -9,4 +9,4 @@
 - [x] `lint`, `typecheck`, `test`, `build`; ponta a ponta.
 - [x] Conferir na tela em 390 e 1366 px, claro e escuro, e por teclado (058-C5).
 - [x] Verificação independente e `validation.md`; linha 058 no README das specs.
-- [ ] Commit e deploy (só quando o dono pedir).
+- [x] Commit e deploy (só quando o dono pedir).

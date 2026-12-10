@@ -6,6 +6,7 @@ from rest_framework.response import Response
 
 from apps.sales.api.filters import SaleFilter
 from apps.sales.api.serializers import (
+    LastPricesOutput,
     SaleEditInput,
     SaleInput,
     ReceiveInput,
@@ -21,6 +22,7 @@ from apps.sales.services import (
     create_sale,
     delete_sale,
     edit_sale,
+    last_prices,
     preview_sale,
     receive_sale,
     save_sale_label,
@@ -86,6 +88,12 @@ class SaleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
         serializer = SalePreviewInput(data=request.data)
         serializer.is_valid(raise_exception=True)
         return Response(SalePreviewOutput(preview_sale(data=serializer.validated_data)).data)
+
+    @extend_schema(responses=LastPricesOutput)
+    @action(detail=False, methods=["get"], url_path="last-prices", filterset_class=None, pagination_class=None)
+    def last_prices(self, request):
+        """Último preço de venda de cada produto, geral e por canal (spec 059), para pré-preencher o formulário."""
+        return Response(LastPricesOutput({"results": last_prices()}).data)
 
     def _change_permission(self):
         if not self.request.user.has_perms(

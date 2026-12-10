@@ -49,7 +49,9 @@ export function FieldError({ field, message }: { field: string; message?: string
 export function localMessage(el: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement) {
   const v = el.validity;
   if (v.valid) return "";
-  if (v.valueMissing) return el instanceof HTMLSelectElement ? "Escolha uma opção." : "Preencha este campo.";
+  // `data-missing` troca a mensagem de obrigatório (ex.: caixinha "Conferi o preço", spec 059)
+  if (v.valueMissing)
+    return el.dataset.missing || (el instanceof HTMLSelectElement ? "Escolha uma opção." : "Preencha este campo.");
   const num = (s: string) => s.replace(".", ",");
   if (v.rangeUnderflow && "min" in el) return `O mínimo é ${num(el.min)}.`;
   // teto de dinheiro: a mesma mensagem da API (spec 043)

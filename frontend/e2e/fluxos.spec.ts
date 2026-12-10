@@ -54,6 +54,10 @@ test("login, registrar venda, receber e cancelar", async ({ page }) => {
   await page.getByRole("button", { name: "Nova venda" }).click();
   await page.getByRole("combobox", { name: "Produto" }).fill(nome);
   await page.getByRole("option", { name: nome }).click();
+  // spec 059: produto nunca vendido vem com o preço do cadastro e precisa ser conferido
+  await expect(page.getByLabel("Preço unitário (R$)")).toHaveValue("25.00");
+  await expect(page.getByText("Preço do cadastro (produto ainda não vendido)")).toBeVisible();
+  await page.getByRole("checkbox", { name: "Conferi o preço" }).check();
   const referencia = `E2E-${Date.now()}`;
   await page.getByLabel("Referência / número do pedido").fill(referencia);
   await page.getByRole("button", { name: "Confirmar venda e baixar estoque" }).click();

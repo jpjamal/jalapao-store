@@ -12,6 +12,22 @@ class ItemInput(serializers.Serializer):
     unit_price = MoneyField()
 
 
+PRECO_ZERO = "Informe o preço de venda (maior que zero)."
+
+
+def preco_positivo(value):
+    """Spec 059: registro e correção de venda não aceitam item com preço zero (a prévia e a importação do Mercado
+    Livre aceitam)."""
+    if value <= 0:
+        raise serializers.ValidationError(PRECO_ZERO)
+    return value
+
+
+class SaleItemInput(ItemInput):
+    def validate_unit_price(self, value):
+        return preco_positivo(value)
+
+
 class SaleSupplyInput(serializers.Serializer):
     """Insumo usado na venda (spec 024, etapa 3)."""
 
@@ -51,7 +67,7 @@ class SaleInput(LabelFields):
     discount = MoneyField(default=0)
     platform_fee = MoneyField(default=0)
     shipping_cost = MoneyField(default=0)
-    items = ItemInput(many=True, allow_empty=False)
+    items = SaleItemInput(many=True, allow_empty=False)
     supplies = SaleSupplyInput(many=True, required=False, default=list)
     # dia em que a venda aconteceu (spec 042); sem ele, hoje
     sold_on = serializers.DateField(required=False)
@@ -91,6 +107,24 @@ class SalePreviewOutput(serializers.Serializer):
     profit = serializers.DecimalField(max_digits=14, decimal_places=2)
     margin = serializers.DecimalField(max_digits=8, decimal_places=1, allow_null=True)
     warnings = SalePreviewWarning(many=True)
+
+
+class LastPrice(serializers.Serializer):
+    unit_price = serializers.DecimalField(max_digits=14, decimal_places=2)
+    sold_on = serializers.DateField()
+    channel = serializers.ChoiceField(choices=Sale.Channel.choices)
+
+
+class ProductLastPrices(serializers.Serializer):
+    """Último preço de venda de um produto (spec 059): o geral e o de cada canal em que já foi vendido."""
+
+    product_id = serializers.UUIDField()
+    last = LastPrice()
+    by_channel = serializers.DictField(child=LastPrice())
+
+
+class LastPricesOutput(serializers.Serializer):
+    results = ProductLastPrices(many=True)
 
 
 class ReceiveInput(serializers.Serializer):

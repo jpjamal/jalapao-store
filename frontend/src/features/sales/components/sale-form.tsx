@@ -19,14 +19,39 @@ import { SaleLabelEditor } from "@/features/sales/components/sale-label-editor";
 import { emptySaleLabel, type SaleLabelDraft } from "@/features/sales/label";
 import { SaleSummary, warningText, type SalePreview } from "@/features/sales/components/sale-summary";
 import { useDebounced } from "@/shared/hooks/use-list-query";
-import { useLoad } from "@/shared/hooks/use-api";
-import { FormErrorsProvider, useFormErrors } from "@/shared/components/form-errors";
+import { useApi, useLoad } from "@/shared/hooks/use-api";
+import { FieldError, FormErrorsProvider, useFieldError, useFormErrors } from "@/shared/components/form-errors";
+import { sugerirPreco, type LastPrices } from "@/features/sales/last-price";
 
 /* Formulário "Registrar venda" (separado da página na spec 049, sem mudar o comportamento): itens, canal, data,
    referência, embalagens e insumos, valores e etiqueta. Avisa a página quando a venda é criada. */
 
 const hoje = () => new Date().toLocaleDateString("en-CA");
-const novoItem = (): Draft => ({ product_id: "", quantity: 1, unit_price: "0" });
+/* Linha da venda na tela (spec 059): o preço é o digitado (`manual`) ou, sem ele, o sugerido pela última venda no
+   canal escolhido, calculado na hora (trocar o canal ou terminar de carregar atualiza sozinho). `conferido` guarda
+   produto, quantidade e preço do momento em que a caixinha foi marcada: mudou algum, a caixinha desmarca. */
+type Linha = { product_id: string; quantity: number; manual: string | null; conferido: string | null };
+const novoItem = (product_id = ""): Linha => ({ product_id, quantity: 1, manual: null, conferido: null });
+const assinatura = (l: Linha, preco: string) => `${l.product_id}|${l.quantity}|${preco}`;
+
+/* Caixinha "Conferi o preço" de um item: obrigatória, com a mensagem no próprio item. */
+function ConferirPreco({ index, checked, onChange }: { index: number; checked: boolean; onChange: (v: boolean) => void }) {
+  const field = `items.${index}.conferido`;
+  const { message, props } = useFieldError(field);
+  return (
+    <div>
+      {/* caixa e rótulo lado a lado num div: o `label` global é bloco com margem embaixo */}
+      <div className="flex items-center gap-2">
+        <input id={`conferido-${index}`} type="checkbox" required data-missing="Confira o preço deste item."
+          checked={checked} onChange={(e) => onChange(e.target.checked)} {...props} />
+        <label htmlFor={`conferido-${index}`} className="cursor-pointer" style={{ marginBottom: 0 }}>
+          Conferi o preço
+        </label>
+      </div>
+      <FieldError field={field} message={message} />
+    </div>
+  );
+}
 const VALORES_INICIAIS = { channel: "direct", discount: "0", platform_fee: "0", shipping_cost: "0" };
 
 export function SaleForm({
@@ -58,19 +83,12 @@ export function SaleForm({
     }
     return form.report(err);
   }
-  const [items, setItems] = useState<Draft[]>(() => [
-    initialProduct
-      ? { product_id: initialProduct.id, quantity: 1, unit_price: initialProduct.sale_price || "0" }
-      : novoItem(),
-  ]);
+  const [linhas, setLinhas] = useState<Linha[]>(() => [novoItem(initialProduct?.id)]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   // insumos escolhidos à mão; enquanto a pessoa não mexe neles (null), seguem a embalagem padrão dos produtos
   // (spec 040), calculada a partir dos itens
   const [editedSupplies, setEditedSupplies] = useState<SupplyDraft[] | null>(null);
-  const kit = kitFor(items, products);
-  const usedSupplies = editedSupplies ?? kit;
-  const editSupplies = (next: SupplyDraft[]) => setEditedSupplies(next);
   const [key, setKey] = useState(() => crypto.randomUUID());
   const [reference, setReference] = useState("");
   const automaticReference = useRef("");
@@ -78,6 +96,22 @@ export function SaleForm({
   const [readingLabel, setReadingLabel] = useState(false);
   // valores que a prévia precisa enquanto a pessoa digita (os campos continuam lidos no envio)
   const [valores, setValores] = useState(VALORES_INICIAIS);
+  // últimos preços de venda, por produto e canal (spec 059); uma chamada só, a troca de canal não busca de novo
+  const ultimos = useApi<{ results: LastPrices }>("sales/last-prices");
+  const sugestao = (l: Linha) => {
+    if (!l.product_id) return { price: "", origem: "" };
+    if (!ultimos.data && !ultimos.error) return { price: "", origem: "Buscando o preço da última venda…" };
+    const cadastro = products.find((p) => p.id === l.product_id)?.sale_price;
+    const s = sugerirPreco(l.product_id, valores.channel, ultimos.data?.results ?? null, cadastro);
+    return ultimos.error
+      ? { ...s, origem: `Não foi possível buscar a última venda: confira o preço. ${s.origem}` }
+      : s;
+  };
+  const precoDe = (l: Linha) => l.manual ?? sugestao(l).price;
+  const items: Draft[] = linhas.map((l) => ({ product_id: l.product_id, quantity: l.quantity, unit_price: precoDe(l) }));
+  const kit = kitFor(items, products);
+  const usedSupplies = editedSupplies ?? kit;
+  const editSupplies = (next: SupplyDraft[]) => setEditedSupplies(next);
   // prévia do líquido e do lucro (spec 048): pedida 400 ms depois da última mudança; resposta velha é ignorada
   const completo = items.every((i) => i.product_id && i.quantity > 0 && i.unit_price !== "");
   const corpo = completo
@@ -101,8 +135,8 @@ export function SaleForm({
     0,
   );
 
-  function update(index: number, patch: Partial<Draft>) {
-    setItems(items.map((r, i) => (i === index ? { ...r, ...patch } : r)));
+  function update(index: number, patch: Partial<Linha>) {
+    setLinhas(linhas.map((r, i) => (i === index ? { ...r, ...patch } : r)));
   }
   function updateSaleLabel(next: SaleLabelDraft) {
     setSaleLabel(next);
@@ -154,7 +188,7 @@ export function SaleForm({
                 } : {}),
               }),
             });
-            setItems([novoItem()]);
+            setLinhas([novoItem()]);
             setValores(VALORES_INICIAIS);
             setEditedSupplies(null);
             setSaleLabel(emptySaleLabel());
@@ -180,7 +214,7 @@ export function SaleForm({
                   required
                   products={products}
                   value={item.product_id}
-                  onChange={(id, p) => update(index, { product_id: id, unit_price: p?.sale_price || "0" })}
+                  onChange={(id) => update(index, { product_id: id, manual: null })}
                 />
               </div>
               <div>
@@ -190,13 +224,26 @@ export function SaleForm({
               </div>
               <div>
                 <label htmlFor={`price-${index}`}>Preço unitário (R$)</label>
-                <Input id={`price-${index}`} data-field={`items.${index}.unit_price`} type="number" min="0" step="0.01" max={MAX_AMOUNT} required
-                  value={item.unit_price} onChange={(e) => update(index, { unit_price: e.target.value })} />
+                <Input id={`price-${index}`} data-field={`items.${index}.unit_price`} type="number" min="0.01" step="0.01" max={MAX_AMOUNT} required
+                  aria-describedby={item.product_id ? `price-origem-${index}` : undefined}
+                  value={item.unit_price} onChange={(e) => update(index, { manual: e.target.value })} />
               </div>
               <Button type="button" variant="ghost" className="col-span-2 md:col-span-1 md:mt-(--label-offset)" disabled={items.length === 1}
-                onClick={() => setItems(items.filter((_, i) => i !== index))}>
+                onClick={() => setLinhas(linhas.filter((_, i) => i !== index))}>
                 Remover
               </Button>
+              {item.product_id && (
+                <div className="col-span-2 md:col-span-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+                  <p id={`price-origem-${index}`} aria-live="polite" className="text-sm text-muted-foreground">
+                    {linhas[index].manual !== null
+                      ? `Preço digitado.${sugestao(linhas[index]).price ? ` Sugestão: ${brl(sugestao(linhas[index]).price)} (${sugestao(linhas[index]).origem}).` : ""}`
+                      : sugestao(linhas[index]).origem}
+                  </p>
+                  <ConferirPreco index={index}
+                    checked={linhas[index].conferido === assinatura(linhas[index], item.unit_price)}
+                    onChange={(v) => update(index, { conferido: v ? assinatura(linhas[index], item.unit_price) : null })} />
+                </div>
+              )}
               {avisos(item.product_id).map((w) => (
                 <p key={w.code} className="col-span-2 md:col-span-4 text-sm">⚠ {warningText(w)}</p>
               ))}
@@ -204,7 +251,7 @@ export function SaleForm({
           ))}
         </div>
         <Button type="button" variant="outline" className="my-4 w-full sm:w-auto"
-          onClick={() => setItems([...items, novoItem()])}>
+          onClick={() => setLinhas([...linhas, novoItem()])}>
           Adicionar item
         </Button>
         <div className="grid md:grid-cols-3 gap-4 mb-5">
