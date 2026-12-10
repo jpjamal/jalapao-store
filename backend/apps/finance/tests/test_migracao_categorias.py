@@ -81,6 +81,8 @@ class SupplyExpenseOptionMigrationTests(TransactionTestCase):
                 "Outra do dono": True,
                 # criada pela spec 041: o custo do LED e do parafuso entra no custo da peça
                 "Componentes": False,
+                # criada pela spec 060: fitas e colas são despesa do mês
+                "Material de consumo": True,
             },
         )
 

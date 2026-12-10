@@ -66,7 +66,8 @@ foi feito e o que falta) → `validation.md` (evidência). Regras em
 | [057](057-campos-alinhados-com-erro/spec.md) | Campos lado a lado alinhados com mensagem de erro | implementada; conferir em produção |
 | [058](058-data-e-periodo-nas-vendas/spec.md) | Data em coluna própria e período no histórico de vendas | no ar (10/12/2026) |
 | [059](059-preco-conferido-na-venda/spec.md) | Preço conferido na venda: sem preço zero e com o preço da última venda | no ar (10/12/2026) |
+| [060](060-material-de-consumo/spec.md) | Categoria Material de consumo: fitas e colas como despesa do mês | no ar (10/12/2026) |
 
 Specs 043 a 054 vêm da [auditoria de 29/11/2026](../auditoria-2026-11.md), que também diz a ordem sugerida.
 
-Próxima spec: **060**.
+Próxima spec: **061**.

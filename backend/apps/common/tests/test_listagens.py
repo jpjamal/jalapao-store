@@ -14,6 +14,7 @@ from apps.inventory.models import Stock
 from apps.inventory.services import adjust_stock, create_receipt
 from apps.sales.services import create_sale, receive_sale
 from apps.supplies.models import Supply, SupplyCategory
+from apps.supplies.tests.semeados import sem_insumos_semeados
 from apps.supplies.services import adjust_supply_stock, create_supply_receipt
 
 
@@ -232,6 +233,7 @@ class CashListTests(ListingTestCase):
 class SupplyListTests(ListingTestCase):
     def setUp(self):
         super().setUp()
+        sem_insumos_semeados()
         self.packs, _ = SupplyCategory.objects.get_or_create(name="Embalagens")
         self.box = Supply.objects.create(category=self.packs, name="Caixa média", unit="pacote")
         self.tape = Supply.objects.create(category=self.packs, name="Álcool isopropílico", unit="frasco")

@@ -6,6 +6,7 @@ from rest_framework.test import APIClient
 
 from apps.supplies.domain.pricing import normalize_material, price_per_gram, price_per_kg
 from apps.supplies.models import Supply, SupplyCategory
+from apps.supplies.tests.semeados import sem_insumos_semeados
 
 
 class SupplyPricingTests(SimpleTestCase):
@@ -30,6 +31,7 @@ class SupplyPricingTests(SimpleTestCase):
 
 class SupplyApiTests(TestCase):
     def setUp(self):
+        sem_insumos_semeados()
         self.client = APIClient()
         self.client.force_authenticate(get_user_model().objects.create_superuser("sup-admin", password="test-pass"))
         # a migração já semeia as categorias; em banco zerado por outro teste elas são criadas aqui

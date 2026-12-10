@@ -11,6 +11,7 @@ from rest_framework.test import APIClient
 
 from apps.finance.models import CashEntry
 from apps.supplies.models import Supply, SupplyCategory, SupplyMovement, SupplyReceipt, SupplyStock
+from apps.supplies.tests.semeados import sem_insumos_semeados
 from apps.supplies.services import (
     adjust_supply_stock,
     cancel_supply_receipt,
@@ -182,6 +183,7 @@ class SupplyStockTests(TestCase):
 
 class SupplyStockApiTests(TestCase):
     def setUp(self):
+        sem_insumos_semeados()
         self.admin = get_user_model().objects.create_superuser("api-supplier")
         self.client = APIClient()
         self.client.force_authenticate(self.admin)
