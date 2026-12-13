@@ -35,6 +35,11 @@ export default function Tools() {
             "Etiquetas",
             "ZPL da Shopee vira PDF nomeado pelo destinatário.",
           ],
+          [
+            "etiquetas-qr",
+            "Etiquetas de QR code",
+            "QR code do manual (Dummy Aranha e outros) em folha A4 para imprimir e recortar.",
+          ],
         ].map(([slug, title, description]) => (
           <Link
             key={slug}
