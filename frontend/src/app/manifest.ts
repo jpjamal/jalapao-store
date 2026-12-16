@@ -9,7 +9,7 @@ export default function manifest(): MetadataRoute.Manifest {
     id: `${BASE}/`,
     name: "Jalapão Store · Gestão",
     short_name: "Jalapão Store",
-    description: "Produtos, estoque, vendas e anúncios da Jalapão Store.",
+    description: "Produtos, estoque, pedidos e anúncios da Jalapão Store.",
     lang: "pt-BR",
     start_url: `${BASE}/`,
     scope: `${BASE}/`,
@@ -24,7 +24,7 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: `${BASE}/icons/icon-maskable-512.png`, sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
     shortcuts: [
-      { name: "Nova venda", url: `${BASE}/vendas`, icons: [{ src: `${BASE}/icons/icon-192.png`, sizes: "192x192" }] },
+      { name: "Novo pedido", url: `${BASE}/vendas`, icons: [{ src: `${BASE}/icons/icon-192.png`, sizes: "192x192" }] },
       { name: "Anúncios", url: `${BASE}/anuncios`, icons: [{ src: `${BASE}/icons/icon-192.png`, sizes: "192x192" }] },
       { name: "Estoque", url: `${BASE}/estoque`, icons: [{ src: `${BASE}/icons/icon-192.png`, sizes: "192x192" }] },
     ],

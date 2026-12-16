@@ -1,8 +1,8 @@
 /* Período do histórico de vendas (spec 058). Os atalhos viram `date_from`/`date_to` no dia local do navegador;
-   "Todas" não filtra e "Personalizado" pega as datas do formulário. */
+   "Todos" não filtra e "Personalizado" pega as datas do formulário. */
 
 export const PERIODOS_VENDAS: [string, string][] = [
-  ["", "Todas"],
+  ["", "Todos"],
   ["mes", "Este mês"],
   ["mes_passado", "Mês passado"],
   ["personalizado", "Personalizado"],

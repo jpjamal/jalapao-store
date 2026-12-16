@@ -97,7 +97,7 @@ que você já o tenha editado**. Compra cancelada não pode ser paga.
 
 ## Insumos usados numa venda
 
-Em **Vendas → Registrar venda** há a seção **Insumos usados (opcional)**: escolha o insumo (a lista mostra
+Em **Pedidos → Novo pedido** há a seção **Insumos usados (opcional)**: escolha o insumo (a lista mostra
 o saldo) e a quantidade, por exemplo 1 caixa pequena e 2 etiquetas. Ao confirmar a venda, cada insumo dá
 **baixa no saldo junto com a venda**, e a movimentação fica ligada a ela.
 
@@ -114,7 +114,7 @@ o saldo) e a quantidade, por exemplo 1 caixa pequena e 2 etiquetas. Ao confirmar
 - **Embalagem padrão por produto (spec 040).** No cadastro do produto, a seção *Embalagem padrão* diz o que vai em
   cada unidade vendida (ex.: 1 Caixa M + 1 saco). A venda já vem preenchida com o kit × quantidade; mexeu, vale o
   que você escolheu; *Voltar para a embalagem padrão* refaz. A tela mostra o custo estimado antes de confirmar.
-- **Corrigir os insumos depois (spec 042).** Em *Editar venda* dá para mudar, tirar ou adicionar insumos. Vale só
+- **Corrigir os insumos depois (spec 042).** Em *Editar pedido* dá para mudar, tirar ou adicionar insumos. Vale só
   a diferença: o que sai da venda volta ao saldo (primeiro as unidades com custo, que somem do custo da venda;
   depois as sem custo, que voltam sem custo); o que entra sai pela regra da venda nova, inclusive com falta de saldo.
 - **Vendas importadas do Mercado Livre não baixam insumo**: a baixa continua manual, por *Dar baixa*.

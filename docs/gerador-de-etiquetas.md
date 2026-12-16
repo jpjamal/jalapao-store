@@ -75,7 +75,7 @@ Se o OCR não achar o nome, o arquivo cai para `<nome do txt>_<número>`, e o ca
 
 ## Etiqueta salva na venda
 
-Em **Vendas → Nova venda**, a seção **Etiqueta ZPL**, no final do formulário, aceita `.txt` ou `.zpl` por
+Em **Pedidos → Novo pedido**, a seção **Etiqueta ZPL**, no final do formulário, aceita `.txt` ou `.zpl` por
 clique ou arrastando o arquivo para a área tracejada. O código bruto não fica editável. Depois da leitura,
 só o número do pedido é aproveitado: ele vai para **Número do pedido** (ou **Referência**, fora de marketplace), se ela ainda estiver
 vazia (uma referência digitada à mão não é substituída), e é essa referência que fica gravada como pedido

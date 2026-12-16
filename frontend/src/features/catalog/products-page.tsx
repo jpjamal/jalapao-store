@@ -420,7 +420,7 @@ export default function Products() {
               <ListAction showText kind="buy" label="Registrar compra"
                 href={`/entradas?nova=1&produto=${p.id}&origem=compra`} />
             )}
-            <ListAction showText kind="sales" label="Ver vendas" href={`/vendas?produto=${p.id}`} />
+            <ListAction showText kind="sales" label="Ver pedidos" href={`/vendas?produto=${p.id}`} />
           </>
         )}
       </>

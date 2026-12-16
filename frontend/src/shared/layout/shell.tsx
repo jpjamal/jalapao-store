@@ -121,7 +121,7 @@ export function Shell({
           {current?.label ?? "Jalapão Store"}
         </p>
         <Link href="/vendas?nova=1" className="ml-auto shrink-0 inline-flex items-center gap-1 rounded-md bg-primary text-primary-foreground font-[family-name:var(--font-display)] font-semibold min-h-10 px-3 text-sm">
-          <Plus size={16} aria-hidden /> Nova venda
+          <Plus size={16} aria-hidden /> Novo pedido
         </Link>
         <Link href="/" className="shrink-0" aria-label="Ir para a visão geral">
           <img src={`${BASE}/assets/logo-jalapao.svg`} alt="" className="logo h-10 w-10 p-1" />
@@ -161,7 +161,7 @@ export function Shell({
         </Link>
         {/* a tarefa mais comum a um clique de qualquer tela (spec 051) */}
         <Link href="/vendas?nova=1" className="inline-flex items-center justify-center gap-2 rounded-md bg-primary text-primary-foreground font-[family-name:var(--font-display)] font-semibold min-h-10 px-3">
-          <Plus size={18} aria-hidden /> Nova venda
+          <Plus size={18} aria-hidden /> Novo pedido
         </Link>
         <Navigation path={path} />
         <div className="mt-auto">{footer}</div>

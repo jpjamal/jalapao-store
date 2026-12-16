@@ -9,7 +9,14 @@ const FILES = [
     path: ["Pedidos", "Meus Pedidos", "aba Todos", "Exportar"],
     period: "do dia 1 do mês até hoje",
     file: "começa com “Order.all” (.xlsx)",
-    use: "Cria as vendas, com preço cheio e taxas.",
+    use: "Traz os pedidos para a sua loja, com preço cheio e taxas.",
+  },
+  {
+    name: "Balanço", when: "Todo dia",
+    path: ["Finanças", "Meu Saldo", "escolha o período", "Exportar"],
+    period: "do dia 1 do mês anterior até hoje",
+    file: "começa com “my_balance_transaction_report” (.xlsx)",
+    use: "Diz quais pedidos a Shopee pagou, com a data e o valor. Traz também as recargas de Ads pagas com o saldo.",
   },
   {
     name: "Dados Gerais de Anúncios", when: "Toda semana",
@@ -21,16 +28,16 @@ const FILES = [
   {
     name: "GMV Max da Loja", when: "Toda semana",
     path: ["Shopee Ads", "campanha GMV Max da Loja, no topo da lista", "Exportar Dados"],
-    period: "o mesmo do arquivo 2",
+    period: "o mesmo do arquivo 3",
     file: "começa com “Dados-do-GMV-MAX-da-Loja” (.csv)",
     use: "Divide o gasto dessa campanha por produto.",
   },
   {
-    name: "Extrato de Ads", when: "Toda semana",
+    name: "Extrato de Ads", when: "Só se quiser",
     path: ["Shopee Ads", "Minha Conta", "Histórico de Transações", "Exportar"],
     period: "do dia 1 do mês até hoje",
     file: "tem “adwords_bill” no meio (.csv)",
-    use: "Mostra as recargas e quais faltam no Caixa.",
+    use: "Mostra também a recarga paga por fora do saldo e o crédito grátis.",
   },
 ];
 
@@ -57,8 +64,8 @@ export function FileGuide({ startOpen }: { startOpen: boolean }) {
         ))}
       </ol>
       <ul className="mt-3 list-disc pl-5 space-y-1 max-w-[65ch]">
-        <li><strong>Na primeira vez,</strong> envie os pedidos desde o mês anterior ao da primeira venda da Shopee cadastrada aqui, e
-          os Ads desde o mês dela. O que for de antes é ignorado.</li>
+        <li><strong>Na primeira vez,</strong> envie os pedidos desde o mês anterior ao do primeiro pedido da Shopee cadastrado aqui, e
+          o balanço e os Ads desde o mês dele. O que for de antes é ignorado.</li>
         <li><strong>Não demore a baixar.</strong> A Shopee só deixa exportar Ads dos últimos 90 dias.</li>
         <li><strong>Não abra e salve no Excel antes de enviar.</strong> Ele pode mudar números e datas. Renomear o arquivo pode.</li>
         <li><strong>O relatório “Ad-Group-Data” não serve.</strong> Ele só mostra grupos de anúncio.</li>

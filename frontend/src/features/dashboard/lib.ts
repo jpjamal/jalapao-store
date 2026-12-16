@@ -22,9 +22,9 @@ export const brlCurto = (v: string | number) => compacto.format(Number(v));
 const umaCasa = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
 
 /* Variação sobre o período anterior, em texto e com seta: nunca só pela cor.
-   `pp` para margem (pontos percentuais). Sem base: "sem vendas no período anterior". */
+   `pp` para margem (pontos percentuais). Sem base: "sem pedidos no período anterior". */
 export function variationText(change: string | null, kind: "pct" | "pp" = "pct", semBase?: string): string {
-  if (change == null) return semBase ?? "sem vendas no período anterior";
+  if (change == null) return semBase ?? "sem pedidos no período anterior";
   const v = Number(change);
   const seta = v > 0 ? "↑" : v < 0 ? "↓" : "=";
   const valor = v === 0 ? "igual ao" : `${seta} ${umaCasa(Math.abs(v))}${kind === "pp" ? " p.p." : "%"} sobre o`;
@@ -39,7 +39,7 @@ export const diaBr = (iso: string) => iso.split("-").reverse().join("/");
 /* textos alternativos dos gráficos: a conclusão principal, gerada dos dados (spec 045-C6) */
 export function monthlySummary(monthly: Dashboard["monthly"]): string {
   const comVenda = monthly.filter((m) => Number(m.gross) > 0);
-  if (!comVenda.length) return "Nenhuma venda nos últimos 12 meses.";
+  if (!comVenda.length) return "Nenhum pedido nos últimos 12 meses.";
   const melhor = comVenda.reduce((a, b) => (Number(b.gross) > Number(a.gross) ? b : a));
   const negativos = monthly.filter((m) => Number(m.profit) < 0).length;
   return (
@@ -50,13 +50,13 @@ export function monthlySummary(monthly: Dashboard["monthly"]): string {
 
 export function channelSummary(channels: Dashboard["channels"]): string {
   const total = channels.reduce((t, c) => t + Number(c.gross), 0);
-  if (!channels.length || !total) return "Nenhuma venda neste período.";
+  if (!channels.length || !total) return "Nenhum pedido neste período.";
   const top = channels[0];
   return `${top.label} teve ${umaCasa((Number(top.gross) / total) * 100)}% do faturamento do período (${brl(top.gross)}).`;
 }
 
 export function productsSummary(products: Dashboard["top_products"]): string {
-  if (!products.length) return "Nenhuma venda neste período.";
+  if (!products.length) return "Nenhum pedido neste período.";
   const top = products[0];
   return `${top.name} foi o produto de maior faturamento no período: ${brl(top.gross)} em ${top.quantity} ${top.quantity === 1 ? "unidade" : "unidades"}.`;
 }

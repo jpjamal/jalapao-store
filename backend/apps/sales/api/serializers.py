@@ -133,6 +133,45 @@ class ReceiveInput(serializers.Serializer):
     received_on = serializers.DateField(required=False)
 
 
+class ReceivablesQuery(serializers.Serializer):
+    channel = serializers.ChoiceField(choices=Sale.Channel.choices, required=False, allow_blank=True, default="")
+    month = serializers.RegexField(r"^20\d\d-(0[1-9]|1[0-2])$", required=False, allow_blank=True, default="",
+                                   help_text="Mês do pedido, AAAA-MM; vazio: todos.")
+
+
+def _amount():
+    return serializers.DecimalField(max_digits=16, decimal_places=2)
+
+
+class ReceivableStage(serializers.Serializer):
+    stage = serializers.ChoiceField(choices=["delivered", "on_the_way", "other"])
+    count = serializers.IntegerField()
+    total = _amount()
+
+
+class ReceivableMonth(serializers.Serializer):
+    month = serializers.CharField()
+    partial = serializers.BooleanField()
+    received = _amount()
+    pending = _amount()
+    came_in = _amount()
+
+
+class ReceivablesOutput(serializers.Serializer):
+    """A receber e já pago (spec 067)."""
+
+    total = _amount()
+    received = _amount()
+    pending = _amount()
+    received_count = serializers.IntegerField()
+    pending_count = serializers.IntegerField()
+    stages = ReceivableStage(many=True)
+    came_in = _amount()
+    came_in_month = serializers.CharField()
+    months = serializers.ListField(child=serializers.CharField())
+    monthly = ReceivableMonth(many=True)
+
+
 class SaleLabelInput(serializers.Serializer):
     zpl = serializers.CharField(
         max_length=5_000_000,
@@ -187,7 +226,7 @@ class ItemEditInput(StrictInput):
 
     def validate(self, attrs):
         if bool(attrs.get("id")) == bool(attrs.get("product_id")):
-            raise serializers.ValidationError("Informe o item da venda ou o produto novo, um dos dois.")
+            raise serializers.ValidationError("Informe o item do pedido ou o produto novo, um dos dois.")
         if attrs.get("product_id") and attrs.get("quantity") is None:
             raise serializers.ValidationError({"quantity": "Informe a quantidade do produto novo."})
         return attrs
@@ -227,6 +266,17 @@ class SaleSerializer(serializers.ModelSerializer):
     has_label = serializers.SerializerMethodField()
     label_order_id = serializers.SerializerMethodField()
     label_filename = serializers.SerializerMethodField()
+    # estimativa (spec 065), só na lista; nulo em pedido sem marketplace, cancelado ou em mês sem relatório de Ads
+    ads_estimated = serializers.SerializerMethodField()
+    profit_after_ads = serializers.SerializerMethodField()
+
+    def get_ads_estimated(self, obj) -> str | None:
+        found = self.context.get("ads", {}).get(obj.pk)
+        return str(found[0]) if found else None
+
+    def get_profit_after_ads(self, obj) -> str | None:
+        found = self.context.get("ads", {}).get(obj.pk)
+        return str(found[1]) if found else None
 
     @staticmethod
     def _label(obj):

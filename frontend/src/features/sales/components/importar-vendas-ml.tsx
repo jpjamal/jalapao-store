@@ -32,10 +32,10 @@ type Resultado = {
 };
 
 const situacoes: Record<Pedido["situacao"], string> = {
-  nova: "Nova — pronta para importar",
-  importada: "Já importada",
+  nova: "Novo — pronto para importar",
+  importada: "Já importado",
   pendente: "Pendente — corrija antes",
-  cancelar: "Cancelada no Mercado Livre — cancelar aqui",
+  cancelar: "Cancelado no Mercado Livre — cancelar na sua loja",
 };
 const selecionavel = (p: Pedido) => p.situacao === "nova" || p.situacao === "cancelar";
 const quando = (iso: string) => (iso ? new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "—");
@@ -76,11 +76,11 @@ export function ImportarVendasML({ onImportado }: { onImportado: () => void }) {
 
   return (
     <Card className="mb-5">
-      <h2>Importar vendas do Mercado Livre</h2>
+      <h2>Importar pedidos do Mercado Livre</h2>
       <p className="text-sm text-muted-foreground mb-4">
-        Busca os pedidos pagos e cancelados. Nada muda até você importar: cada pedido vira uma venda
-        com a taxa e o frete cobrados pelo Mercado Livre, baixa o estoque e fica a receber — entra no
-        caixa quando você marcar como recebida.
+        Busca os pedidos pagos e cancelados. Nada muda até você importar: cada pedido entra
+        na sua loja com a taxa e o frete cobrados pelo Mercado Livre, baixa o estoque e fica a receber. O
+        dinheiro vai para o caixa quando você marcar como recebido.
       </p>
       <div className="flex flex-col sm:flex-row gap-3 sm:items-end mb-4">
         <div>
@@ -90,7 +90,7 @@ export function ImportarVendasML({ onImportado }: { onImportado: () => void }) {
           </select>
         </div>
         <Button variant="outline" disabled={!!ocupado} onClick={() => void buscar()}>
-          {ocupado === "buscar" ? "Buscando…" : "Buscar vendas"}
+          {ocupado === "buscar" ? "Buscando…" : "Buscar pedidos"}
         </Button>
       </div>
 
@@ -98,8 +98,8 @@ export function ImportarVendasML({ onImportado }: { onImportado: () => void }) {
 
       {resultado && <div role="status" className="rounded-lg border border-[var(--success)] p-3 mb-4 text-sm">
         <p className="font-semibold">
-          {resultado.importadas.length} importada{resultado.importadas.length === 1 ? "" : "s"},{" "}
-          {resultado.canceladas.length} cancelada{resultado.canceladas.length === 1 ? "" : "s"}
+          {resultado.importadas.length} importado{resultado.importadas.length === 1 ? "" : "s"},{" "}
+          {resultado.canceladas.length} cancelado{resultado.canceladas.length === 1 ? "" : "s"}
           {resultado.falhas.length ? `, ${resultado.falhas.length} com falha` : ""}.
         </p>
         {[...resultado.falhas, ...resultado.ignoradas].map((f) => (

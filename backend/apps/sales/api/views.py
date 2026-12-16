@@ -1,3 +1,6 @@
+from datetime import date
+
+from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
 from rest_framework import mixins, serializers, viewsets
 from rest_framework.decorators import action
@@ -9,6 +12,8 @@ from apps.sales.api.serializers import (
     LastPricesOutput,
     SaleEditInput,
     SaleInput,
+    ReceivablesOutput,
+    ReceivablesQuery,
     ReceiveInput,
     SalePreviewInput,
     SalePreviewOutput,
@@ -17,6 +22,7 @@ from apps.sales.api.serializers import (
     SaleSerializer,
 )
 from apps.sales.models import Sale, SaleLabel
+from apps.sales.receivables import receivables
 from apps.sales.services import (
     cancel_sale,
     create_sale,
@@ -26,6 +32,7 @@ from apps.sales.services import (
     preview_sale,
     receive_sale,
     save_sale_label,
+    undo_receipt,
 )
 
 
@@ -40,6 +47,16 @@ class SaleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
     def get_queryset(self):
         queryset = super().get_queryset()
         return queryset.filter(deleted_at__isnull=True) if self.action == "list" else queryset
+
+    def list(self, request, *args, **kwargs):
+        """Pedidos da loja, com o Ads estimado e o lucro após Ads de cada um (spec 065)."""
+        from apps.marketplaces.services.performance import estimated_ads
+
+        page = self.paginate_queryset(self.filter_queryset(self.get_queryset()))
+        # o gasto com Ads vem dos relatórios importados: só para quem pode vê-los
+        ads = estimated_ads(page) if request.user.has_perm("marketplaces.view_marketplaceorder") else {}
+        context = {**self.get_serializer_context(), "ads": ads}
+        return self.get_paginated_response(SaleSerializer(page, many=True, context=context).data)
 
     @extend_schema(request=SaleEditInput, responses=SaleSerializer)
     def partial_update(self, request, pk=None):
@@ -60,11 +77,11 @@ class SaleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
     @extend_schema(request=None, responses={204: None})
     def destroy(self, request, pk=None):
         if not request.user.has_perm("sales.delete_sale"):
-            raise PermissionDenied("Sem permissão para excluir vendas.")
+            raise PermissionDenied("Sem permissão para excluir pedidos.")
         self._change_permission()
         sale = self.get_object()
         if sale.supply_lines.filter(taken__gt=0).exists() and not request.user.has_perm("supplies.add_supplymovement"):
-            raise PermissionDenied("Sem permissão para devolver os insumos desta venda.")
+            raise PermissionDenied("Sem permissão para devolver os insumos deste pedido.")
         delete_sale(sale_id=sale.id, actor=request.user)
         return Response(status=204)
 
@@ -84,7 +101,7 @@ class SaleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
     def preview(self, request):
         """Prévia do líquido e do lucro antes de confirmar (spec 048). Não grava nada."""
         if not request.user.has_perm("sales.add_sale"):
-            raise PermissionDenied("Sem permissão para registrar vendas.")
+            raise PermissionDenied("Sem permissão para registrar pedidos.")
         serializer = SalePreviewInput(data=request.data)
         serializer.is_valid(raise_exception=True)
         return Response(SalePreviewOutput(preview_sale(data=serializer.validated_data)).data)
@@ -99,7 +116,7 @@ class SaleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
         if not self.request.user.has_perms(
             ["sales.change_sale", "inventory.add_movement", "finance.add_cashentry"]
         ):
-            raise PermissionDenied("Sem permissão para movimentar venda, estoque e caixa.")
+            raise PermissionDenied("Sem permissão para movimentar pedido, estoque e caixa.")
 
     @extend_schema(request=ReceiveInput, responses=SaleSerializer)
     @action(detail=True, methods=["post"])
@@ -114,13 +131,32 @@ class SaleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
         return Response(SaleSerializer(sale).data)
 
     @extend_schema(request=None, responses=SaleSerializer)
+    @action(detail=True, methods=["post"], url_path="undo-receive")
+    def undo_receive(self, request, pk=None):
+        """Volta para A receber e tira o valor do Caixa (spec 067)."""
+        self._change_permission()
+        return Response(SaleSerializer(undo_receipt(sale_id=self.get_object().id, actor=request.user)).data)
+
+    @extend_schema(parameters=[ReceivablesQuery], responses=ReceivablesOutput)
+    @action(detail=False, methods=["get"], filterset_class=None, pagination_class=None)
+    def receivables(self, request):
+        """Quanto falta receber e quanto já foi pago, por mês (spec 067)."""
+        query = ReceivablesQuery(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        month = query.validated_data["month"]
+        return Response(ReceivablesOutput(receivables(
+            channel=query.validated_data["channel"], today=timezone.localdate(),
+            month=date(int(month[:4]), int(month[5:]), 1) if month else None,
+        )).data)
+
+    @extend_schema(request=None, responses=SaleSerializer)
     @action(detail=True, methods=["post"])
     def cancel(self, request, pk=None):
         self._change_permission()
         if self.get_object().supply_lines.filter(taken__gt=0).exists() and not request.user.has_perm(
             "supplies.add_supplymovement"
         ):
-            raise PermissionDenied("Sem permissão para devolver os insumos desta venda.")
+            raise PermissionDenied("Sem permissão para devolver os insumos deste pedido.")
         return Response(SaleSerializer(cancel_sale(sale_id=self.get_object().id, actor=request.user)).data)
 
     @extend_schema(
@@ -142,7 +178,7 @@ class SaleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
             except SaleLabel.DoesNotExist:
                 from rest_framework.exceptions import NotFound
 
-                raise NotFound("Esta venda ainda não tem etiqueta salva.")
+                raise NotFound("Este pedido ainda não tem etiqueta salva.")
             return Response(SaleLabelSerializer(saved).data)
         serializer = SaleLabelInput(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -153,7 +189,7 @@ class SaleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
 
     def _import_permission(self):
         if not self.request.user.has_perms(["inventory.add_movement", "integrations.view_marketplaceaccount"]):
-            raise PermissionDenied("Sem permissão para importar vendas e baixar estoque.")
+            raise PermissionDenied("Sem permissão para importar pedidos e baixar estoque.")
 
     @staticmethod
     def _integracao(chamada):
@@ -207,7 +243,7 @@ class SaleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
 
         self._import_permission()
         if not request.user.has_perms(["sales.change_sale", "finance.add_cashentry"]):
-            raise PermissionDenied("Sem permissão para cancelar vendas importadas.")
+            raise PermissionDenied("Sem permissão para cancelar pedidos importados.")
         ids = request.data.get("order_ids")
         if not isinstance(ids, list) or not ids or len(ids) > 200:
             raise serializers.ValidationError({"order_ids": "Escolha de 1 a 200 pedidos."})

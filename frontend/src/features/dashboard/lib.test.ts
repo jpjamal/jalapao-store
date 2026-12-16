@@ -11,7 +11,7 @@ it("variação em texto e com seta, nunca só pela cor (045-C6)", () => {
   expect(variationText("-3.5")).toBe("↓ 3,5% sobre o período anterior");
   expect(variationText("2.1", "pp")).toBe("↑ 2,1 p.p. sobre o período anterior");
   expect(variationText("0.0")).toBe("igual ao período anterior");
-  expect(variationText(null)).toBe("sem vendas no período anterior");
+  expect(variationText(null)).toBe("sem pedidos no período anterior");
   expect(variationText(null, "pct", "sem base de comparação")).toBe("sem base de comparação");
 });
 
@@ -31,14 +31,14 @@ it("textos alternativos com a conclusão tirada dos dados", () => {
     "Faturamento e lucro dos últimos 12 meses. Maior faturamento em nov/26: R$ 500,00. 1 mês teve lucro negativo.",
   );
   expect(monthlySummary([{ month: "2026-11", gross: "0.00", profit: "0.00", partial: true }])).toBe(
-    "Nenhuma venda nos últimos 12 meses.",
+    "Nenhum pedido nos últimos 12 meses.",
   );
   const channels = [
     { channel: "mercado_livre", label: "Mercado Livre", gross: "620.00", profit: "100.00", count: 4 },
     { channel: "direct", label: "Boca a boca", gross: "380.00", profit: "90.00", count: 2 },
   ];
   expect(sp(channelSummary(channels))).toBe("Mercado Livre teve 62% do faturamento do período (R$ 620,00).");
-  expect(channelSummary([])).toBe("Nenhuma venda neste período.");
+  expect(channelSummary([])).toBe("Nenhum pedido neste período.");
   expect(sp(productsSummary([{ product_id: "1", name: "Caneca", quantity: 3, gross: "130.00", profit: "100.00" }])))
     .toBe("Caneca foi o produto de maior faturamento no período: R$ 130,00 em 3 unidades.");
 });

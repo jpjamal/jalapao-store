@@ -3,7 +3,7 @@ export type Sale = {
   id: string;
   created_at: string;
   updated_at: string;
-  /* dia em que a venda aconteceu (spec 042); começa no dia do registro e pode ser corrigido */
+  /* dia do pedido (spec 042); começa no dia do registro e pode ser corrigido */
   sold_on: string;
   channel: string;
   external_id: string;
@@ -15,11 +15,18 @@ export type Sale = {
   /* recarga automática de Ads que o marketplace tirou do pedido (spec 063): fora do líquido */
   ads_withheld: string;
   net: string;
+  /* custo dos produtos, sem as embalagens */
+  cost_total: string;
   profit: string;
+  /* estimativa (spec 065), só na lista; nulos fora de marketplace, em cancelado ou em mês sem relatório de Ads */
+  ads_estimated: string | null;
+  profit_after_ads: string | null;
   /* custo dos insumos usados (embalagem, etiqueta…), já descontado do lucro (spec 040) */
   supplies_cost: string;
   status: string;
   received_at: string | null;
+  /* dia em que o dinheiro entrou (spec 067) */
+  received_on: string | null;
   has_label: boolean;
   label_order_id: string;
   label_filename: string;

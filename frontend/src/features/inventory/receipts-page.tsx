@@ -181,7 +181,7 @@ export default function Receipts() {
         title="Compras e produção"
         description="Compras e produções que entram no estoque."
         howItWorks={<>
-          <p>Cada entrada guarda seu próprio custo e atualiza a média do estoque. O histórico das vendas é preservado.</p>
+          <p>Cada entrada guarda seu próprio custo e atualiza a média do estoque. O histórico dos pedidos é preservado.</p>
           <p>Um registro por produto. Use a mesma referência para itens da mesma compra. Entrada lançada errada pode ser cancelada enquanto o produto não tiver outra movimentação depois dela; o registro continua aqui como cancelado. Depois disso, corrija pelos ajustes de estoque.</p>
         </>}
         actions={

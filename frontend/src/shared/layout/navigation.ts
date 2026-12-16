@@ -2,7 +2,7 @@
    uma tela nova no menu já ganha o cabeçalho certo. */
 import {
   LayoutDashboard, Package, Layers, Images, Boxes, ShoppingBag, PackagePlus, Wallet, Calculator, Plug, SearchCheck, FileUp,
-  Megaphone,
+  Megaphone, HandCoins,
 } from "lucide-react";
 
 export type NavItem = { href: string; label: string; Icon: typeof Package };
@@ -17,7 +17,8 @@ export const groups: { title: string; items: NavItem[] }[] = [
       { href: "/insumos", label: "Insumos", Icon: Layers },
       { href: "/estoque", label: "Estoque", Icon: Boxes },
       { href: "/entradas", label: "Compras / produção", Icon: PackagePlus },
-      { href: "/vendas", label: "Vendas", Icon: ShoppingBag },
+      { href: "/vendas", label: "Pedidos", Icon: ShoppingBag },
+      { href: "/recebimentos", label: "Recebimentos", Icon: HandCoins },
       { href: "/caixa", label: "Caixa", Icon: Wallet },
     ],
   },

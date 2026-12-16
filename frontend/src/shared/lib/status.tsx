@@ -5,7 +5,7 @@ import { Badge, type BadgeTone } from "@/shared/ui/badge";
 type Status = { label: string; tone: BadgeTone; Icon: typeof Clock };
 
 export const STATUS = {
-  received: { label: "Recebida", tone: "success", Icon: CheckCircle2 },
+  received: { label: "Recebido", tone: "success", Icon: CheckCircle2 },
   receivable: { label: "A receber", tone: "warning", Icon: Clock },
   cancelled: { label: "Cancelada", tone: "danger", Icon: XCircle },
   paid: { label: "Paga", tone: "success", Icon: CheckCircle2 },

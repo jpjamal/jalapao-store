@@ -49,7 +49,7 @@ const labels: Record<string, string> = {
   amount: "Valor",
   direction: "Tipo",
   occurred_on: "Data",
-  sold_on: "Data da venda",
+  sold_on: "Data do pedido",
   received_on: "Recebido em",
   received_at: "Recebido em",
   reason: "Motivo",

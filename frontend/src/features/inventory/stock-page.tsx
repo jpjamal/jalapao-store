@@ -157,7 +157,7 @@ export default function Inventory() {
         howItWorks={<p>
           Para reposição, use{" "}
           <Link href="/entradas" className="underline">Compras / produção</Link>. Aqui ficam os
-          ajustes de inventário (contagem, perda, uso pessoal, devolução). Vendas baixam o estoque automaticamente.
+          ajustes de inventário (contagem, perda, uso pessoal, devolução). Pedidos baixam o estoque automaticamente.
         </p>}
         actions={
           <Button aria-expanded={open} onClick={() => setOpen(!open)}>

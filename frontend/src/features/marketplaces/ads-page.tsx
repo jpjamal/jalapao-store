@@ -106,16 +106,16 @@ function Results({ data }: { data: Performance }) {
       )}
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4 mb-4">
         <KpiCard title="Faturamento" value={brl(t.gross)}
-          variation={`${plural(t.orders, "venda", "vendas")}, ${plural(t.units, "unidade", "unidades")}`} />
+          variation={`${plural(t.orders, "pedido", "pedidos")}, ${plural(t.units, "unidade", "unidades")}`} />
         <KpiCard title="Gasto com Ads" value={brl(t.ads)} variation={`${percent(t.ads_share)} do faturamento`}
-          support={t.orders ? `${brl(Number(t.ads) / t.orders)} por venda` : undefined} />
+          support={t.orders ? `${brl(Number(t.ads) / t.orders)} por pedido` : undefined} />
         <KpiCard title="Lucro antes dos Ads" value={brl(t.profit_before)} variation="Já sem custo, taxas, frete e embalagens" />
         <KpiCard title="Lucro depois dos Ads" value={brl(t.profit_after)} variation={`${percent(t.margin_after)} do faturamento`}
           support={Number(t.profit_after) < 0 ? "Prejuízo no período" : undefined} />
       </div>
       <div className="grid gap-4">
         <ChartCard title="Para onde foi o faturamento" subtitle="Do período, em reais e em % do faturamento"
-          empty={gross > 0 ? null : "Nenhuma venda neste período"}
+          empty={gross > 0 ? null : "Nenhum pedido neste período"}
           summary={parts.map((p) => `${p.label}: ${brl(p.value)}`).join("; ")}
           table={<CompositionTable parts={parts} total={gross} totalLabel="Faturamento" />}>
           <CompositionBar parts={parts} total={gross} totalLabel="Faturamento" />
@@ -130,7 +130,7 @@ function Results({ data }: { data: Performance }) {
           <MonthlyChart monthly={data.monthly} />
         </ChartCard>
         <ChartCard title="Ads e lucro por produto" subtitle="Do período, de quem gasta mais em Ads para quem gasta menos"
-          empty={shown.length ? null : "Nenhuma venda nem gasto com Ads neste período"}
+          empty={shown.length ? null : "Nenhum pedido nem gasto com Ads neste período"}
           summary={`${adsSummary(data.products, t.ads)} ${profitSummary(data.products)}`}
           footnote={byAds.length > shown.length ? "Os que mais gastam e todos os prejuízos. O resto está em “Resultado por produto”." : undefined}
           table={<Table head={["Produto", "Vendidos", "Lucro antes dos Ads", "Gasto com Ads", "Ads por unidade", "Lucro depois dos Ads"]}
@@ -139,7 +139,7 @@ function Results({ data }: { data: Performance }) {
           <AdsProfitBars rows={shown.map((p) => ({
             key: `${p.name}-${p.products.join()}`, label: productLabel(p), before: Number(p.profit_before), ads: Number(p.ads),
             after: Number(p.profit_after),
-            support: !p.units ? "nenhuma venda" : Number(p.ads)
+            support: !p.units ? "nenhum vendido" : Number(p.ads)
               ? `${plural(p.units, "vendido", "vendidos")}, ${brlOu(p.ads_per_unit)} de Ads em cada` : plural(p.units, "vendido", "vendidos"),
           }))} />
         </ChartCard>
@@ -216,7 +216,7 @@ function Content() {
       {!data ? !error && <Loading /> : !data.counting_from && !data.totals.orders ? (
         <Card>
           <Empty action={<Button asChild><Link href="/importacoes">Importar arquivos da Shopee</Link></Button>}>
-            Nenhuma venda de marketplace neste período.
+            Nenhum pedido de marketplace neste período.
           </Empty>
         </Card>
       ) : (

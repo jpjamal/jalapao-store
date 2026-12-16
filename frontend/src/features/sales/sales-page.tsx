@@ -113,9 +113,26 @@ export default function Sales() {
     try {
       await api(`sales/${cancelling.id}/cancel`, { method: "POST", body: "{}" });
       setCancelling(null);
-      done("Venda cancelada e estoque reposto.");
+      done("Pedido cancelado e estoque reposto.");
     } catch (e) {
       setCancelError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  // voltar para A receber (spec 067): para o que foi marcado antes de o dinheiro entrar
+  const [undoing, setUndoing] = useState<Sale | null>(null);
+  const [undoError, setUndoError] = useState("");
+  async function undoReceive() {
+    if (!undoing) return;
+    setBusy(true);
+    setUndoError("");
+    try {
+      await api(`sales/${undoing.id}/undo-receive`, { method: "POST", body: "{}" });
+      setUndoing(null);
+      done("O pedido voltou para A receber e o valor saiu do Caixa.");
+    } catch (e) {
+      setUndoError((e as Error).message);
     } finally {
       setBusy(false);
     }
@@ -139,23 +156,26 @@ export default function Sales() {
       <>
         {s.status !== "cancelled" && (
           <>
-            <ListAction showText={text} kind="edit" label="Editar venda" disabled={busy} onClick={async () => {
+            <ListAction showText={text} kind="edit" label="Editar pedido" disabled={busy} onClick={async () => {
               setBusy(true); setError("");
               try { setEditing(await api<Sale>(`sales/${s.id}`)); }
               catch (err) { setError((err as Error).message); }
               finally { setBusy(false); }
             }} />
-            {!s.received_at && (
-              <ListAction showText={text} kind="receive" label="Marcar como recebida" variant="default"
+            {s.received_at ? (
+              <ListAction showText={text} kind="undo" label="Desfazer recebimento" disabled={busy}
+                onClick={() => { setUndoError(""); setUndoing(s); }} />
+            ) : (
+              <ListAction showText={text} kind="receive" label="Marcar como recebido" variant="default"
                 disabled={busy} onClick={() => { setReceivedOn(hoje()); setReceiveError(""); setReceiving(s); }} />
             )}
-            <ListAction showText={text} kind="cancel" label="Cancelar venda" disabled={busy}
+            <ListAction showText={text} kind="cancel" label="Cancelar pedido" disabled={busy}
               onClick={() => { setCancelError(""); setCancelling(s); }} />
           </>
         )}
         <ListAction showText={text} kind="label" label={s.has_label ? "Abrir etiqueta" : "Adicionar etiqueta"}
           disabled={busy} onClick={() => setLabelSale(s)} />
-        <ListAction showText={text} kind="delete" label="Excluir venda" variant="destructive" disabled={busy}
+        <ListAction showText={text} kind="delete" label="Excluir pedido" variant="destructive" disabled={busy}
           onClick={() => { setDeleting(s); setDeleteError(""); }} />
       </>
     );
@@ -163,12 +183,19 @@ export default function Sales() {
   return (
     <>
       <PageHeader
-        title="Vendas"
+        title="Pedidos"
         description="Da saída do produto ao dinheiro recebido."
-        howItWorks={<p>Venda de marketplace, do site ou direta: todas baixam o estoque na hora e entram no caixa quando você marca como recebida.</p>}
+        howItWorks={<>
+          <p>Pedido de marketplace, do site ou venda direta: todos baixam o estoque na hora e entram no caixa quando o dinheiro é recebido. O da Shopee é recebido quando ela paga:
+            o balanço enviado em <Link href="/importacoes" className="underline">Importações</Link> marca por você.</p>
+          <p><strong>Lucro</strong> já desconta taxas, frete, produto e embalagem. <strong>Após Ads</strong> desconta também a parte dos
+            anúncios. É uma estimativa, porque a Shopee não informa o gasto por pedido: o gasto do anúncio no mês é dividido pelas
+            unidades vendidas. Só aparece em mês com relatório de Ads importado. O gasto de anúncio que não vendeu nada no mês
+            fica fora dos pedidos e aparece em <Link href="/ads" className="underline">Ads e lucro</Link>.</p>
+        </>}
         actions={<>
           <Button aria-expanded={open} onClick={() => { setOpen(!open); setImportando(false); }}>
-            {open ? "Fechar formulário" : "Nova venda"}
+            {open ? "Fechar formulário" : "Novo pedido"}
           </Button>
           <Button variant="outline" aria-expanded={importando}
             onClick={() => { setImportando(!importando); setOpen(false); }}>
@@ -186,9 +213,9 @@ export default function Sales() {
           onNew={() => { setCreated(null); setNotice(""); setOpen(true); }} />}
         {filtroProduto && (
           <p className="text-sm mb-4">
-            Mostrando só as vendas de{" "}
+            Mostrando só os pedidos de{" "}
             <strong>{aux.products.find((p) => p.id === filtroProduto)?.name ?? "um produto"}</strong>.{" "}
-            <Link href="/vendas" className="underline">Ver todas</Link>
+            <Link href="/vendas" className="underline">Ver todos</Link>
           </p>
         )}
       </div>
@@ -199,29 +226,38 @@ export default function Sales() {
         onClose={() => setEditing(null)} onSaved={(saved) => {
           // falta de saldo de insumo não impede a correção (spec 042): avisa o que faltou
           setEditing(null);
-          done("Venda corrigida. Estoque, insumos e totais foram atualizados; eventual diferença foi registrada no Caixa." + faltouTexto(saved));
+          done("Pedido corrigido. Estoque, insumos e totais foram atualizados; eventual diferença foi registrada no Caixa." + faltouTexto(saved));
         }} />}
       {labelSale && <SaleLabelDialog key={labelSale.id} sale={labelSale} onClose={() => setLabelSale(null)} onSaved={() => {
         setLabelSale(null);
-        done("Etiqueta salva na venda. Ela pode ser gerada novamente pelo histórico.");
+        done("Etiqueta salva no pedido. Ela pode ser gerada novamente pelo histórico.");
       }} />}
-      <ConfirmDialog open={!!receiving} title="Marcar como recebida?" confirmLabel="Confirmar recebimento"
+      <ConfirmDialog open={!!receiving} title="Marcar como recebido?" confirmLabel="Confirmar recebimento"
         busy={busy} error={receiveError} onCancel={() => setReceiving(null)} onConfirm={receive}>
-        <p>{receiving?.reference || "Venda selecionada"} · líquido {brl(receiving?.net || "0")}</p>
+        <p>{receiving?.reference || "Pedido selecionado"} · líquido {brl(receiving?.net || "0")}</p>
         <p className="mt-2 text-sm text-muted-foreground">O líquido entra no Caixa com a data abaixo.</p>
+        {receiving?.channel === "shopee" && (
+          <p className="mt-2 text-sm"><strong>Só marque quando a Shopee pagar,</strong> não quando o cliente receber. O balanço enviado em
+            Importações faz isso sozinho, com a data e o valor certos.</p>
+        )}
         <label htmlFor="received_on" className="mt-3 block">Recebido em</label>
         <Input id="received_on" type="date" required value={receivedOn}
           min={receiving?.sold_on} max={hoje()} onChange={(e) => setReceivedOn(e.target.value)} />
       </ConfirmDialog>
-      <ConfirmDialog open={!!cancelling} title="Cancelar venda?" confirmLabel="Cancelar venda" danger
+      <ConfirmDialog open={!!undoing} title="Desfazer o recebimento?" confirmLabel="Desfazer recebimento"
+        busy={busy} error={undoError} onCancel={() => setUndoing(null)} onConfirm={undoReceive}>
+        <p>{undoing?.reference || "Pedido selecionado"} · líquido {brl(undoing?.net || "0")}</p>
+        <p className="mt-2 text-sm text-muted-foreground">O pedido volta para A receber, e o valor sai do Caixa no dia em que tinha entrado. Estoque e lucro não mudam.</p>
+      </ConfirmDialog>
+      <ConfirmDialog open={!!cancelling} title="Cancelar pedido?" confirmLabel="Cancelar pedido" danger
         busy={busy} error={cancelError} onCancel={() => setCancelling(null)} onConfirm={cancelSale}>
-        <p>{cancelling?.reference || "Venda selecionada"} · líquido {brl(cancelling?.net || "0")}</p>
+        <p>{cancelling?.reference || "Pedido selecionado"} · líquido {brl(cancelling?.net || "0")}</p>
         <p className="mt-2 text-sm text-muted-foreground">
-          O estoque é reposto, os insumos voltam ao saldo e o recebimento, se houver, é estornado no Caixa. A venda
-          continua no histórico como cancelada.
+          O estoque é reposto, os insumos voltam ao saldo e o recebimento, se houver, é estornado no Caixa. O pedido
+          continua no histórico como cancelado.
         </p>
       </ConfirmDialog>
-      <ConfirmDialog open={!!deleting} title="Excluir venda?" confirmLabel="Excluir venda" danger
+      <ConfirmDialog open={!!deleting} title="Excluir pedido?" confirmLabel="Excluir pedido" danger
         busy={busy} error={deleteError} onCancel={() => setDeleting(null)} onConfirm={async () => {
           if (!deleting || deletingNow.current) return;
           deletingNow.current = true; setBusy(true); setDeleteError("");
@@ -229,13 +265,13 @@ export default function Sales() {
             await api(`sales/${deleting.id}`, { method: "DELETE" });
             setDeleting(null);
             q.setPage(1);
-            done("Venda excluída da lista. Estoque e eventual recebimento estornados; histórico preservado.");
+            done("Pedido excluído da lista. Estoque e eventual recebimento estornados; histórico preservado.");
           } catch (err) { setDeleteError((err as Error).message); }
           finally { deletingNow.current = false; setBusy(false); }
         }}>
-        <p>{deleting?.reference || "Venda selecionada"} · líquido {brl(deleting?.net || "0")}</p>
-        <p className="mt-2">A venda sairá da listagem. Os produtos e insumos consumidos serão devolvidos ao estoque,
-          e o recebimento será estornado no Caixa. Se já foi cancelada, esses efeitos não serão repetidos.
+        <p>{deleting?.reference || "Pedido selecionado"} · líquido {brl(deleting?.net || "0")}</p>
+        <p className="mt-2">O pedido sairá da lista. Os produtos e insumos consumidos serão devolvidos ao estoque,
+          e o recebimento será estornado no Caixa. Se já foi cancelado, esses efeitos não serão repetidos.
           O histórico interno será mantido.</p>
       </ConfirmDialog>
       {open && (!(novaPeloLink && produtoDoLink) || auxQuery.data) && (
@@ -245,7 +281,7 @@ export default function Sales() {
             // falta de saldo de insumo não impede a venda: baixa só o que tem e avisa o que faltou
             setOpen(false);
             setCreated(sale);
-            setNotice("Venda registrada. O estoque foi atualizado; marque como recebida quando o dinheiro entrar." +
+            setNotice("Pedido registrado. O estoque foi atualizado; marque como recebido quando o dinheiro entrar." +
               (faltouTexto(sale) ? `${faltouTexto(sale)} Confira o estoque de insumos.` : ""));
             load();
           }} />

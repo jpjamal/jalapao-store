@@ -19,8 +19,8 @@ export function AttentionList({ attention }: { attention: Dashboard["attention"]
     ),
     atrasadas.count > 0 && (
       <li key="receber">
-        <Link href="/vendas" className="underline font-semibold">
-          {atrasadas.count} {atrasadas.count === 1 ? "venda a receber" : "vendas a receber"} há mais de {atrasadas.days} dias
+        <Link href="/recebimentos" className="underline font-semibold">
+          {atrasadas.count} {atrasadas.count === 1 ? "pedido a receber" : "pedidos a receber"} há mais de {atrasadas.days} dias
         </Link>
         , somando <span className="money">{brl(atrasadas.total)}</span>.
       </li>

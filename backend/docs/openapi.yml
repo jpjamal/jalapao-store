@@ -512,6 +512,22 @@ paths:
               schema:
                 $ref: '#/components/schemas/Cash'
           description: ''
+  /cash/balance/:
+    get:
+      operationId: cash_balance_retrieve
+      description: Saldo do Caixa, de todos os lançamentos, e o que entrou e saiu
+        no mês corrente (spec 066).
+      tags:
+      - cash
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CashBalance'
+          description: ''
   /cash/charts/:
     get:
       operationId: cash_charts_retrieve
@@ -1539,6 +1555,7 @@ paths:
         schema:
           type: string
           enum:
+          - balance
           - detailed
           - general
           - orders
@@ -1548,6 +1565,7 @@ paths:
           * `general` - Ads: dados gerais
           * `detailed` - Ads: GMV Max da Loja
           * `statement` - Ads: extrato
+          * `balance` - Balanço
       - name: ordering
         required: false
         in: query
@@ -1685,6 +1703,62 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PaginatedMarketplaceOrderList'
+          description: ''
+  /marketplace/payments/:
+    get:
+      operationId: marketplace_payments_retrieve
+      description: 'Pagamentos do balanço diante dos pedidos: o que marcar como recebido,
+        corrigir ou voltar para A receber.'
+      parameters:
+      - in: query
+        name: channel
+        schema:
+          enum:
+          - shopee
+          - mercado_livre
+          type: string
+          default: shopee
+          minLength: 1
+        description: |-
+          * `shopee` - Shopee
+          * `mercado_livre` - Mercado Livre
+      tags:
+      - marketplace
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payments'
+          description: ''
+    post:
+      operationId: marketplace_payments_create
+      description: 'Pagamentos do balanço diante dos pedidos: o que marcar como recebido,
+        corrigir ou voltar para A receber.'
+      tags:
+      - marketplace
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentsInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PaymentsInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PaymentsInput'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplyResult'
           description: ''
   /marketplace/performance/:
     get:
@@ -2530,6 +2604,8 @@ paths:
   /sales/:
     get:
       operationId: sales_list
+      description: Pedidos da loja, com o Ads estimado e o lucro após Ads de cada
+        um (spec 065).
       parameters:
       - in: query
         name: channel
@@ -2811,6 +2887,29 @@ paths:
               schema:
                 $ref: '#/components/schemas/Sale'
           description: ''
+  /sales/{id}/undo-receive/:
+    post:
+      operationId: sales_undo_receive_create
+      description: Volta para A receber e tira o valor do Caixa (spec 067).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este sale.
+        required: true
+      tags:
+      - sales
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Sale'
+          description: ''
   /sales/last-prices/:
     get:
       operationId: sales_last_prices_retrieve
@@ -2903,6 +3002,50 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SalePreviewOutput'
+          description: ''
+  /sales/receivables/:
+    get:
+      operationId: sales_receivables_retrieve
+      description: Quanto falta receber e quanto já foi pago, por mês (spec 067).
+      parameters:
+      - in: query
+        name: channel
+        schema:
+          enum:
+          - direct
+          - site
+          - mercado_livre
+          - shopee
+          - other
+          - ''
+          type: string
+          default: ''
+        description: |-
+          * `direct` - Boca a boca
+          * `site` - Site Jalapão
+          * `mercado_livre` - Mercado Livre
+          * `shopee` - Shopee
+          * `other` - Outro
+      - in: query
+        name: month
+        schema:
+          oneOf:
+          - type: string
+            default: ''
+            pattern: ^20\d\d-(0[1-9]|1[0-2])$
+          - type: string
+            maxLength: 0
+        description: 'Mês do pedido, AAAA-MM; vazio: todos.'
+      tags:
+      - sales
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceivablesOutput'
           description: ''
   /supplies/:
     get:
@@ -3881,6 +4024,38 @@ components:
       - origin
       - receipt
       - sale
+    CashBalance:
+      type: object
+      properties:
+        balance:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        in_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        out_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        month_in:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        month_out:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        month:
+          type: string
+      required:
+      - balance
+      - in_total
+      - month
+      - month_in
+      - month_out
+      - out_total
     CashCategory:
       type: object
       properties:
@@ -4707,12 +4882,14 @@ components:
       - general
       - detailed
       - statement
+      - balance
       type: string
       description: |-
         * `orders` - Pedidos
         * `general` - Ads: dados gerais
         * `detailed` - Ads: GMV Max da Loja
         * `statement` - Ads: extrato
+        * `balance` - Balanço
     ImportInput:
       type: object
       properties:
@@ -4792,8 +4969,9 @@ components:
           maxLength: 200
         quantity:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
         unit_price:
           type: string
           format: decimal
@@ -5107,6 +5285,10 @@ components:
           type: string
           nullable: true
           readOnly: true
+        profit_after_ads:
+          type: string
+          nullable: true
+          readOnly: true
       required:
       - ads_estimated
       - ads_withheld
@@ -5121,6 +5303,7 @@ components:
       - order_id
       - ordered_on
       - profit
+      - profit_after_ads
       - return_shipping
       - sale
       - sale_net
@@ -5295,8 +5478,9 @@ components:
           readOnly: true
         delta:
           type: integer
-          maximum: 2147483647
-          minimum: -2147483648
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
         reason:
           type: string
           maxLength: 240
@@ -6305,6 +6489,27 @@ components:
           type: string
           format: date-time
           readOnly: true
+    PaymentActionEnum:
+      enum:
+      - receive
+      - fix
+      - reopen
+      type: string
+      description: |-
+        * `receive` - receive
+        * `fix` - fix
+        * `reopen` - reopen
+    PaymentChoiceInput:
+      type: object
+      properties:
+        sale:
+          type: string
+          format: uuid
+        action:
+          $ref: '#/components/schemas/PaymentActionEnum'
+      required:
+      - action
+      - sale
     PaymentInput:
       type: object
       properties:
@@ -6313,6 +6518,107 @@ components:
           format: date
       required:
       - occurred_on
+    PaymentRow:
+      type: object
+      description: Um pedido da loja diante do balanço (spec 067).
+      properties:
+        sale:
+          type: string
+          format: uuid
+        order_id:
+          type: string
+        action:
+          oneOf:
+          - $ref: '#/components/schemas/PaymentActionEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        sold_on:
+          type: string
+          format: date
+        net:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        received_on:
+          type: string
+          format: date
+          nullable: true
+        paid_on:
+          type: string
+          format: date
+          nullable: true
+        paid:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+        difference:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+        message:
+          type: string
+      required:
+      - action
+      - difference
+      - message
+      - net
+      - order_id
+      - paid
+      - paid_on
+      - received_on
+      - sale
+      - sold_on
+    Payments:
+      type: object
+      properties:
+        until:
+          type: string
+          format: date
+          nullable: true
+        settled:
+          type: integer
+        receive:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentRow'
+        fix:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentRow'
+        reopen:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentRow'
+        problems:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentRow'
+        unknown:
+          type: array
+          items:
+            $ref: '#/components/schemas/UnknownPayment'
+      required:
+      - fix
+      - problems
+      - receive
+      - reopen
+      - settled
+      - unknown
+      - until
+    PaymentsInput:
+      type: object
+      properties:
+        channel:
+          allOf:
+          - $ref: '#/components/schemas/MarketplaceChannelEnum'
+          default: shopee
+        payments:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentChoiceInput'
+      required:
+      - payments
     Performance:
       type: object
       properties:
@@ -6409,8 +6715,9 @@ components:
           pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
         hours:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
         minutes:
           type: integer
           maximum: 59
@@ -6735,12 +7042,30 @@ components:
           type: string
           format: uuid
           nullable: true
+        suggested_by:
+          oneOf:
+          - $ref: '#/components/schemas/SuggestedByEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        shop_sku:
+          type: string
+          description: O que escrever no campo SKU do anúncio.
+        channel_sku:
+          type: string
+          description: Como veio no pedido mais recente.
+        sku_status:
+          oneOf:
+          - $ref: '#/components/schemas/SkuStatusEnum'
+          - $ref: '#/components/schemas/BlankEnum'
       required:
+      - channel_sku
       - item_id
       - listing_id
       - orders
       - product_id
       - product_name
+      - shop_sku
+      - sku_status
+      - suggested_by
       - suggestion_id
       - title
       - units
@@ -6894,12 +7219,14 @@ components:
           maxLength: 30
         requested:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 1
+          format: int64
         taken:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
       required:
       - requested
       - supply
@@ -6921,6 +7248,16 @@ components:
       - enviados
       - falhas
       - ignorados
+    ReasonEnum:
+      enum:
+      - missing
+      - pending
+      - cancelled
+      type: string
+      description: |-
+        * `missing` - missing
+        * `pending` - pending
+        * `cancelled` - cancelled
     Receipt:
       type: object
       properties:
@@ -6948,8 +7285,9 @@ components:
           $ref: '#/components/schemas/ReceiptKindEnum'
         quantity:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 1
+          format: int64
         unit_cost:
           type: string
           format: decimal
@@ -7052,6 +7390,95 @@ components:
       description: |-
         * `purchase` - Compra
         * `production` - Produção
+    ReceivableMonth:
+      type: object
+      properties:
+        month:
+          type: string
+        partial:
+          type: boolean
+        received:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        pending:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        came_in:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+      required:
+      - came_in
+      - month
+      - partial
+      - pending
+      - received
+    ReceivableStage:
+      type: object
+      properties:
+        stage:
+          $ref: '#/components/schemas/StageEnum'
+        count:
+          type: integer
+        total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+      required:
+      - count
+      - stage
+      - total
+    ReceivablesOutput:
+      type: object
+      description: A receber e já pago (spec 067).
+      properties:
+        total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        received:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        pending:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        received_count:
+          type: integer
+        pending_count:
+          type: integer
+        stages:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReceivableStage'
+        came_in:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        came_in_month:
+          type: string
+        months:
+          type: array
+          items:
+            type: string
+        monthly:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReceivableMonth'
+      required:
+      - came_in
+      - came_in_month
+      - monthly
+      - months
+      - pending
+      - pending_count
+      - received
+      - received_count
+      - stages
+      - total
     ReceiveInput:
       type: object
       description: 'Marcar como recebida (spec 044): `received_on` é o dia em que
@@ -7178,6 +7605,14 @@ components:
         label_filename:
           type: string
           readOnly: true
+        ads_estimated:
+          type: string
+          nullable: true
+          readOnly: true
+        profit_after_ads:
+          type: string
+          nullable: true
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -7249,6 +7684,10 @@ components:
           type: string
           format: date-time
           nullable: true
+        received_on:
+          type: string
+          format: date
+          nullable: true
         cancelled_at:
           type: string
           format: date-time
@@ -7257,6 +7696,7 @@ components:
           type: integer
       required:
       - actor
+      - ads_estimated
       - channel
       - created_at
       - external_channel
@@ -7269,6 +7709,7 @@ components:
       - label_order_id
       - net
       - profit
+      - profit_after_ads
       - supplies
       - updated_at
     SaleChannelEnum:
@@ -7547,19 +7988,22 @@ components:
           maxLength: 120
         requested:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 1
+          format: int64
         taken:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
         shortfall:
           type: integer
           readOnly: true
         zero_cost_qty:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 0
+          format: int64
         unit_cost:
           type: string
           format: decimal
@@ -7600,6 +8044,30 @@ components:
         * `mismatch` - mismatch
         * `closed` - closed
         * `unknown` - unknown
+    SkuStatusEnum:
+      enum:
+      - ok
+      - missing
+      - different
+      - other_product
+      - no_orders
+      type: string
+      description: |-
+        * `ok` - ok
+        * `missing` - missing
+        * `different` - different
+        * `other_product` - other_product
+        * `no_orders` - no_orders
+    StageEnum:
+      enum:
+      - delivered
+      - on_the_way
+      - other
+      type: string
+      description: |-
+        * `delivered` - delivered
+        * `on_the_way` - on_the_way
+        * `other` - other
     StatusEnum:
       enum:
       - confirmed
@@ -7608,6 +8076,14 @@ components:
       description: |-
         * `confirmed` - Confirmada
         * `cancelled` - Cancelada
+    SuggestedByEnum:
+      enum:
+      - sku
+      - name
+      type: string
+      description: |-
+        * `sku` - sku
+        * `name` - name
     Supply:
       type: object
       properties:
@@ -7782,8 +8258,9 @@ components:
           readOnly: true
         delta:
           type: integer
-          maximum: 2147483647
-          minimum: -2147483648
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
         balance_after:
           type: integer
           readOnly: true
@@ -7849,8 +8326,9 @@ components:
           maxLength: 120
         quantity:
           type: integer
-          maximum: 2147483647
+          maximum: 9223372036854775807
           minimum: 1
+          format: int64
         unit_cost:
           type: string
           format: decimal
@@ -8052,6 +8530,25 @@ components:
       - supplies
       - units
       - withheld
+    UnknownPayment:
+      type: object
+      properties:
+        order_id:
+          type: string
+        paid_on:
+          type: string
+          format: date
+        paid:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        reason:
+          $ref: '#/components/schemas/ReasonEnum'
+      required:
+      - order_id
+      - paid
+      - paid_on
+      - reason
     _Metrics:
       type: object
       properties:

@@ -65,10 +65,10 @@ function SettingsForm({ data, categories, onSaved }: {
         )}
       </p>
       <HowItWorks title="Como lançar recarga daqui para a frente">
-        <p>Envie o extrato de Ads uma vez por semana: as recargas que faltam no Caixa aparecem acima e você lança com um botão. Se
-          preferir, lance à mão na categoria escolhida: o extrato reconhece e não repete.</p>
+        <p>O balanço traz as recargas pagas com o saldo da Shopee, e o Confirmar tudo lança as que faltam no Caixa. Se preferir, lance à
+          mão na categoria escolhida: o sistema reconhece e não repete. Recarga paga por fora do saldo só aparece no extrato de Ads.</p>
         <p>Não lance o gasto do dia a dia dos anúncios: ele vem dos relatórios. O crédito que sobra aparece em Ads e lucro.</p>
-        <p>Recarga automática tirada do pedido também não vai para o Caixa: ela fica na venda, porque esse dinheiro nunca entrou.</p>
+        <p>Recarga automática tirada do pedido também não vai para o Caixa: ela fica no pedido, porque esse dinheiro nunca entrou.</p>
       </HowItWorks>
       <div className="grid sm:grid-cols-2 gap-4 my-4">
         <div>
@@ -90,13 +90,13 @@ function SettingsForm({ data, categories, onSaved }: {
           <Field name="ads_percent" label="A Shopee tira quanto de cada pedido novo para Ads? (%)" type="number"
             min="0" max="30" step="0.01" required value={Number(data.ads_percent)} aria-describedby="ads-percent-ajuda" />
           <p id="ads-percent-ajuda" className="text-sm text-muted-foreground mt-1">
-            Use 0 se a recarga automática está desligada na Shopee. Vale só para as próximas vendas criadas aqui.
+            Use 0 se a recarga automática está desligada na Shopee. Vale só para os próximos pedidos criados aqui.
           </p>
         </div>
       </div>
       {data.counting_from && (
         <p className="text-sm text-muted-foreground mb-4">
-          A conta começa em <strong>{dia(data.counting_from)}</strong>, dia da sua primeira venda da Shopee cadastrada.
+          A conta começa em <strong>{dia(data.counting_from)}</strong>, dia do seu primeiro pedido da Shopee cadastrado.
         </p>
       )}
       <ErrorMessage message={error} />

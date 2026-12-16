@@ -14,10 +14,10 @@ export function NextActions({
   onNew: () => void;
 }) {
   return (
-    <div className="flex flex-wrap gap-2 mb-4" aria-label="Próximas ações desta venda">
-      {!sale.received_at && <Button size="sm" onClick={onReceive}>Marcar como recebida</Button>}
+    <div className="flex flex-wrap gap-2 mb-4" aria-label="Próximas ações deste pedido">
+      {!sale.received_at && <Button size="sm" onClick={onReceive}>Marcar como recebido</Button>}
       {sale.has_label && <Button size="sm" variant="outline" onClick={onLabel}>Etiqueta</Button>}
-      <Button size="sm" variant="outline" onClick={onNew}>Nova venda</Button>
+      <Button size="sm" variant="outline" onClick={onNew}>Novo pedido</Button>
     </div>
   );
 }

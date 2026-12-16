@@ -100,6 +100,17 @@ class CashViewSet(
             "outflow_by_category": _two_places(outflow, ("total",)),
         })
 
+    @extend_schema(responses=inline_serializer(name="CashBalance", fields={
+        **{key: serializers.DecimalField(max_digits=16, decimal_places=2)
+           for key in ("balance", "in_total", "out_total", "month_in", "month_out")},
+        "month": serializers.CharField(),
+    }))
+    @action(detail=False, methods=["get"])
+    def balance(self, request):
+        """Saldo do Caixa, de todos os lançamentos, e o que entrou e saiu no mês corrente (spec 066)."""
+        (row,) = _two_places([services.cash_balance()], ("balance", "in_total", "out_total", "month_in", "month_out"))
+        return Response(row)
+
     @extend_schema(
         responses=inline_serializer(
             name="CashSummary",

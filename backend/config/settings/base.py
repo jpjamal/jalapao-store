@@ -150,6 +150,7 @@ SPECTACULAR_SETTINGS = {
         "StatusEnum": [("confirmed", "Confirmada"), ("cancelled", "Cancelada")],
         "MarketplaceOrderStatusEnum": "apps.marketplaces.domain.orders.STATUSES",
         "ReconciliationActionEnum": "apps.marketplaces.api.serializers.ACTIONS",
+        "PaymentActionEnum": [("receive", "receive"), ("fix", "fix"), ("reopen", "reopen")],
     },
     "SCHEMA_PATH_PREFIX": "/api/v1",
     "SCHEMA_PATH_PREFIX_TRIM": True,

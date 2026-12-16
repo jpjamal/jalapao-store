@@ -19,10 +19,10 @@ from apps.marketplaces.services.channel import settings_for
 logger = logging.getLogger(__name__)
 
 
-def periods(channel) -> list:
-    """Períodos dos extratos já enviados."""
+def periods(channel, kind=ImportBatch.Kind.STATEMENT) -> list:
+    """Períodos dos extratos já enviados, ou dos balanços."""
     summaries = ImportBatch.objects.filter(
-        channel=channel, kind=ImportBatch.Kind.STATEMENT, summary__result="imported"
+        channel=channel, kind=kind, summary__result="imported"
     ).values_list("summary", flat=True)
     return [tuple(date.fromisoformat(day) for day in summary["period"]) for summary in summaries]
 
@@ -38,7 +38,8 @@ def totals(channel, start, end) -> dict:
 
 def overview(config) -> dict:
     """As recargas pagas do extrato, quantas já estão no Caixa, as que faltam e os lançamentos sem recarga."""
-    sent = periods(config.channel)
+    statements = periods(config.channel)
+    sent = statements + periods(config.channel, ImportBatch.Kind.BALANCE)
     if not sent:
         return {"configured": config.ads_category_id is not None, "until": None, "count": 0, "total": Decimal(0),
                 "found": 0, "missing": [], "extra": []}
@@ -63,7 +64,10 @@ def overview(config) -> dict:
         "extra": [
             {"day": entry.occurred_on, "amount": entry.amount, "description": entry.description}
             for entry in entries
-            if entry.pk not in used and any(first <= entry.occurred_on <= last for first, last in sent)
+            if entry.pk not in used and any(
+                # o balanço não mostra recarga paga por fora da conta da Shopee
+                first <= entry.occurred_on <= last for first, last in statements
+            )
         ],
     }
 

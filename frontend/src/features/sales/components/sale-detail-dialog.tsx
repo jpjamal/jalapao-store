@@ -5,6 +5,10 @@ import { channels, type Sale } from "@/features/sales/types";
 import { diaBr } from "@/features/sales/supply-kit";
 import { saleStatus } from "@/features/sales/components/sales-list";
 
+/* a recarga retida já saiu do líquido: sem dizer isso, lucro menos Ads não daria o lucro após Ads */
+const adsText = (sale: Sale) =>
+  `${brl(sale.ads_estimated ?? 0)}${Number(sale.ads_withheld) ? ` (a recarga de ${brl(sale.ads_withheld)} acima já conta)` : ""}`;
+
 /* Janela de uma venda (separada da página na spec 049): valores, produtos e insumos, com as ações da página. */
 export function SaleDetailDialog({
   sale,
@@ -17,7 +21,7 @@ export function SaleDetailDialog({
 }) {
   return (
     <DetailDialog
-      title={`Venda de ${diaBr(sale.sold_on)}`}
+      title={`Pedido de ${diaBr(sale.sold_on)}`}
       subtitle={sale.reference || "Sem referência"}
       onClose={onClose}
       actions={actions}
@@ -25,19 +29,22 @@ export function SaleDetailDialog({
       <DetailList
         items={[
           ["Canal", channels[sale.channel] || sale.channel],
-          ["Registrada em", new Date(sale.created_at).toLocaleDateString("pt-BR")],
+          ["Registrado em", new Date(sale.created_at).toLocaleDateString("pt-BR")],
           ["Situação", saleStatus(sale)],
-          ["Recebida em", sale.received_at ? new Date(sale.received_at).toLocaleDateString("pt-BR") : ""],
-          ["Pedido importado", sale.external_id],
+          ["Recebido em", sale.received_on ? diaBr(sale.received_on) : ""],
+          ["Pedido no marketplace", sale.external_id],
           ["Valor bruto", brl(sale.gross)],
           ["Desconto", Number(sale.discount) ? brl(sale.discount) : ""],
           ["Taxas da plataforma", Number(sale.platform_fee) ? brl(sale.platform_fee) : ""],
           ["Frete pago pela loja", Number(sale.shipping_cost) ? brl(sale.shipping_cost) : ""],
           ["Recarga de Ads retida", Number(sale.ads_withheld) ? brl(sale.ads_withheld) : ""],
           ["Valor líquido", brl(sale.net)],
+          ["Custo dos produtos", brl(sale.cost_total)],
           ["Custo das embalagens e insumos", Number(sale.supplies_cost) ? brl(sale.supplies_cost) : ""],
           ["Lucro", brl(sale.profit)],
-          ["Etiqueta", sale.has_label ? sale.label_filename || "Salva na venda" : ""],
+          ["Ads estimado", sale.ads_estimated == null ? "" : adsText(sale)],
+          ["Lucro após Ads (estimado)", sale.profit_after_ads == null ? "" : brl(sale.profit_after_ads)],
+          ["Etiqueta", sale.has_label ? sale.label_filename || "Salva no pedido" : ""],
         ]}
       />
       <div>

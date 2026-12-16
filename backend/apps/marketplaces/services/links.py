@@ -1,7 +1,7 @@
 """Anúncio e variação → produto da loja (spec 063).
 
 A planilha de pedidos não traz o código do anúncio: o item é achado pelo título. O produto vem das vendas que o dono já
-cadastrou com o número do pedido; o que não dá para aprender, a tela pergunta."""
+cadastrou com o número do pedido ou do SKU da loja escrito no anúncio (spec 064); o que sobra, a tela pergunta."""
 
 from collections import defaultdict
 from difflib import SequenceMatcher
@@ -10,6 +10,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from apps.catalog.models import Product
+from apps.marketplaces.domain import sku
 from apps.marketplaces.domain.text import plain, title_key
 from apps.marketplaces.models import ListingProduct, ListingTitle, MarketplaceOrderLine, ShopListing
 
@@ -113,6 +114,55 @@ def learn(channel, pairs):
     return learned
 
 
+def _by_sku() -> dict:
+    return {sku.normal(product.sku): product for product in Product.objects.all()}
+
+
+def _latest_lines(channel) -> dict:
+    """(anúncio, variação) → item do pedido mais recente: é o SKU dele que está na Shopee."""
+    lines = MarketplaceOrderLine.objects.filter(order__channel=channel).order_by("order__ordered_at", "order_id", "position")
+    return {line_key(line): line for line in lines}
+
+
+def _product_of(code, title, variation, products):
+    """(produto ativo do SKU, unidades). Unidades None: parece kit e o SKU não diz quantas, então o dono responde."""
+    found = sku.read(code, products)
+    product = products[found[0]] if found else None
+    if product is None or not product.active:
+        return None
+    if found[1] is None and sku.looks_like_kit(title, variation, product.name):
+        return product, None
+    return product, found[1] or 1
+
+
+@transaction.atomic
+def learn_from_sku(channel) -> int:
+    """Liga pelo SKU da loja o que ainda não tem produto. Nunca troca vínculo que existe."""
+    links, products, created = product_map(channel), _by_sku(), []
+    for key, line in _latest_lines(channel).items():
+        found = None if key in links else _product_of(line.sku, line.title, line.variation, products)
+        if found and found[1]:
+            created.append(ListingProduct(
+                listing_id=key[0], variation=line.variation, variation_key=key[1], product=found[0], units=found[1],
+            ))
+    ListingProduct.objects.bulk_create(created)
+    return len(created)
+
+
+def _sku_status(link, line, products) -> str:
+    """Como está na Shopee o SKU de um anúncio já ligado."""
+    if line is None:
+        return "no_orders"
+    if not line.sku:
+        return "missing"
+    found = sku.read(line.sku, products)
+    if found is None:
+        return "different"
+    if products[found[0]].pk != link.product_id:
+        return "other_product"
+    return "ok" if (found[1] or 1) == link.units else "different"
+
+
 def _suggest(title, variation, products):
     """Produto ativo de nome mais parecido, só para pré-preencher a pergunta; nunca vira vínculo sozinho."""
     wanted = set(plain(f"{title} {variation}").replace("-", " ").split())
@@ -128,8 +178,8 @@ def _suggest(title, variation, products):
 def overview(channel):
     """Vínculos para a tela: primeiro os que faltam (de pedido importado ou de anúncio com gasto), depois os
     definidos."""
-    links, missing = product_map(channel), {}
-    products = list(Product.objects.filter(active=True).order_by("name"))
+    links, missing, by_sku, latest = product_map(channel), {}, _by_sku(), _latest_lines(channel)
+    products = sorted((product for product in by_sku.values() if product.active), key=lambda product: product.name)
     lines = MarketplaceOrderLine.objects.select_related("listing").filter(
         order__channel=channel, order__checked_net__isnull=True
     ).exclude(order__status__in=["cancelled", "returned", "unpaid"])
@@ -143,20 +193,25 @@ def overview(channel):
     ).exclude(pk__in=seen)
     for listing in spending.distinct():
         missing[(listing.pk, "")] = {"listing": listing, "variation": "", "orders": 0}
-    rows = [
-        {
-            "listing_id": row["listing"].pk, "title": row["listing"].title, "item_id": row["listing"].item_id,
-            "variation": row["variation"], "orders": row["orders"], "units": 1, "product_id": None, "product_name": "",
-            "suggestion_id": _suggest(row["listing"].title, row["variation"], products),
-        }
-        for row in sorted(missing.values(), key=lambda r: (-r["orders"], r["listing"].title, r["variation"]))
-    ]
+    rows = []
+    for key, row in sorted(missing.items(), key=lambda kv: (-kv[1]["orders"], kv[1]["listing"].title, kv[1]["variation"])):
+        listing, variation, line = row["listing"], row["variation"], latest.get(key)
+        found = line and _product_of(line.sku, line.title, variation, by_sku)
+        suggestion = found[0].pk if found else _suggest(listing.title, variation, products)
+        rows.append({
+            "listing_id": listing.pk, "title": listing.title, "item_id": listing.item_id, "variation": variation,
+            "orders": row["orders"], "units": 1, "product_id": None, "product_name": "", "suggestion_id": suggestion,
+            "suggested_by": "sku" if found else "name" if suggestion else "", "shop_sku": "",
+            "channel_sku": line.sku if line else "", "sku_status": "",
+        })
     known = ListingProduct.objects.select_related("listing", "product").filter(listing__channel=channel)
-    return rows + [
-        {
+    for link in known.order_by("listing__title", "variation"):
+        line = latest.get((link.listing_id, link.variation_key))
+        rows.append({
             "listing_id": link.listing_id, "title": link.listing.title, "item_id": link.listing.item_id,
             "variation": link.variation, "orders": 0, "units": link.units, "product_id": link.product_id,
-            "product_name": link.product.name, "suggestion_id": None,
-        }
-        for link in known.order_by("listing__title", "variation")
-    ]
+            "product_name": link.product.name, "suggestion_id": None, "suggested_by": "",
+            "shop_sku": sku.code_for(link.product.sku, link.units), "channel_sku": line.sku if line else "",
+            "sku_status": _sku_status(link, line, by_sku),
+        })
+    return rows

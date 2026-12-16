@@ -58,6 +58,22 @@ def unclassified_count() -> int:
 # ---------- gráficos do Caixa (spec 053) ----------
 
 
+def cash_balance() -> dict:
+    """Saldo do Caixa: todas as entradas menos todas as saídas, desde o início, e o que entrou e saiu no mês corrente. É
+    daqui que sai o saldo do Caixa e o da Visão geral (spec 066)."""
+    today = timezone.localdate()
+    month = Q(occurred_on__gte=today.replace(day=1))
+    found = CashEntry.objects.aggregate(**{
+        f"{prefix}{direction}": Sum("amount", filter=Q(direction=direction) & when)
+        for prefix, when in (("", Q()), ("month_", month)) for direction in ("in", "out")
+    })
+    total = {key: money(value or 0) for key, value in found.items()}
+    return {
+        "balance": money(total["in"] - total["out"]), "in_total": total["in"], "out_total": total["out"],
+        "month": month_key(today), "month_in": total["month_in"], "month_out": total["month_out"],
+    }
+
+
 def monthly_cash(hoje=None):
     """Entradas, saídas e saldo de cada um dos últimos 12 meses, pela data do lançamento; meses sem lançamento em
     zero e o mês de hoje marcado como parcial."""

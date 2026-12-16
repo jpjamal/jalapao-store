@@ -76,7 +76,7 @@ it("046-C2 erro da API vai para o campo; o que não tem campo na tela volta para
   await waitFor(() => expect(valor.getAttribute("aria-invalid")).toBe("true"));
   expect(document.getElementById(valor.getAttribute("aria-describedby")!)?.textContent).toBe("Valor acima do limite.");
   await waitFor(() => expect(document.activeElement).toBe(valor));
-  expect(screen.getByTestId("topo").textContent).toBe("Data da venda: Data futura.\nConfira.");
+  expect(screen.getByTestId("topo").textContent).toBe("Data do pedido: Data futura.\nConfira.");
 });
 
 it("057-C2 erro corrigido some enquanto digita; digitando, nenhum erro novo aparece antes de sair do campo", async () => {

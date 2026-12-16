@@ -34,7 +34,7 @@ export function DefaultSupplies({
       <h3>Embalagem padrão (opcional)</h3>
       <p className="text-sm text-muted-foreground mb-3">
         Caixa, saco e outros insumos usados para enviar <strong>uma unidade</strong> deste produto. Ao registrar
-        a venda eles já vêm preenchidos (multiplicados pela quantidade) e o custo deles sai do lucro da venda.
+        o pedido eles já vêm preenchidos (multiplicados pela quantidade) e o custo deles sai do lucro do pedido.
       </p>
       {options.length === 0 && (
         <p className="text-sm text-muted-foreground mb-3">

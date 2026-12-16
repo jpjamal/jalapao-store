@@ -206,7 +206,7 @@ class PerformanceTests(ShopTest):
         rows = {row["order_id"]: row for row in body["results"]}
         self.assertEqual((rows["PEDIDO1"]["ads_withheld"], rows["PEDIDO1"]["ads_estimated"]), ("3.00", "5.00"))
         self.assertEqual((rows["PEDIDO2"]["fees"], rows["PEDIDO2"]["ads_estimated"]), ("12.00", "24.00"))
-        self.assertEqual(rows["PEDIDO3"]["ads_estimated"], "0.00")  # dezembro ainda sem relatório
+        self.assertIsNone(rows["PEDIDO3"]["ads_estimated"])  # dezembro ainda sem relatório (065-C4)
         found = self.client.get("/api/v1/marketplace/orders/", {"search": "boneco", "date_to": "2026-11-30"}).json()
         self.assertEqual([row["order_id"] for row in found["results"]], ["PEDIDO2"])
         page = self.client.get("/api/v1/marketplace/orders/", {"page_size": 1}).json()

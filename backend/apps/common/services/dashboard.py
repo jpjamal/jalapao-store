@@ -12,8 +12,7 @@ from django.db.models.functions import TruncMonth
 
 from apps.catalog.models import PrintingComponent, PrintingFilament, Product
 from apps.common.domain.money import money
-from apps.finance.models import CashEntry
-from apps.finance.services import business_result, result_parts
+from apps.finance.services import business_result, cash_balance, result_parts
 from apps.sales.domain.allocation import allocate_profit
 from apps.sales.models import Sale, SaleItem
 from apps.supplies.models import ProductSupply, Supply
@@ -203,9 +202,8 @@ def today_status():
     sales = Sale.objects.filter(status="confirmed", deleted_at__isnull=True)
     realized_profit = sales.filter(received_at__isnull=False).aggregate(total=Sum("profit"))["total"] or ZERO
     parts = result_parts()
-    cash = dict(CashEntry.objects.values_list("direction").annotate(total=Sum("amount")))
     return {
-        "cash_balance": money(cash.get("in", ZERO) - cash.get("out", ZERO)),
+        "cash_balance": cash_balance()["balance"],
         "receivable": money(sales.filter(received_at__isnull=True).aggregate(total=Sum("net"))["total"] or ZERO),
         "stock_value": money(Product.objects.aggregate(value=Sum("stock__value"))["value"] or ZERO),
         "business_result": money(business_result(realized_profit, parts)),

@@ -104,7 +104,7 @@ def ler_pedido(pedido, vinculos, frete):
     bruto = sum((i["preco"] * i["quantidade"] for i in itens), Decimal("0.00"))
     taxa = taxa_do_pedido(pedido)
     avisos = [] if frete is not None else [
-        "Frete não lido no Mercado Livre: a venda entra com frete zero. Confira no painel."
+        "Frete não lido no Mercado Livre: o pedido entra com frete zero. Confira no painel."
     ]
     return {
         "order_id": str(pedido.get("id") or ""),

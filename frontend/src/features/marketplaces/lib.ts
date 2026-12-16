@@ -3,7 +3,7 @@ import { brl } from "@/shared/lib/format";
 import { type CompositionPart } from "@/shared/lib/composition";
 import {
   type Action, type ApplyResult, type Case, type Choice, type ImportBatch, type Performance, type ProductResult,
-  type Situation, type Totals,
+  type ProductLink, type Situation, type Totals,
 } from "@/features/marketplaces/types";
 
 /* "01/11/2026" a partir de "2026-11-01" */
@@ -30,7 +30,17 @@ export function batchLines(batch: ImportBatch): string[] {
         ? `${plural(s.before_start, "pedido", "pedidos")} de antes de ${dia(s.start)} ${s.before_start === 1 ? "ficou" : "ficaram"} de fora.`
         : "",
       s.older ? `${plural(s.older, "pedido ignorado", "pedidos ignorados")}: a situação aqui é mais nova que a do arquivo.` : "",
-      s.learned ? `${plural(s.learned, "produto reconhecido", "produtos reconhecidos")} pelas vendas já cadastradas.` : "",
+      s.learned ? `${plural(s.learned, "produto reconhecido", "produtos reconhecidos")} pelos pedidos já cadastrados.` : "",
+      s.by_sku ? `${plural(s.by_sku, "produto reconhecido", "produtos reconhecidos")} pelo SKU do anúncio.` : "",
+      ...s.problems,
+    ].filter(Boolean);
+  }
+  if (batch.kind === "balance") {
+    const s = batch.summary;
+    return [
+      `${period}: ${brl(s.paid)} de ${plural(s.orders, "pedido pago", "pedidos pagos")} e ${brl(s.recharged)} de recargas de Ads.`,
+      Number(s.withdrawn) ? `${brl(s.withdrawn)} de saque. Não muda o Caixa: é o mesmo dinheiro indo para o banco.` : "",
+      s.new ? "" : "Nada novo: tudo já tinha sido enviado.",
       ...s.problems,
     ].filter(Boolean);
   }
@@ -56,34 +66,53 @@ export function batchLines(batch: ImportBatch): string[] {
   ].filter(Boolean);
 }
 
+/* SKU da loja no anúncio (spec 064): o que precisa ser acertado na Shopee, do mais grave para o menos. */
+const SKU_ORDER = ["other_product", "different", "missing", "no_orders"];
+export const skuToFix = (links: ProductLink[]) =>
+  links.filter((l) => SKU_ORDER.includes(l.sku_status))
+    .sort((a, b) => SKU_ORDER.indexOf(a.sku_status) - SKU_ORDER.indexOf(b.sku_status));
+
+export function skuNote(l: ProductLink): string {
+  if (l.sku_status === "other_product") return `Na Shopee está “${l.channel_sku}”, que é de outro produto da loja.`;
+  if (l.sku_status === "different") return `Na Shopee está “${l.channel_sku}”.`;
+  if (l.sku_status === "missing") return "Sem SKU na Shopee no último pedido.";
+  return "Ainda sem pedido para conferir o SKU.";
+}
+
+/* De onde veio o produto já preenchido na pergunta. */
+export function suggestionNote(l: ProductLink): string {
+  if (l.suggested_by === "sku") return "Veio do SKU. Diga quantas peças saem por item.";
+  return l.suggested_by === "name" ? "Sugerido pelo nome. Confira." : "";
+}
+
 /* Conferência: a ordem dos grupos é a ordem em que o dono resolve. */
 export const SITUATIONS: { key: Situation; title: string; help: string }[] = [
-  { key: "new", title: "Pedidos novos", help: "Viram venda a receber, com a taxa real, e baixam o estoque e a embalagem." },
+  { key: "new", title: "Pedidos novos", help: "Entram na sua loja a receber, com a taxa real, e baixam o estoque e a embalagem." },
   { key: "different", title: "Já cadastrados, com valor diferente", help: "O líquido da planilha não é o que você digitou. Escolha o que vale em cada um." },
-  { key: "similar", title: "Parecem uma venda sem número", help: "Há uma venda da Shopee sem número de pedido, com o mesmo produto e data próxima. É a mesma?" },
+  { key: "similar", title: "Parecem um pedido sem número", help: "Na sua loja há um pedido da Shopee sem número, com o mesmo produto e data próxima. É o mesmo?" },
   { key: "no_stock", title: "Sem estoque", help: "Dê entrada no produto e volte aqui." },
-  { key: "unmapped", title: "Produto não identificado", help: "Diga qual é o produto em “Produtos dos anúncios”, acima." },
-  { key: "mismatch", title: "Produtos diferentes dos da venda", help: "Corrija a venda em Vendas, ou o produto do anúncio aqui." },
-  { key: "cancelled", title: "Cancelados na Shopee", help: "A venda continua confirmada aqui. Cancelar devolve o estoque." },
-  { key: "returned", title: "Devolvidos", help: "Cancele a venda se a peça voltou para o estoque." },
-  { key: "closed", title: "Venda cancelada ou excluída aqui", help: "O pedido continua valendo na Shopee." },
+  { key: "unmapped", title: "Produto não identificado", help: "Diga qual é o produto, acima." },
+  { key: "mismatch", title: "Produtos diferentes na sua loja", help: "Corrija em Pedidos, ou troque o produto do anúncio aqui." },
+  { key: "cancelled", title: "Cancelados na Shopee", help: "Na sua loja continuam confirmados. Cancelar devolve o estoque." },
+  { key: "returned", title: "Devolvidos", help: "Cancele na sua loja se a peça voltou para o estoque." },
+  { key: "closed", title: "Cancelados ou excluídos na sua loja", help: "O pedido continua valendo na Shopee." },
   { key: "unknown", title: "Situação não reconhecida", help: "A Shopee mandou uma situação que o sistema não conhece." },
-  { key: "matched", title: "Já cadastrados, com o mesmo valor", help: "Completa a venda com o preço cheio e as taxas. Líquido, lucro, estoque e caixa não mudam." },
+  { key: "matched", title: "Já cadastrados, com o mesmo valor", help: "Completa o pedido da sua loja com o preço cheio e as taxas. Líquido, lucro, estoque e caixa não mudam." },
 ];
 
 export const ACTION_LABELS: Record<Action, string> = {
-  create: "Criar a venda",
-  complete: "Completar a venda",
+  create: "Criar na sua loja",
+  complete: "Completar na sua loja",
   ads: "É recarga de Ads: manter o meu líquido",
   sheet: "Usar o líquido da planilha",
   keep: "Manter o meu líquido e somar na taxa",
-  link: "É esta venda: ligar",
-  cancel: "Cancelar a venda",
+  link: "É este: ligar",
+  cancel: "Cancelar na sua loja",
   dismiss: "Deixar como está e não avisar mais",
 };
-/* criar, quando existe uma venda parecida, precisa dizer que são duas */
+/* criar, quando existe um pedido parecido, precisa dizer que são dois */
 export const actionLabel = (c: Case, action: Action) =>
-  action === "create" && c.situation === "similar" ? "É outra: criar uma venda nova" : ACTION_LABELS[action];
+  action === "create" && c.situation === "similar" ? "É outro: criar um novo" : ACTION_LABELS[action];
 
 export type Choices = Record<string, Action | "">;
 export const choiceOf = (choices: Choices, c: Case): Action | "" => choices[c.id] ?? c.suggested ?? "";
@@ -114,14 +143,14 @@ export function effects(orders: Case[], choices: Choices): string[] {
   const n = (action: Action) => by(action).length;
   const kept = n("complete") + n("ads") + n("keep");
   return [
-    n("create") ? `${plural(n("create"), "venda nova", "vendas novas")}, a receber. O estoque e a embalagem baixam.` : "",
-    kept ? `${plural(kept, "venda completada", "vendas completadas")} com preço cheio e taxas. Líquido, estoque e caixa não mudam.` : "",
+    n("create") ? `${plural(n("create"), "pedido novo", "pedidos novos")}, a receber. O estoque e a embalagem baixam.` : "",
+    kept ? `${plural(kept, "pedido completado", "pedidos completados")} com preço cheio e taxas. Líquido, estoque e caixa não mudam.` : "",
     sheet.length
-      ? `${plural(sheet.length, "venda passa", "vendas passam")} a ter o líquido da planilha.${
-        Math.abs(cash) >= 0.005 ? ` No Caixa ${cash > 0 ? "entram" : "saem"} ${brl(Math.abs(cash))}, das que já foram recebidas.` : ""}`
+      ? `${plural(sheet.length, "pedido passa", "pedidos passam")} a ter o líquido da planilha.${
+        Math.abs(cash) >= 0.005 ? ` No Caixa ${cash > 0 ? "entram" : "saem"} ${brl(Math.abs(cash))}, dos que já foram recebidos.` : ""}`
       : "",
-    n("link") ? `${plural(n("link"), "venda ligada", "vendas ligadas")} ao número do pedido.` : "",
-    n("cancel") ? `${plural(n("cancel"), "venda cancelada", "vendas canceladas")}. O estoque volta e o que já foi recebido sai do Caixa.` : "",
+    n("link") ? `${plural(n("link"), "pedido ligado", "pedidos ligados")} ao número da Shopee.` : "",
+    n("cancel") ? `${plural(n("cancel"), "pedido cancelado", "pedidos cancelados")}. O estoque volta e o que já foi recebido sai do Caixa.` : "",
     n("dismiss") ? `${plural(n("dismiss"), "pedido deixa", "pedidos deixam")} de aparecer aqui.` : "",
   ].filter(Boolean);
 }
@@ -159,7 +188,7 @@ export function adsSummary(products: ProductResult[], total: string): string {
   return `${productLabel(top)} teve o maior gasto com Ads: ${brl(top.ads)}${share}.`;
 }
 export function profitSummary(products: ProductResult[]): string {
-  if (!products.length) return "Nenhuma venda neste período.";
+  if (!products.length) return "Nenhum pedido neste período.";
   const best = products.reduce((a, b) => (Number(b.profit_after) > Number(a.profit_after) ? b : a));
   const losses = products.filter((p) => Number(p.profit_after) < 0).length;
   return `${productLabel(best)} deu o maior lucro depois dos Ads: ${brl(best.profit_after)}.${

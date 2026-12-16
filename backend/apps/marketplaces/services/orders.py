@@ -87,8 +87,7 @@ def _diagnose(order, sale, links, withheld=lambda order: None) -> Case | None:
         if over:
             return None
         return Case(order, CLOSED, (DISMISS,), sale=sale, message=(
-            "A venda deste pedido foi cancelada ou excluída aqui. Se o pedido valeu, registre a venda de novo em "
-            "Vendas com este número."
+            "Este pedido foi cancelado ou excluído na sua loja. Se ele valeu, registre de novo em Pedidos com este número."
         ))
     if over:
         if sale is None:
@@ -96,7 +95,7 @@ def _diagnose(order, sale, links, withheld=lambda order: None) -> Case | None:
         if order.status == rules.CANCELLED:
             return Case(order, CANCELLED, (CANCEL,), CANCEL, sale=sale, message=order.cancel_reason)
         return Case(order, RETURNED, (CANCEL, DISMISS), sale=sale, message=(
-            "Devolução aprovada na Shopee. Cancele a venda se a peça voltou para o estoque."
+            "Devolução aprovada na Shopee. Cancele na sua loja se a peça voltou para o estoque."
         ))
     if order.status == rules.UNPAID:
         return None
@@ -112,12 +111,11 @@ def _diagnose(order, sale, links, withheld=lambda order: None) -> Case | None:
         return Case(order, NEW, (CREATE,), CREATE, products=products)
     if sale.channel != order.channel:
         return Case(order, MISMATCH, sale=sale, products=products, message=(
-            "A venda com este número está em outro canal. Corrija o canal em Vendas."
+            "O pedido com este número está em outro canal na sua loja. Corrija o canal em Pedidos."
         ))
     if units_of(sale) != {product.pk: units for product, units, _ in products}:
         return Case(order, MISMATCH, sale=sale, products=products, message=(
-            "Os produtos ou as quantidades da venda não são os do pedido. Corrija a venda em Vendas, ou o produto do "
-            "anúncio aqui."
+            "Na sua loja, os produtos ou as quantidades são outros. Corrija em Pedidos, ou troque o produto do anúncio aqui."
         ))
     difference = order.net - sale.net - sale.ads_withheld
     if abs(difference) <= CENTAVO:
@@ -147,9 +145,9 @@ def _units(case) -> dict:
 
 
 def _similar(case, sale, better="") -> Case:
-    message = "Há uma venda sem número com o mesmo produto em data próxima."
+    message = "Na sua loja há um pedido sem número com o mesmo produto em data próxima."
     if better:
-        message += f" Ela combina melhor com o pedido {better}: confirme que este ainda não foi registrado."
+        message += f" Ele combina melhor com o {better}: confirme que este ainda não foi registrado."
     return Case(
         case.order, SIMILAR, (LINK, CREATE), sale=sale, products=case.products, message=message,
         difference=case.order.net - sale.net - sale.ads_withheld,
@@ -293,7 +291,7 @@ def _apply_one(config, choice, actor):
         raise ValidationError("Este pedido já foi conferido com outra escolha. Atualize a tela.")
     if sale is not None:
         if MarketplaceOrder.objects.filter(sale=sale).exclude(pk=order.pk).exists():
-            raise ValidationError("A venda com este número já está ligada a outro pedido.")
+            raise ValidationError("O pedido da sua loja com este número já está ligado a outro.")
         sale = locked_sale(sale.pk)
     case = _diagnose(order, sale, product_map(order.channel))
     if case is not None and case.situation == NEW:

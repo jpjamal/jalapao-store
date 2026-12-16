@@ -45,7 +45,7 @@ class DataNoCadastroTests(DatasBase):
         self.assertEqual(ontem.json()["sold_on"], str(self.hoje - timedelta(days=1)))
         futura = self.criar(sold_on=str(self.hoje + timedelta(days=1)))
         self.assertEqual(futura.status_code, 400)
-        self.assertIn("A data da venda não pode ser futura.", futura.content.decode())
+        self.assertIn("A data do pedido não pode ser futura.", futura.content.decode())
 
 
 class DataNaImportacaoTests(DatasBase):
@@ -95,7 +95,7 @@ class DataDoRecebimentoTests(DatasBase):
         self.assertIn("O recebimento não pode ter data futura.", futura.content.decode())
         antes = self.receber(venda, received_on=str(self.hoje - timedelta(days=4)))
         self.assertEqual(antes.status_code, 400)
-        self.assertIn("O recebimento não pode ser antes da data da venda.", antes.content.decode())
+        self.assertIn("O recebimento não pode ser antes da data do pedido.", antes.content.decode())
         venda.refresh_from_db()
         self.assertIsNone(venda.received_at)
         self.assertFalse(CashEntry.objects.filter(sale=venda).exists())

@@ -22,6 +22,8 @@ from apps.marketplaces.api.serializers import (
     LaunchInput,
     LaunchResultSerializer,
     MarketplaceOrderSerializer,
+    PaymentsInput,
+    PaymentsSerializer,
     PerformanceSerializer,
     ProductLinkInput,
     ProductLinksSerializer,
@@ -29,7 +31,7 @@ from apps.marketplaces.api.serializers import (
     ReconciliationSerializer,
 )
 from apps.marketplaces.models import CHANNELS, ImportBatch, MarketplaceOrder
-from apps.marketplaces.services import links, orders, recharges
+from apps.marketplaces.services import links, orders, payments, recharges
 from apps.marketplaces.services.channel import settings_for, update_settings
 from apps.marketplaces.services.imports import import_file
 from apps.marketplaces.services.performance import estimated_ads, performance
@@ -159,6 +161,25 @@ class RechargesView(APIView):
         return Response(LaunchResultSerializer({"created": created}).data)
 
 
+class PaymentsView(APIView):
+    """Pagamentos do balanço diante dos pedidos: o que marcar como recebido, corrigir ou voltar para A receber."""
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(parameters=[ChannelQuery], responses=PaymentsSerializer)
+    def get(self, request):
+        _require(request, *VIEW, "finance.view_cashentry")
+        channel = _read(ChannelQuery, request.query_params)["channel"]
+        return Response(PaymentsSerializer(payments.overview(channel)).data)
+
+    @extend_schema(request=PaymentsInput, responses=ApplyResultSerializer)
+    def post(self, request):
+        _require(request, *VIEW, *SALE, "finance.add_cashentry")
+        data = _read(PaymentsInput, request.data)
+        result = payments.apply(channel=data["channel"], choices=data["payments"], actor=request.user)
+        return Response(ApplyResultSerializer(result).data)
+
+
 class PerformanceQuery(DashboardQuery):
     """Os mesmos atalhos de período do Painel, e o marketplace (vazio: todos)."""
 
@@ -183,7 +204,7 @@ class MarketplaceOrderViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
     """Pedidos importados, com taxas, Ads retido e Ads estimado."""
 
     # o período usa a data da venda, como os totais; sem venda, a do pedido
-    queryset = MarketplaceOrder.objects.select_related("sale").prefetch_related("lines").annotate(
+    queryset = MarketplaceOrder.objects.select_related("sale").prefetch_related("lines", "sale__items").annotate(
         counted_on=Coalesce("sale__sold_on", TruncDate("ordered_at"))
     )
     serializer_class = MarketplaceOrderSerializer
@@ -197,9 +218,5 @@ class MarketplaceOrderViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
     def list(self, request, *args, **kwargs):
         _require(request, *VIEW)
         page = self.paginate_queryset(self.filter_queryset(self.get_queryset()))
-        by_channel = {}
-        for order in page:
-            by_channel.setdefault(order.channel, []).append(order)
-        estimates = {pk: value for found in by_channel.values() for pk, value in estimated_ads(found).items()}
-        context = {**self.get_serializer_context(), "estimates": estimates}
+        context = {**self.get_serializer_context(), "ads": estimated_ads([order.sale for order in page])}
         return self.get_paginated_response(self.get_serializer_class()(page, many=True, context=context).data)

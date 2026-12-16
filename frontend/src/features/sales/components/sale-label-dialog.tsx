@@ -76,9 +76,9 @@ export function SaleLabelDialog({ sale, onSaved, onClose }: {
       className="m-auto w-[min(94vw,44rem)] max-h-[90dvh] overflow-y-auto rounded-xl border bg-card p-5 text-card-foreground shadow-lg backdrop:bg-black/50"
       onCancel={(event) => { event.preventDefault(); if (!busy && !reading) onClose(); }}
     >
-      <h2 id="sale-label-title">Etiqueta da venda</h2>
+      <h2 id="sale-label-title">Etiqueta do pedido</h2>
       <p className="text-sm text-muted-foreground mb-4">
-        {sale.reference || "Venda sem referência"}. O ZPL salvo pode gerar novamente o PDF para baixar ou imprimir.
+        {sale.reference || "Pedido sem número"}. O ZPL salvo pode gerar novamente o PDF para baixar ou imprimir.
       </p>
       {loading ? <p role="status">Carregando etiqueta…</p> : (
         <SaleLabelEditor
@@ -105,7 +105,7 @@ export function SaleLabelDialog({ sale, onSaved, onClose }: {
           });
           onSaved();
         })}>
-          {busy ? "Processando…" : sale.has_label ? "Salvar etiqueta" : "Adicionar à venda"}
+          {busy ? "Processando…" : sale.has_label ? "Salvar etiqueta" : "Adicionar ao pedido"}
         </Button>
         <Button type="button" variant="outline" disabled={busy || reading || !draft.zpl}
           onClick={() => run(async (ready) => {

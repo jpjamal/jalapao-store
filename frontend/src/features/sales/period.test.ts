@@ -23,7 +23,7 @@ it("em janeiro, Mês passado é dezembro do ano anterior", () => {
   });
 });
 
-it("Todas e Personalizado não mandam data", () => {
+it("Todos e Personalizado não mandam data", () => {
   expect(intervaloDoPeriodo("", dia(2026, 12, 10))).toEqual({ date_from: "", date_to: "" });
   expect(intervaloDoPeriodo("personalizado", dia(2026, 12, 10))).toEqual({ date_from: "", date_to: "" });
 });

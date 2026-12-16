@@ -44,6 +44,16 @@ export const originLabels: Record<CashOrigin, string> = {
   manual: "Manual",
 };
 
+/* saldo desde o início e o movimento do mês corrente (spec 066) */
+export type CashBalance = {
+  balance: string;
+  in_total: string;
+  out_total: string;
+  month: string;
+  month_in: string;
+  month_out: string;
+};
+
 export type CashSummaryRow = {
   category: string;
   category_name: string;

@@ -112,6 +112,28 @@ class StatementRecord:
     problems: tuple[tuple[date, str], ...]
 
 
+@dataclass(frozen=True)
+class PaymentRow:
+    """Dinheiro de um pedido que entrou na conta do marketplace, ou saiu dela (valor negativo)."""
+
+    order_id: str
+    moment: datetime
+    kind: str
+    amount: Decimal
+
+
+@dataclass(frozen=True)
+class BalanceRecord:
+    """Balanço da conta (spec 067). `withdrawn` é só informativo: saque não é despesa."""
+
+    start: date
+    end: date
+    payments: tuple[PaymentRow, ...]
+    recharges: tuple[CreditRow, ...]
+    withdrawn: Decimal
+    problems: tuple[tuple[date, str], ...]
+
+
 RECHARGE = "recharge"  # paga pela loja: é a que sai do Caixa
 AUTOMATIC = "automatic"  # tirada pela Shopee dos pedidos concluídos
 FREE = "free"  # dada pela Shopee

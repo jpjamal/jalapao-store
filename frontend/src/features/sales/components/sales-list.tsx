@@ -17,11 +17,11 @@ import { Button } from "@/shared/ui/button";
 import { StatusBadge } from "@/shared/lib/status";
 import { SalesPeriod } from "@/features/sales/components/sales-period";
 
-/* Histórico de vendas (separado da página na spec 049): busca, filtros, ordem, tabela e paginação. As ações de
+/* Histórico de pedidos (separado da página na spec 049): busca, filtros, ordem, tabela e paginação. As ações de
    cada linha vêm da página, que também cuida das janelas (ver, corrigir, etiqueta, excluir). */
 
 const saleColumns: SortColumn[] = [
-  { key: "sold_on", label: "Data da venda", kind: "date" },
+  { key: "sold_on", label: "Data do pedido", kind: "date" },
   { key: "channel", label: "Canal", kind: "text" },
   { key: "gross", label: "Valor bruto", kind: "number" },
   { key: "net", label: "Valor líquido", kind: "number" },
@@ -30,7 +30,7 @@ const saleColumns: SortColumn[] = [
 ];
 
 export function saleStatus(s: Sale) {
-  return s.status === "cancelled" ? "Cancelada" : s.received_at ? "Recebida" : "A receber";
+  return s.status === "cancelled" ? "Cancelado" : s.received_at ? "Recebido" : "A receber";
 }
 
 export function SalesList({
@@ -48,26 +48,26 @@ export function SalesList({
 }) {
   return (
     <Card>
-      <h2>Histórico de vendas</h2>
+      <h2>Histórico de pedidos</h2>
       <ListToolbar activeCount={q.activeFilterCount}>
         <SearchBox value={q.search} onChange={q.setSearch} placeholder="Referência, pedido ou produto…" />
         <FilterSelect label="Canal" value={q.filters.channel} onChange={(v) => q.setFilter("channel", v)}
           options={Object.entries(channels)} />
         <FilterSelect label="Situação" value={q.filters.status} onChange={(v) => q.setFilter("status", v)}
-          options={[["confirmed", "Confirmadas"], ["cancelled", "Canceladas"]]} />
+          options={[["confirmed", "Confirmados"], ["cancelled", "Cancelados"]]} />
         <FilterSelect label="Recebimento" value={q.filters.received} onChange={(v) => q.setFilter("received", v)}
-          options={[["true", "Recebidas"], ["false", "A receber"]]} />
+          options={[["true", "Recebidos"], ["false", "A receber"]]} />
         <SalesPeriod periodo={q.filters.periodo} from={q.filters.date_from} to={q.filters.date_to}
           onChange={q.setFilters} />
         <SortSelect columns={saleColumns} sort={q.sort} onChange={q.setSort} />
         <ClearFilters visible={q.hasActiveFilters} onClick={q.clear} />
       </ListToolbar>
       {!rows ? (
-        <ListSkeleton label="Carregando vendas…" />
+        <ListSkeleton label="Carregando pedidos…" />
       ) : !rows.results.length ? (
         q.hasActiveFilters ? <Empty onClear={q.clear} /> : (
-          <Empty action={<Button size="sm" onClick={onNew}>Registrar venda</Button>}>
-            Nenhuma venda ainda.
+          <Empty action={<Button size="sm" onClick={onNew}>Registrar pedido</Button>}>
+            Nenhum pedido ainda.
           </Empty>
         )
       ) : (
@@ -76,7 +76,7 @@ export function SalesList({
             <thead>
               <tr>
                 <SortableTh label="Data" sortKey="sold_on" sort={q.sort} onSort={q.toggleSort} />
-                <th>Venda</th>
+                <th>Pedido</th>
                 <SortableTh label="Canal" sortKey="channel" sort={q.sort} onSort={q.toggleSort} className="col-secondary" />
                 <SortableTh label="Bruto / líquido" sortKey="gross" sort={q.sort} onSort={q.toggleSort} />
                 <SortableTh label="Lucro" sortKey="profit" sort={q.sort} onSort={q.toggleSort} />
@@ -104,11 +104,19 @@ export function SalesList({
                   <td data-label="Bruto / líquido" className="money">
                     <div className="cell-stack">
                       {brl(s.gross)}
-                      <p className="text-sm text-muted-foreground">Líquido {brl(s.net)}</p>
+                      <Below label="Líquido" value={s.net} />
                     </div>
                   </td>
-                  <td data-label="Lucro" className="money">{brl(s.profit)}</td>
-                  <td data-label="Situação"><StatusBadge status={s.status === "cancelled" ? "cancelled" : s.received_at ? "received" : "receivable"} /></td>
+                  <td data-label="Lucro" className="money">
+                    <div className="cell-stack">
+                      {brl(s.profit)}
+                      {s.profit_after_ads != null && (
+                        <Below label="Após Ads ≈" value={s.profit_after_ads} />
+                      )}
+                    </div>
+                  </td>
+                  <td data-label="Situação"><StatusBadge label={saleStatus(s)}
+                    status={s.status === "cancelled" ? "cancelled" : s.received_at ? "received" : "receivable"} /></td>
                   <td data-role="actions">
                     <div className="flex flex-wrap gap-2">{actions(s)}</div>
                   </td>
@@ -118,8 +126,18 @@ export function SalesList({
           </table>
         </div>
       )}
-      <Pagination count={rows?.count || 0} noun={["venda", "vendas"]} page={q.page} hasNext={!!rows?.next}
+      <Pagination count={rows?.count || 0} noun={["pedido", "pedidos"]} page={q.page} hasNext={!!rows?.next}
         onPage={q.setPage} />
     </Card>
+  );
+}
+
+/* Valor de apoio abaixo do principal. Rótulo na fonte estreita: na de números as colunas alargavam e os botões da linha
+   quebravam em duas. */
+function Below({ label, value }: { label: string; value: string }) {
+  return (
+    <p className="text-xs text-muted-foreground">
+      <span className="font-[family-name:var(--font-display)]">{label}</span> {brl(value)}
+    </p>
   );
 }

@@ -62,7 +62,7 @@ class OrderNumberTests(TestCase):
         first = self.create("shopee", "PEDIDO1").json()["id"]
         response = self.create("shopee", " pedido1 ")
         self.assertEqual(response.status_code, 400)
-        self.assertIn("Já existe uma venda", response.json()["errors"]["reference"][0])
+        self.assertIn("Já existe um pedido", response.json()["errors"]["reference"][0])
         self.assertEqual((Sale.objects.count(), Stock.objects.get().quantity), (1, 9))
         other = self.create("shopee", "PEDIDO2").json()["id"]
         self.assertIn("reference", self.edit(other, reference="PEDIDO1").json()["errors"])

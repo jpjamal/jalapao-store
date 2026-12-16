@@ -3,10 +3,15 @@
 O Caixa mostra o dinheiro que **entrou e saiu de verdade**. Fica em **/jalapao-store/caixa**, atrás do
 login. Especificação em [026](specs/026-categorias-do-caixa/spec.md).
 
+No topo ficam o **saldo de hoje** (todas as entradas menos todas as saídas, o mesmo número da Visão geral) e o que
+entrou e saiu no mês ([spec 066](specs/066-saldo-no-caixa/spec.md)). Busca e filtros não mudam esses números.
+
 ## O que entra no Caixa
 
 - **Automático:** venda recebida (e o estorno, se cancelada), compra de produto paga (e estorno), compra de
   insumo paga (e estorno). Você não lança nada à mão para isso.
+  O pedido da Shopee é recebido quando ela paga, com a data e o valor do balanço
+  ([importação](importacao-shopee.md#recebido-é-o-que-a-shopee-pagou)).
 - **Manual:** conta de luz, imposto, empréstimo, aporte e retirada do dono, qualquer outra entrada ou saída.
 
 Lançamento não se apaga nem se edita. Para corrigir valor, data ou descrição, faça um lançamento inverso
@@ -85,5 +90,5 @@ cada venda.
 | Modelos | `backend/apps/finance/models.py` (`CashCategory`, `CashEntry.category`) |
 | Origem e categorias do sistema | `backend/apps/finance/domain/categories.py` |
 | Resultado | `backend/apps/finance/services.py` e `DashboardView` |
-| API | `/api/v1/cash/`, `cash/summary/`, `cash-categories/` (rede interna; o navegador usa o BFF `/jalapao-store/api/`) |
+| API | `/api/v1/cash/`, `cash/summary/`, `cash/balance/`, `cash-categories/` (rede interna; o navegador usa o BFF `/jalapao-store/api/`) |
 | Testes | `backend/apps/finance/tests/` |

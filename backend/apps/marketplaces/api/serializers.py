@@ -4,7 +4,7 @@ from apps.catalog.models import Product
 from apps.finance.models import CashCategory
 from apps.marketplaces.domain.orders import STATUSES
 from apps.marketplaces.models import CHANNELS, ChannelSettings, ImportBatch, MarketplaceOrder, ShopListing
-from apps.marketplaces.services import orders
+from apps.marketplaces.services import orders, payments
 
 SITUATIONS = [(code, code) for code in orders.SITUATIONS]
 ACTIONS = [(code, code) for code in orders.ACTIONS]
@@ -120,6 +120,12 @@ class ProductLinkSerializer(serializers.Serializer):
     product_id = serializers.UUIDField(allow_null=True)
     product_name = serializers.CharField(allow_blank=True)
     suggestion_id = serializers.UUIDField(allow_null=True)
+    suggested_by = serializers.ChoiceField(choices=["sku", "name"], allow_blank=True)
+    shop_sku = serializers.CharField(allow_blank=True, help_text="O que escrever no campo SKU do anúncio.")
+    channel_sku = serializers.CharField(allow_blank=True, help_text="Como veio no pedido mais recente.")
+    sku_status = serializers.ChoiceField(
+        choices=["ok", "missing", "different", "other_product", "no_orders"], allow_blank=True
+    )
 
 
 class ProductLinksSerializer(serializers.Serializer):
@@ -163,6 +169,47 @@ class LaunchInput(ChannelQuery):
 
 class LaunchResultSerializer(serializers.Serializer):
     created = serializers.IntegerField()
+
+
+class PaymentRowSerializer(serializers.Serializer):
+    """Um pedido da loja diante do balanço (spec 067)."""
+
+    sale = serializers.UUIDField()
+    order_id = serializers.CharField()
+    action = serializers.ChoiceField(choices=payments.ACTIONS, allow_blank=True)
+    sold_on = serializers.DateField()
+    net = amount()
+    received_on = serializers.DateField(allow_null=True)
+    paid_on = serializers.DateField(allow_null=True)
+    paid = amount(allow_null=True)
+    difference = amount(allow_null=True)
+    message = serializers.CharField(allow_blank=True)
+
+
+class UnknownPaymentSerializer(serializers.Serializer):
+    order_id = serializers.CharField()
+    paid_on = serializers.DateField()
+    paid = amount()
+    reason = serializers.ChoiceField(choices=["missing", "pending", "cancelled"])
+
+
+class PaymentsSerializer(serializers.Serializer):
+    until = serializers.DateField(allow_null=True)
+    settled = serializers.IntegerField()
+    receive = PaymentRowSerializer(many=True)
+    fix = PaymentRowSerializer(many=True)
+    reopen = PaymentRowSerializer(many=True)
+    problems = PaymentRowSerializer(many=True)
+    unknown = UnknownPaymentSerializer(many=True)
+
+
+class PaymentChoiceInput(serializers.Serializer):
+    sale = serializers.UUIDField()
+    action = serializers.ChoiceField(choices=payments.ACTIONS)
+
+
+class PaymentsInput(ChannelQuery):
+    payments = PaymentChoiceInput(many=True, allow_empty=False, max_length=payments.MAX_SALES)
 
 
 class CreditSerializer(serializers.Serializer):
@@ -279,8 +326,9 @@ class MarketplaceOrderSerializer(serializers.ModelSerializer):
     sale_net = amount(source="sale.net", read_only=True, default=None, allow_null=True)
     profit = amount(source="sale.profit", read_only=True, default=None, allow_null=True)
     ads_withheld = amount(source="sale.ads_withheld", read_only=True, default=None, allow_null=True)
-    # gasto do anúncio no mês ÷ unidades vendidas: a Shopee não informa o gasto por pedido
+    # gasto do anúncio no mês ÷ unidades vendidas: a Shopee não informa o gasto por pedido. Nulo: sem relatório do mês
     ads_estimated = serializers.SerializerMethodField()
+    profit_after_ads = serializers.SerializerMethodField()
 
     class Meta:
         model = MarketplaceOrder
@@ -288,6 +336,7 @@ class MarketplaceOrderSerializer(serializers.ModelSerializer):
             "id", "channel", "order_id", "ordered_on", "status", "status_display", "cancel_reason", "lines", "gross",
             "seller_discount", "commission", "service_fee", "transaction_fee", "fees", "return_shipping", "net",
             "sale", "sold_on", "sale_status", "sale_net", "profit", "ads_withheld", "ads_estimated",
+            "profit_after_ads",
         ]
         read_only_fields = fields
 
@@ -297,5 +346,9 @@ class MarketplaceOrderSerializer(serializers.ModelSerializer):
         return str(timezone.localdate(obj.ordered_at))
 
     def get_ads_estimated(self, obj) -> str | None:
-        value = self.context.get("estimates", {}).get(obj.pk)
-        return None if value is None else str(value)
+        found = self.context.get("ads", {}).get(obj.sale_id)
+        return str(found[0]) if found else None
+
+    def get_profit_after_ads(self, obj) -> str | None:
+        found = self.context.get("ads", {}).get(obj.sale_id)
+        return str(found[1]) if found else None

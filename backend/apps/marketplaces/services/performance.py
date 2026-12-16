@@ -17,7 +17,6 @@ from apps.marketplaces.domain import ads as rules
 from apps.marketplaces.domain.records import DETAILED, GENERAL
 from apps.marketplaces.models import CHANNELS, ChannelSettings, ListingProduct, ShopListing
 from apps.marketplaces.services.ads import active_reports, coverage, credit, product_groups
-from apps.marketplaces.services.links import line_key, product_map
 from apps.sales.domain.allocation import allocate_profit
 from apps.sales.models import Sale
 
@@ -219,39 +218,42 @@ def performance(*, channel, start, end, hoje=None) -> dict:
     }
 
 
-def estimated_ads(orders) -> dict:
-    """Ads estimado de cada pedido: gasto do anúncio no mês ÷ unidades vendidas no mês × unidades do pedido. É
-    estimativa porque a Shopee não informa o gasto por pedido. Devolve {pedido: valor}."""
-    if not orders:
+def estimated_ads(sales) -> dict:
+    """Ads estimado de cada pedido da loja: gasto dos anúncios do produto no mês ÷ unidades vendidas no mês × unidades do
+    pedido. É estimativa porque a Shopee não informa o gasto por pedido. Devolve {pedido da loja: (Ads, lucro após Ads)};
+    mês sem relatório fica de fora, porque "não sei" não é zero (065-C4)."""
+    marketplaces = dict(CHANNELS)
+    counted = [sale for sale in sales if sale and sale.status == "confirmed" and sale.channel in marketplaces]
+    if not counted:
         return {}
-    code = orders[0].channel
-    days = {order.pk: order.sale.sold_on for order in orders if order.sale and order.sale.status == "confirmed"}
-    if not days:
-        return {}
-    first = min(days.values()).replace(day=1)
-    channel = _load([code], first, _month_end(max(days.values())))[0]
-    links, per_unit = product_map(code), {}
-
-    def unit_cost(month):
-        if month not in per_unit:
-            spend = channel.spend(month, _month_end(month))
-            cost, units = defaultdict(Decimal), defaultdict(int)
-            for listing_id, value in spend.by_listing.items():
-                cost[channel.group("listing", listing_id)] += value
-            for sale in channel.between(month, _month_end(month)):
-                for item in sale.items.all():
-                    units[channel.group("product", item.product_id)] += item.quantity
-            per_unit[month] = {key: cost[key] / quantity for key, quantity in units.items()}
-        return per_unit[month]
-
-    result = {}
-    for order in orders:
-        if order.pk not in days:
-            continue
-        costs, total = unit_cost(days[order.pk].replace(day=1)), ZERO
-        for line in order.lines.all():
-            link = links.get(line_key(line))
-            if link:
-                total += costs.get(channel.group("product", link.product_id), ZERO) * line.quantity * link.units
-        result[order.pk] = money(total)
+    days = [sale.sold_on for sale in counted]
+    codes = sorted({sale.channel for sale in counted})
+    channels = {found.code: found for found in _load(codes, min(days).replace(day=1), _month_end(max(days)))}
+    months, result = {}, {}
+    for sale in counted:
+        channel, month = channels[sale.channel], sale.sold_on.replace(day=1)
+        if (sale.channel, month) not in months:
+            months[sale.channel, month] = _ads_per_unit(channel, month)
+        costs = months[sale.channel, month]
+        if costs is not None:
+            ads = money(sum(
+                (costs.get(channel.group("product", item.product_id), ZERO) * item.quantity for item in sale.items.all()),
+                ZERO,
+            ))
+            # a recarga retida é crédito que volta; o gasto é que é custo
+            result[sale.pk] = (ads, sale.profit + sale.ads_withheld - ads)
     return result
+
+
+def _ads_per_unit(channel, month) -> dict | None:
+    """Gasto com Ads por unidade vendida no mês, por grupo de anúncios. `None`: mês sem relatório."""
+    spend = channel.spend(month, _month_end(month))
+    if not spend.has_data:
+        return None
+    cost, units = defaultdict(Decimal), defaultdict(int)
+    for listing_id, value in spend.by_listing.items():
+        cost[channel.group("listing", listing_id)] += value
+    for sale in channel.between(month, _month_end(month)):
+        for item in sale.items.all():
+            units[channel.group("product", item.product_id)] += item.quantity
+    return {key: cost[key] / quantity for key, quantity in units.items()}

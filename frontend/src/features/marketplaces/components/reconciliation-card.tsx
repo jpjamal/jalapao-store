@@ -28,8 +28,8 @@ export function ReconciliationCard({ data, onApplied }: { data: Reconciliation; 
   const quiet = [
     data.checked ? plural(data.checked, "pedido já conferido", "pedidos já conferidos") : "",
     data.unpaid ? `${data.unpaid} aguardando pagamento` : "",
-    data.cancelled ? plural(data.cancelled, "cancelado sem venda", "cancelados sem venda") : "",
-    data.returned ? plural(data.returned, "devolvido sem venda", "devolvidos sem venda") : "",
+    data.cancelled ? plural(data.cancelled, "cancelado na Shopee", "cancelados na Shopee") : "",
+    data.returned ? plural(data.returned, "devolvido na Shopee", "devolvidos na Shopee") : "",
   ].filter(Boolean).join(", ");
 
   async function apply() {
@@ -61,7 +61,7 @@ export function ReconciliationCard({ data, onApplied }: { data: Reconciliation; 
 
   return (
     <Card>
-      <h2>Conferência</h2>
+      <h3>Pedidos com dúvida</h3>
       <p className="text-sm text-muted-foreground mb-4">
         {orders.length
           ? `${plural(orders.length, "pedido para conferir", "pedidos para conferir")}. O que está marcado só vale quando você aplicar.`
@@ -226,14 +226,14 @@ function CaseSale({ c, sale }: { c: Case; sale: NonNullable<Case["sale"]> }) {
       )}
       {/* o número só interessa quando não é o do pedido */}
       {sale.reference !== c.order_id && <>{sale.reference || "Sem número"}<br /></>}
-      {dia(sale.sold_on)}, {sale.received ? "recebida" : "a receber"}
+      {dia(sale.sold_on)}, {sale.received ? "recebido" : "a receber"}
     </Amount>
   );
 }
 
 function CaseChoice({ c, value, onChange }: { c: Case; value: Action | ""; onChange: (action: Action | "") => void }) {
   if (!c.actions.length) {
-    const to = c.situation === "no_stock" ? ["/entradas", "Abrir Compras"] : c.situation === "unmapped" ? null : ["/vendas", "Abrir Vendas"];
+    const to = c.situation === "no_stock" ? ["/entradas", "Abrir Compras"] : c.situation === "unmapped" ? null : ["/vendas", "Abrir Pedidos"];
     return (
       <p className="w-full sm:w-60 text-sm">
         {to ? <Link href={to[0]} className="underline">{to[1]}</Link> : "Escolha o produto acima"}

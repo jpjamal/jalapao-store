@@ -1,10 +1,12 @@
 /* Spec 063: textos e escolhas das telas Importações e Ads e lucro. As contas são testadas no backend. */
 import { expect, it } from "vitest";
 import {
-  adsSummary, batchLines, choiceOf, chunks, coverageWarnings, effects, moneyParts, productLabel, profitSummary, sumAmounts, toApply,
+  adsSummary, batchLines, choiceOf, chunks, coverageWarnings, effects, moneyParts, productLabel, profitSummary, skuNote, skuToFix,
+  sumAmounts, toApply,
 } from "@/features/marketplaces/lib";
 import {
-  type Action, type Case, type ImportBatch, type Performance, type ProductResult, type Totals,
+  type Action, type Case, type ImportBatch, type Performance, type ProductLink, type ProductResult,
+  type Totals,
 } from "@/features/marketplaces/types";
 
 const semEspaco = (s: string) => s.replace(/\u00a0/g, " ");
@@ -63,10 +65,10 @@ it("a confirmação diz o que muda no estoque e no caixa", () => {
   const escolhas: Record<string, Action> = { 2: "ads", 3: "sheet", 4: "sheet" };
   const textos = effects(casos, escolhas).map(semEspaco);
   expect(textos).toEqual([
-    "1 venda nova, a receber. O estoque e a embalagem baixam.",
-    "1 venda completada com preço cheio e taxas. Líquido, estoque e caixa não mudam.",
+    "1 pedido novo, a receber. O estoque e a embalagem baixam.",
+    "1 pedido completado com preço cheio e taxas. Líquido, estoque e caixa não mudam.",
     // só a venda já recebida mexe no Caixa
-    "2 vendas passam a ter o líquido da planilha. No Caixa entram R$ 3,00, das que já foram recebidas.",
+    "2 pedidos passam a ter o líquido da planilha. No Caixa entram R$ 3,00, dos que já foram recebidos.",
   ]);
 });
 
@@ -80,7 +82,23 @@ it("063-C11: diz quantos pedidos ficaram de fora por serem anteriores à data in
   expect(batchLines(batch)).toEqual([
     "01/09/2026 a 30/09/2026: 2 pedidos novos.",
     "15 pedidos de antes de 01/10/2026 ficaram de fora.",
-    "1 produto reconhecido pelas vendas já cadastradas.",
+    "1 produto reconhecido pelos pedidos já cadastrados.",
+  ]);
+  expect(batchLines({ ...batch, summary: { ...batch.summary, learned: 0, by_sku: 2 } } as ImportBatch).at(-1))
+    .toBe("2 produtos reconhecidos pelo SKU do anúncio.");
+});
+
+it("064-C6: lista o que acertar na Shopee, do mais grave para o menos", () => {
+  const link = (sku_status: ProductLink["sku_status"], channel_sku = ""): ProductLink => ({
+    listing_id: sku_status, title: sku_status, item_id: "", variation: "", orders: 0, units: 1, product_id: "p", product_name: "P",
+    suggestion_id: null, suggested_by: "", shop_sku: "SKU-P-0001", channel_sku, sku_status,
+  });
+  const links = [link("missing"), link("ok", "SKU-P-0001"), link("no_orders"), link("other_product", "SKU-Q-0002"), link("different", "ABC"), link("")];
+  expect(skuToFix(links).map(skuNote)).toEqual([
+    "Na Shopee está “SKU-Q-0002”, que é de outro produto da loja.",
+    "Na Shopee está “ABC”.",
+    "Sem SKU na Shopee no último pedido.",
+    "Ainda sem pedido para conferir o SKU.",
   ]);
 });
 

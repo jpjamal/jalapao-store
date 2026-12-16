@@ -10,6 +10,8 @@ export type OrdersSummary = {
   before_start: number;
   older: number;
   learned: number;
+  /* a partir da spec 064 */
+  by_sku?: number;
   problems: string[];
 };
 export type AdsSummary = {
@@ -34,7 +36,20 @@ export type StatementSummary = {
   before_start: number;
   problems: string[];
 };
+/* balanço da conta (spec 067) */
+export type BalanceSummary = {
+  result: "imported";
+  period: [string, string];
+  start: string;
+  orders: number;
+  paid: string;
+  recharged: string;
+  withdrawn: string;
+  new: number;
+  problems: string[];
+};
 export type ImportBatch =
+  | (Batch & { kind: "balance"; summary: BalanceSummary })
   | (Batch & { kind: "orders"; summary: OrdersSummary })
   | (Batch & { kind: "general" | "detailed"; summary: AdsSummary })
   | (Batch & { kind: "statement"; summary: StatementSummary });
@@ -76,6 +91,22 @@ export type Reconciliation = {
 export type Choice = { id: string; action: Action; sale_id?: string };
 export type ApplyResult = { applied: number; failed: { order_id: string; message: string }[] };
 
+/* Pagamentos do balanço diante dos pedidos da loja (spec 067) */
+export type PaymentAction = "receive" | "fix" | "reopen";
+export type PaymentRow = {
+  sale: string; order_id: string; action: PaymentAction | ""; sold_on: string; net: string;
+  received_on: string | null; paid_on: string | null; paid: string | null; difference: string | null; message: string;
+};
+export type Payments = {
+  until: string | null;
+  settled: number;
+  receive: PaymentRow[];
+  fix: PaymentRow[];
+  reopen: PaymentRow[];
+  problems: PaymentRow[];
+  unknown: { order_id: string; paid_on: string; paid: string; reason: "missing" | "pending" | "cancelled" }[];
+};
+
 export type ProductLink = {
   listing_id: string;
   title: string;
@@ -86,6 +117,10 @@ export type ProductLink = {
   product_id: string | null;
   product_name: string;
   suggestion_id: string | null;
+  suggested_by: "sku" | "name" | "";
+  shop_sku: string;
+  channel_sku: string;
+  sku_status: "ok" | "missing" | "different" | "other_product" | "no_orders" | "";
 };
 
 export type ChannelSettings = {
@@ -187,7 +222,9 @@ export type MarketplaceOrder = {
   sale_net: string | null;
   profit: string | null;
   ads_withheld: string | null;
+  /* nulos: sem relatório de Ads do mês (spec 065) */
   ads_estimated: string | null;
+  profit_after_ads: string | null;
 };
 
 /* marketplaces em que a loja vende; hoje só a Shopee tem importação */

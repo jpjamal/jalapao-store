@@ -49,7 +49,7 @@ export function ProductResults({ products }: { products: ProductResult[] }) {
         <ClearFilters visible={list.hasActiveFilters} onClick={list.clear} />
       </ListToolbar>
       {!list.visible?.length ? (
-        list.hasActiveFilters ? <Empty onClear={list.clear} /> : <Empty>Nenhuma venda nem gasto neste período.</Empty>
+        list.hasActiveFilters ? <Empty onClear={list.clear} /> : <Empty>Nenhum pedido nem gasto neste período.</Empty>
       ) : (
         <div className="overflow-auto">
           <table className="data-table">
@@ -104,10 +104,10 @@ function ProductDetail({ p, onClose }: { p: ProductResult; onClose: () => void }
       onClose={onClose}>
       {p.products.length > 1 && <ul className="text-sm list-disc pl-5">{p.products.map((name) => <li key={name}>{name}</li>)}</ul>}
       <div>
-        <h3>Vendas do período</h3>
+        <h3>No período</h3>
         <DetailList items={[
           ["Unidades vendidas", p.units],
-          ["Vendas", p.orders],
+          ["Pedidos", p.orders],
           ["Faturamento", brl(p.gross)],
           ["Lucro antes dos Ads", brl(p.profit_before)],
           ["Gasto com Ads", brl(p.ads)],

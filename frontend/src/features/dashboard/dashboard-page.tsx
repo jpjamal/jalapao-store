@@ -51,7 +51,7 @@ function Tabela({ head, rows }: { head: string[]; rows: (string | number)[][] })
 
 function Periodo({ data }: { data: Painel }) {
   const { current: atual, change: v } = data.metrics;
-  const semVenda = atual.count === 0 ? "Nenhuma venda neste período" : null;
+  const semVenda = atual.count === 0 ? "Nenhum pedido neste período" : null;
   return (
     <>
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4 mb-4">
@@ -59,7 +59,7 @@ function Periodo({ data }: { data: Painel }) {
         <KpiCard title="Lucro previsto" value={brl(atual.profit)}
           variation={variationText(v.profit_pct, "pct", "sem base de comparação")} />
         <KpiCard title="Margem" value={percent(atual.margin)} variation={variationText(v.margin_pp, "pp")} />
-        <KpiCard title="Vendas" value={String(atual.count)} variation={variationText(v.count_pct)}
+        <KpiCard title="Pedidos" value={String(atual.count)} variation={variationText(v.count_pct)}
           support={atual.count ? `Ticket médio ${brl(atual.ticket)}` : undefined} />
       </div>
       <div className="grid gap-4">
@@ -72,16 +72,16 @@ function Periodo({ data }: { data: Painel }) {
         <div className="grid lg:grid-cols-2 gap-4">
           <ChartCard title="Vendas por canal" subtitle="Faturamento do período, em reais" empty={semVenda}
             summary={channelSummary(data.channels)}
-            table={<Tabela head={["Canal", "Faturamento", "Lucro", "Vendas"]} rows={data.channels.map((c) => [
+            table={<Tabela head={["Canal", "Faturamento", "Lucro", "Pedidos"]} rows={data.channels.map((c) => [
               c.label, brl(c.gross), brl(c.profit), c.count])} />}>
             <BarList rows={data.channels.map((c) => ({
               key: c.channel, label: c.label, value: c.gross,
-              support: `Lucro ${brl(c.profit)} · ${c.count} ${c.count === 1 ? "venda" : "vendas"}`,
+              support: `Lucro ${brl(c.profit)} · ${c.count} ${c.count === 1 ? "pedido" : "pedidos"}`,
             }))} />
           </ChartCard>
           <ChartCard title="Produtos mais vendidos" subtitle="Os 10 de maior faturamento no período" empty={semVenda}
             summary={productsSummary(data.top_products)}
-            footnote="Lucro das vendas, já sem taxas, frete e embalagens. Em venda com vários produtos, esses custos são divididos pelo valor de cada item."
+            footnote="Lucro dos pedidos, já sem taxas, frete e embalagens. Em pedido com vários produtos, esses custos são divididos pelo valor de cada item."
             table={<Tabela head={["Produto", "Faturamento", "Unidades", "Lucro"]} rows={data.top_products.map((p) => [
               p.name, brl(p.gross), p.quantity, brl(p.profit)])} />}>
             <BarList rows={data.top_products.map((p) => ({
@@ -99,10 +99,10 @@ function Hoje({ data }: { data: Painel }) {
   const t = data.today;
   const cartoes: [string, string, string][] = [
     ["Saldo de caixa", brl(t.cash_balance), "Entradas recebidas menos saídas, desde o início"],
-    ["A receber", brl(t.receivable), "Vendas ainda sem recebimento"],
+    ["A receber", brl(t.receivable), "Pedidos ainda sem recebimento"],
     ["Estoque a custo", brl(t.stock_value), "Valor das unidades pelo custo médio"],
     ["Resultado do negócio", brl(t.business_result), "Lucro real mais entradas e menos despesas que contam, desde o início"],
-    ["Lucro real", brl(t.realized_profit), "Só das vendas já recebidas, desde o início"],
+    ["Lucro real", brl(t.realized_profit), "Só dos pedidos já recebidos, desde o início"],
   ];
   return (
     <div className="grid lg:grid-cols-[2fr_1fr] gap-4">
@@ -173,11 +173,11 @@ function Conteudo() {
         <Card className="mt-8">
           <h2>Comece pelo estoque</h2>
           <p className="text-muted-foreground mb-4">
-            Informe as quantidades disponíveis antes de registrar a primeira venda.
+            Informe as quantidades disponíveis antes de registrar o primeiro pedido.
           </p>
           <div className="flex flex-col sm:flex-row gap-1 sm:gap-5 text-primary font-semibold">
             <Link href="/entradas" className="py-2">Registrar compra ou produção →</Link>
-            <Link href="/vendas" className="py-2">Registrar venda →</Link>
+            <Link href="/vendas" className="py-2">Registrar pedido →</Link>
           </div>
         </Card>
       )}

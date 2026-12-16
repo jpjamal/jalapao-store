@@ -21,7 +21,7 @@ def _sales():
     return Sale.objects.select_related("label").prefetch_related("items__product")
 
 
-def _numbers(sale) -> set:
+def numbers_of(sale) -> set:
     label = getattr(sale, "label", None)
     # o número digitado à mão pode ter espaço ou minúscula
     return {n.strip().upper() for n in (sale.external_id, sale.reference, label.order_id if label else "")} - {""}
@@ -39,7 +39,7 @@ def sales_by_number(order_ids) -> dict:
         typed=Upper(Trim("reference")), on_label=Upper(Trim("label__order_id"))
     ).filter(Q(external_id__in=wanted) | Q(typed__in=wanted) | Q(on_label__in=wanted)).order_by("created_at")
     for sale in sales:
-        for number in _numbers(sale) & wanted:
+        for number in numbers_of(sale) & wanted:
             if number not in found or (is_live(sale) and not is_live(found[number])):
                 found[number] = sale
     return found
@@ -77,9 +77,9 @@ def unnumbered_sales(channel) -> list:
         channel=channel, status="confirmed", deleted_at__isnull=True, marketplace_order__isnull=True, external_id=""
     ))
     known = set(MarketplaceOrder.objects.filter(
-        channel=channel, order_id__in=set().union(*map(_numbers, sales))
+        channel=channel, order_id__in=set().union(*map(numbers_of, sales))
     ).values_list("order_id", flat=True))
-    return [sale for sale in sales if not _numbers(sale) & known]
+    return [sale for sale in sales if not numbers_of(sale) & known]
 
 
 def closeness(order, sale) -> tuple:

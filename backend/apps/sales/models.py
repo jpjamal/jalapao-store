@@ -41,6 +41,8 @@ class Sale(Entity):
         max_length=12, default="confirmed", choices=[("confirmed", "Confirmada"), ("cancelled", "Cancelada")]
     )
     received_at = models.DateTimeField(null=True, blank=True)
+    # dia em que o dinheiro entrou (spec 067); `received_at` é quando isso foi registrado
+    received_on = models.DateField(null=True, blank=True, db_index=True)
     cancelled_at = models.DateTimeField(null=True, blank=True)
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
 

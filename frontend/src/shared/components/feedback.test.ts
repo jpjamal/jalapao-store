@@ -34,6 +34,6 @@ it("052-C5 com filtro ativo, oferece limpar os filtros", () => {
 });
 
 it("052-C6 esqueleto anuncia o carregamento para leitor de tela", () => {
-  render(h(ListSkeleton, { rows: 3, label: "Carregando vendas…" }));
-  expect(screen.getByRole("status", { name: "Carregando vendas…" })).toBeTruthy();
+  render(h(ListSkeleton, { rows: 3, label: "Carregando pedidos…" }));
+  expect(screen.getByRole("status", { name: "Carregando pedidos…" })).toBeTruthy();
 });

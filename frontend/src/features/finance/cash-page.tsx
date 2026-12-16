@@ -5,6 +5,7 @@ import { brl } from "@/shared/lib/format";
 import { type Page } from "@/shared/api/types";
 import {
   originLabels,
+  type CashBalance,
   type CashCategory,
   type CashEntry,
   type CashSummaryRow,
@@ -27,6 +28,7 @@ import { type SortColumn } from "@/shared/lib/list";
 import { FormErrorsProvider, useFormErrors } from "@/shared/components/form-errors";
 import { Select } from "@/shared/ui/select";
 import { CashCharts } from "@/features/finance/components/cash-charts";
+import { BalanceCards } from "@/features/finance/components/balance-cards";
 
 /* categorias que o dono pode escolher: não são do sistema, estão ativas e combinam com o tipo */
 const choosable = (categories: CashCategory[], direction: string) =>
@@ -55,12 +57,13 @@ export default function Cash() {
   const q = useListQuery({ direction: "", category: "", origin: "", date_from: "", date_to: "" });
   // dados da tela: só a resposta da última busca entra (spec 049)
   const rowsQuery = useApi<Page<CashEntry>>(`cash?${q.queryString}`);
+  const balanceQuery = useApi<CashBalance>("cash/balance");
   const summaryQuery = useApi<CashSummaryRow[]>("cash/summary");
   const categoriesQuery = useApi<Page<CashCategory>>("cash-categories");
   const rows = rowsQuery.data;
   const summary = summaryQuery.data ?? NO_SUMMARY;
   const categories = categoriesQuery.data?.results ?? NO_CATEGORIES;
-  const loadError = rowsQuery.error || summaryQuery.error || categoriesQuery.error;
+  const loadError = rowsQuery.error || balanceQuery.error || summaryQuery.error || categoriesQuery.error;
   // o resumo por categoria é curto e já vem inteiro: busca e ordem acontecem na tela
   const summaryList = useClientList(summary, {
     texts: (s) => [s.category_name],
@@ -80,11 +83,13 @@ export default function Cash() {
   const [notice, setNotice] = useState("");
   const loadCategories = categoriesQuery.reload;
   const { reload: reloadRows } = rowsQuery;
+  const { reload: reloadBalance } = balanceQuery;
   const { reload: reloadSummary } = summaryQuery;
   const load = useCallback(() => {
     reloadRows();
+    reloadBalance();
     reloadSummary();
-  }, [reloadRows, reloadSummary]);
+  }, [reloadRows, reloadBalance, reloadSummary]);
 
   const toClassify = summary.find((s) => s.is_system && s.category_name === "A classificar")?.entries ?? 0;
   const options = choosable(categories, direction);
@@ -105,7 +110,7 @@ export default function Cash() {
     <>
       <PageHeader
         title="Caixa"
-        description="Recebimentos e despesas. Vendas pendentes só entram quando marcadas como recebidas."
+        description="Recebimentos e despesas. Pedidos a receber só entram quando marcados como recebidos."
         actions={<>
           <Button aria-expanded={open} onClick={() => setOpen(!open)}>
             {open ? "Fechar formulário" : "Novo lançamento"}
@@ -115,6 +120,7 @@ export default function Cash() {
           </Button>
         </>}
       />
+      {balanceQuery.data && <BalanceCards data={balanceQuery.data} />}
       <ErrorMessage message={error || loadError} />
       {notice && (
         <p role="status" className="text-success mb-4">

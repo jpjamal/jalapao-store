@@ -35,7 +35,8 @@ export function MarketplaceOrders({ start, end, channel }: { start: string; end:
     <Card>
       <h2>Pedidos importados</h2>
       <p className="text-sm text-muted-foreground mb-4 max-w-[65ch]">
-        O Ads de cada pedido é uma estimativa: gasto do anúncio no mês dividido pelas unidades vendidas no mês.
+        O Ads de cada pedido é uma estimativa: gasto do anúncio no mês dividido pelas unidades vendidas no mês. Traço: falta o
+        relatório de Ads do mês.
       </p>
       <ListToolbar activeCount={q.activeFilterCount}>
         <SearchBox value={q.search} onChange={q.setSearch} placeholder="Número do pedido ou anúncio…" />
@@ -57,7 +58,7 @@ export function MarketplaceOrders({ start, end, channel }: { start: string; end:
                 <SortableTh label="Preço cheio" sortKey="gross" sort={q.sort} onSort={q.toggleSort} />
                 <th>Taxas</th>
                 <SortableTh label="Líquido" sortKey="net" sort={q.sort} onSort={q.toggleSort} />
-                <th>Lucro da venda</th>
+                <th>Lucro</th>
                 <th>Ads estimado</th>
               </tr>
             </thead>
@@ -77,7 +78,7 @@ export function MarketplaceOrders({ start, end, channel }: { start: string; end:
                   <td data-label="Preço cheio" className="money">{brl(o.gross)}</td>
                   <td data-label="Taxas" className="money">{brl(o.fees)}</td>
                   <td data-label="Líquido" className="money">{brl(o.net)}</td>
-                  <td data-label="Lucro da venda" className="money">{o.sale_status === "confirmed" ? brlOu(o.profit) : "Sem venda"}</td>
+                  <td data-label="Lucro" className="money">{o.sale_status === "confirmed" ? brlOu(o.profit) : "Não entrou"}</td>
                   <td data-label="Ads estimado" className="money">
                     <div className="cell-stack">
                       {brlOu(o.ads_estimated)}
@@ -101,7 +102,6 @@ export function MarketplaceOrders({ start, end, channel }: { start: string; end:
 function OrderDetail({ o, onClose }: { o: MarketplaceOrder; onClose: () => void }) {
   const nonzero = (v: string | null) => (Number(v) ? brl(v as string) : "");
   const counted = o.sale_status === "confirmed";
-  const before = Number(o.profit) + Number(o.ads_withheld);
   return (
     <DetailDialog title={`Pedido ${o.order_id}`} subtitle={`${dia(o.ordered_on)} · ${o.status_display}`} onClose={onClose}>
       <ul className="text-sm">
@@ -124,14 +124,14 @@ function OrderDetail({ o, onClose }: { o: MarketplaceOrder; onClose: () => void 
         <h3>Na sua loja</h3>
         {counted ? (
           <DetailList items={[
-            ["Data da venda", o.sold_on && o.sold_on !== o.ordered_on ? dia(o.sold_on) : ""],
-            ["Líquido da venda", brlOu(o.sale_net)],
+            ["Data", o.sold_on && o.sold_on !== o.ordered_on ? dia(o.sold_on) : ""],
+            ["Líquido", brlOu(o.sale_net)],
             ["Recarga de Ads retida (real)", nonzero(o.ads_withheld)],
-            ["Lucro da venda", brlOu(o.profit)],
+            ["Lucro", brlOu(o.profit)],
             ["Ads estimado", brlOu(o.ads_estimated)],
-            ["Lucro depois do Ads estimado", o.ads_estimated == null ? "—" : brl(before - Number(o.ads_estimated))],
+            ["Lucro após Ads (estimado)", brlOu(o.profit_after_ads)],
           ]} />
-        ) : <p className="text-sm">{o.sale ? "A venda deste pedido foi cancelada." : "Este pedido ainda não virou venda."}</p>}
+        ) : <p className="text-sm">{o.sale ? "Este pedido foi cancelado na sua loja." : "Este pedido ainda não entrou na sua loja."}</p>}
       </div>
     </DetailDialog>
   );

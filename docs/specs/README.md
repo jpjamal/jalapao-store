@@ -68,9 +68,14 @@ foi feito e o que falta) → `validation.md` (evidência). Regras em
 | [059](059-preco-conferido-na-venda/spec.md) | Preço conferido na venda: sem preço zero e com o preço da última venda | no ar (10/12/2026) |
 | [060](060-material-de-consumo/spec.md) | Categoria Material de consumo: fitas e colas como despesa do mês | no ar (10/12/2026) |
 | [061](061-etiquetas-qr-manuais/spec.md) | Etiquetas de QR code dos manuais (Dummy Aranha), folha A4 para imprimir | no ar (15/12/2026) |
-| [062](062-insumo-acabou/spec.md) | Insumo usado até acabar: botão "Acabou", aviso de comprar e duração média | pronta para revisão |
-| [063](063-importacao-shopee/spec.md) | Importar pedidos e Ads da Shopee; lucro depois dos Ads por produto | pronta para revisão |
+| [062](062-insumo-acabou/spec.md) | Insumo usado até acabar: botão "Acabou", aviso de comprar e duração média | no ar (16/12/2026) |
+| [063](063-importacao-shopee/spec.md) | Importar pedidos e Ads da Shopee; lucro depois dos Ads por produto | no ar (16/12/2026) |
+| [064](064-anuncio-pelo-sku/spec.md) | Anúncio da Shopee reconhecido pelo SKU da loja | no ar (16/12/2026) |
+| [065](065-vendas-viram-pedidos/spec.md) | "Vendas" vira "Pedidos", e o lucro após Ads na lista | no ar (16/12/2026) |
+| [066](066-saldo-no-caixa/spec.md) | Saldo na tela do Caixa | no ar (16/12/2026) |
+| [067](067-recebido-quando-a-shopee-paga/spec.md) | Recebido só quando a Shopee paga: balanço e tela Recebimentos | no ar (16/12/2026) |
+| [068](068-importacao-simples/spec.md) | Importação simples: um botão para confirmar tudo | no ar (16/12/2026) |
 
 Specs 043 a 054 vêm da [auditoria de 29/11/2026](../auditoria-2026-11.md), que também diz a ordem sugerida.
 
-Próxima spec: **064**.
+Próxima spec: **069**.

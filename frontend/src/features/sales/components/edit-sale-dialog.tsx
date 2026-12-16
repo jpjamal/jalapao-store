@@ -72,14 +72,14 @@ export function EditSaleDialog({ sale, products, supplies, onSaved, onClose }: {
     <dialog ref={dialog} aria-labelledby="edit-sale-title"
       className="m-auto w-[min(96vw,48rem)] max-h-[92dvh] overflow-y-auto rounded-xl border bg-card p-5 text-card-foreground shadow-lg backdrop:bg-black/50"
       onCancel={(e) => { e.preventDefault(); if (!sending.current) onClose(); }}>
-      <h2 id="edit-sale-title">Editar venda</h2>
+      <h2 id="edit-sale-title">Editar pedido</h2>
       <p className="text-sm text-muted-foreground mb-4">
         Corrija canal, data, valores, produtos, quantidades e insumos. Produtos e insumos a menos voltam ao estoque;
         a mais saem do estoque. Sem estoque do produto, nada é salvo.
-        {sale.external_id && " A correção é local e mantém o vínculo com o pedido importado."}
+        {sale.external_id && " A correção é só na sua loja e mantém a ligação com o pedido do marketplace."}
       </p>
       {sale.received_at && <p className="mb-4 text-sm">
-        Venda já recebida: líquido atual de {brl(sale.net)}. Ao salvar, a diferença será registrada
+        Pedido já recebido: líquido atual de {brl(sale.net)}. Ao salvar, a diferença será registrada
         como entrada ou saída no Caixa, com a data de hoje.
       </p>}
       <form onSubmit={async (e) => {
@@ -120,7 +120,7 @@ export function EditSaleDialog({ sale, products, supplies, onSaved, onClose }: {
                 {Object.entries(channels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
             </div>
-            <div><label htmlFor="edit-sold_on">Data da venda</label>
+            <div><label htmlFor="edit-sold_on">Data do pedido</label>
               <Input id="edit-sold_on" name="edit-sold_on" type="date" required max={hoje()} defaultValue={sale.sold_on} />
             </div>
             <Field name="edit-reference" label={referenceLabel(channel)} required={isMarketplace(channel)}
@@ -168,7 +168,7 @@ export function EditSaleDialog({ sale, products, supplies, onSaved, onClose }: {
             <h3>Embalagens e insumos usados</h3>
             <p className="text-sm text-muted-foreground mb-3">
               A menos volta ao saldo; a mais sai do saldo (se faltar, baixa até onde tem e avisa). O que não mudar fica
-              com o custo de quando a venda foi registrada.
+              com o custo de quando o pedido foi registrado.
             </p>
             {used.map((u, index) => {
               const old = before.get(u.supply_id);
@@ -189,7 +189,7 @@ export function EditSaleDialog({ sale, products, supplies, onSaved, onClose }: {
                         ))}
                     </select>
                     {old && old.taken < old.requested && (
-                      <p className="text-xs text-muted-foreground mt-1">Faltou {old.requested - old.taken} quando a venda foi registrada.</p>
+                      <p className="text-xs text-muted-foreground mt-1">Faltou {old.requested - old.taken} quando o pedido foi registrado.</p>
                     )}
                   </div>
                   <div>

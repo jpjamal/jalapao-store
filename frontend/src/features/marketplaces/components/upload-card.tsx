@@ -8,7 +8,8 @@ import { batchLines } from "@/features/marketplaces/lib";
 import { type ImportBatch } from "@/features/marketplaces/types";
 
 /* Envio dos arquivos da Shopee (spec 063). Um ou vários de uma vez, um por vez para o servidor: pedidos, Dados Gerais de
-   Anúncios, Dados do GMV Max da Loja e o extrato de Ads. O sistema reconhece cada um pelo conteúdo, e enviar só guarda o que ele informa. */
+   Anúncios, Dados do GMV Max da Loja, balanço e extrato de Ads. O sistema reconhece cada um pelo conteúdo, e enviar só
+   guarda o que ele informa. */
 type Sent = { key: string; name: string; state: "sending" | "done" | "error"; kind?: string; lines: string[] };
 
 const ICONS = { sending: LoaderCircle, done: CircleCheck, error: CircleAlert };
@@ -43,10 +44,10 @@ export function UploadCard({ firstTime, onSent }: { firstTime?: boolean; onSent:
 
   return (
     <Card>
-      <h2>Enviar arquivos da Shopee</h2>
+      <h2>Enviar arquivos</h2>
       <p className="text-sm text-muted-foreground mb-4 max-w-[65ch]">
-        Planilha de pedidos (.xlsx), relatórios e extrato de Ads (.csv), um ou vários de uma vez. Enviar não muda vendas, estoque nem
-        caixa: você confere e aplica abaixo.
+        <strong>No dia a dia:</strong> Pedidos e Balanço. <strong>Uma vez por semana:</strong> os dois relatórios de Ads. Pode enviar todos
+        juntos. Nada muda até você confirmar abaixo.
       </p>
       {firstTime !== undefined && <FileGuide startOpen={firstTime} />}
       <label htmlFor="arquivos-shopee">Arquivos</label>

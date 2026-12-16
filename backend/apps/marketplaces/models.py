@@ -41,6 +41,7 @@ class ImportBatch(Entity):
         GENERAL = GENERAL, "Ads: dados gerais"
         DETAILED = DETAILED, "Ads: GMV Max da Loja"
         STATEMENT = "statement", "Ads: extrato"
+        BALANCE = "balance", "Balanço"
 
     channel = models.CharField(max_length=20, choices=CHANNELS)
     kind = models.CharField(max_length=10, choices=Kind.choices)
@@ -140,6 +141,25 @@ class MarketplaceOrder(Entity):
     @property
     def fees(self):
         return self.commission + self.service_fee + self.transaction_fee
+
+
+class OrderPayment(Entity):
+    """Linha do balanço de um pedido (spec 067): quando e quanto o marketplace pagou. Negativo é desconto posterior."""
+
+    channel = models.CharField(max_length=20, choices=CHANNELS)
+    order_id = models.CharField(max_length=40)
+    moment = models.DateTimeField()
+    kind = models.CharField(max_length=80)
+    amount = models.DecimalField(max_digits=14, decimal_places=2)
+    batch = models.ForeignKey(ImportBatch, on_delete=models.PROTECT, related_name="payments")
+
+    class Meta:
+        ordering = ["moment", "order_id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["channel", "order_id", "moment", "kind", "amount"], name="order_payment_unique"
+            )
+        ]
 
 
 class MarketplaceOrderLine(Entity):

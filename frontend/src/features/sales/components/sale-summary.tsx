@@ -1,6 +1,6 @@
 import { brl } from "@/shared/lib/format";
 
-/* Resumo da venda antes de confirmar (spec 048). Os números vêm da prévia da API, com a mesma regra da venda; o
+/* Resumo do pedido antes de confirmar (spec 048). Os números vêm da prévia da API, com a mesma regra da venda; o
    custo é o custo médio de agora, por isso é estimativa. Avisos não bloqueiam: o dono decide. */
 export type SalePreview = {
   gross: string;
@@ -14,7 +14,7 @@ export type SalePreview = {
 
 export function warningText(w: SalePreview["warnings"][number]) {
   return w.code === "preco_zero"
-    ? "Preço zero: a venda não vai gerar receita."
+    ? "Preço zero: o pedido não vai gerar receita."
     : `Abaixo do custo (custo ${brl(w.unit_cost)} por unidade).`;
 }
 
@@ -41,8 +41,8 @@ export function SaleSummary({
   );
   const negativo = preview && Number(preview.profit) < 0;
   return (
-    <section aria-labelledby="resumo-venda" className="border rounded-md p-4 my-5">
-      <h3 id="resumo-venda">Resumo da venda</h3>
+    <section aria-labelledby="resumo-pedido" className="border rounded-md p-4 my-5">
+      <h3 id="resumo-pedido">Resumo do pedido</h3>
       <div aria-live="polite">
         {error ? (
           <p className="text-sm text-destructive mt-2">{error}</p>
@@ -68,7 +68,7 @@ export function SaleSummary({
             </dl>
             {(negativo || preview.warnings.length > 0) && (
               <ul className="mt-3 text-sm space-y-1" role="list">
-                {negativo && <li><strong>Lucro negativo:</strong> a venda sai no prejuízo.</li>}
+                {negativo && <li><strong>Lucro negativo:</strong> o pedido sai no prejuízo.</li>}
                 {preview.warnings.map((w) => <li key={`${w.product_id}-${w.code}`}>⚠ {warningText(w)}</li>)}
               </ul>
             )}

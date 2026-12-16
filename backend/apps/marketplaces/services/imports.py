@@ -21,6 +21,7 @@ from apps.marketplaces.models import (
     ImportBatch,
     MarketplaceOrder,
     MarketplaceOrderLine,
+    OrderPayment,
 )
 from apps.marketplaces.services import links
 from apps.marketplaces.services.channel import SHOPEE, ensure_start, settings_for
@@ -78,10 +79,13 @@ def _save_orders(config, parsed, batch):
             count["before_start"] += 1
         else:
             count[_save_order(order, record, batch)] += 1
+    # as vendas do dono primeiro: elas valem mais que o SKU escrito no anúncio (064-C5)
     learned = links.learn(config.channel, sales_to_learn_from(config.channel))
+    by_sku = links.learn_from_sku(config.channel)
     batch.summary = {
         "result": "imported", "period": [str(min(days)), str(max(days))], "start": str(start),
-        "orders": len(parsed.orders), **count, "learned": learned, "problems": list(parsed.problems[:20]),
+        "orders": len(parsed.orders), **count, "learned": learned, "by_sku": by_sku,
+        "problems": list(parsed.problems[:20]),
     }
     batch.save(update_fields=["summary", "updated_at"])
 
@@ -127,16 +131,10 @@ def _remember_shop(config, record):
         config.save(update_fields=["shop_id", "updated_at"])
 
 
-def _save_statement(config, record, batch):
-    """Guarda os créditos que ainda não se conhece. Nunca apaga: um extrato antigo do mesmo dia só tem menos."""
-    _same_shop(config, record)
-    start = ensure_start(config, record.start)
-    rows = [row for row in record.credits if row.day >= start]
-    spend = [amount for day, amount in record.spend if day >= start]
-    problems = [text for day, text in record.problems if day >= start]
-    total = {kind: sum((row.amount for row in rows if row.kind == kind), 0) for kind in (RECHARGE, AUTOMATIC, FREE)}
+def _new_credits(config, rows, batch) -> list:
+    """Os créditos que ainda não se conhece. A mesma recarga vem no extrato e no balanço e conta uma vez."""
     known = set(AdsCredit.objects.filter(
-        channel=config.channel, day__range=(record.start, record.end)
+        channel=config.channel, day__in={row.day for row in rows}
     ).values_list("day", "kind", "amount", "position"))
     seen, new = Counter(), []
     for row in rows:
@@ -146,6 +144,44 @@ def _save_statement(config, record, batch):
                 channel=config.channel, day=row.day, kind=row.kind, amount=row.amount, position=seen[key], batch=batch
             ))
         seen[key] += 1
+    return new
+
+
+def _save_balance(config, record, batch):
+    """Guarda os pagamentos e as recargas do balanço (spec 067). Pagamento de pedido antigo também fica: é a conferência
+    que diz se ele é da loja."""
+    start = ensure_start(config, record.start)
+    rows = [row for row in record.recharges if row.day >= start]
+    known = set(OrderPayment.objects.filter(
+        channel=config.channel, order_id__in={row.order_id for row in record.payments}
+    ).values_list("order_id", "moment", "kind", "amount"))
+    payments = [row for row in record.payments if (row.order_id, row.moment, row.kind, row.amount) not in known]
+    credits = _new_credits(config, rows, batch)
+    batch.summary = {
+        "result": "imported", "period": [str(record.start), str(record.end)], "start": str(start),
+        "orders": len({row.order_id for row in record.payments}),
+        "paid": str(money(sum((row.amount for row in record.payments), 0))),
+        "recharged": str(money(sum((row.amount for row in rows), 0))), "withdrawn": str(money(record.withdrawn)),
+        "new": len(payments) + len(credits), "problems": [text for _, text in record.problems][:20],
+    }
+    batch.save()
+    OrderPayment.objects.bulk_create([
+        OrderPayment(channel=config.channel, order_id=row.order_id, moment=row.moment, kind=row.kind,
+                     amount=row.amount, batch=batch)
+        for row in payments
+    ])
+    AdsCredit.objects.bulk_create(credits)
+
+
+def _save_statement(config, record, batch):
+    """Guarda os créditos que ainda não se conhece. Nunca apaga: um extrato antigo do mesmo dia só tem menos."""
+    _same_shop(config, record)
+    start = ensure_start(config, record.start)
+    rows = [row for row in record.credits if row.day >= start]
+    spend = [amount for day, amount in record.spend if day >= start]
+    problems = [text for day, text in record.problems if day >= start]
+    total = {kind: sum((row.amount for row in rows if row.kind == kind), 0) for kind in (RECHARGE, AUTOMATIC, FREE)}
+    new = _new_credits(config, rows, batch)
     batch.summary = {
         "result": "before_start" if record.end < start else "imported", "period": [str(record.start), str(record.end)],
         "start": str(start), "recharged": str(money(total[RECHARGE])), "automatic": str(money(total[AUTOMATIC])),
@@ -226,4 +262,4 @@ def _replaces(record, report) -> bool:
     return True
 
 
-SAVERS = {"orders": _save_orders, "ads": _save_ads, "statement": _save_statement}
+SAVERS = {"orders": _save_orders, "ads": _save_ads, "statement": _save_statement, "balance": _save_balance}

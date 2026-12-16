@@ -81,7 +81,7 @@ def quote_sale(*, data, lock=False) -> SaleQuote:
     totals = sale_totals(items=rows, discount=discount, fee=fee, shipping=shipping, ads_withheld=ads_withheld)
     sold_on = data.get("sold_on") or timezone.localdate()
     if sold_on > timezone.localdate():
-        raise ValidationError({"sold_on": "A data da venda não pode ser futura."})
+        raise ValidationError({"sold_on": "A data do pedido não pode ser futura."})
     return SaleQuote(
         products=products, item_costs=item_costs, items_cost=sum(item_costs.values(), Decimal(0)),
         discount=discount, fee=fee, shipping=shipping, ads_withheld=ads_withheld, gross=totals.gross, net=totals.net,
@@ -119,13 +119,13 @@ def _check_order_number(*, channel, reference, sale_id=None):
     if channel not in Sale.MARKETPLACES:
         return
     if not reference:
-        raise ValidationError({"reference": "Informe o número do pedido. Venda de marketplace não é salva sem ele."})
+        raise ValidationError({"reference": "Informe o número do pedido. Pedido de marketplace não é salvo sem ele."})
     same = Sale.objects.filter(status="confirmed", deleted_at__isnull=True).exclude(pk=sale_id).filter(
         Q(reference__iexact=reference) | Q(external_id__iexact=reference) | Q(label__order_id__iexact=reference)
     ).first()
     if same:
         raise ValidationError({"reference": (
-            f"Já existe uma venda com o pedido {reference}, de {same.sold_on:%d/%m/%Y}, no canal "
+            f"Já existe um pedido com o número {reference}, de {same.sold_on:%d/%m/%Y}, no canal "
             f"{same.get_channel_display()}."
         )})
 
@@ -208,7 +208,7 @@ def create_sale(*, data, actor):
 def save_sale_label(*, sale_id, data, actor):
     sale = Sale.objects.select_for_update().get(pk=sale_id)
     if sale.deleted_at:
-        raise ValidationError({"status": "Venda excluída não pode receber uma nova etiqueta."})
+        raise ValidationError({"status": "Pedido excluído não pode receber uma nova etiqueta."})
     label, _ = SaleLabel.objects.update_or_create(
         sale=sale,
         defaults={
@@ -230,34 +230,92 @@ def save_sale_label(*, sale_id, data, actor):
 def receipt_day(sale):
     """Dia em que o dinheiro da venda entrou no Caixa (spec 044): a data do lançamento de recebimento, que pode ser
     anterior ao clique; venda de líquido zero não tem lançamento e vale o dia do clique."""
-    entry = CashEntry.objects.filter(sale=sale, description="Recebimento de venda").order_by("created_at").first()
-    return entry.occurred_on if entry else timezone.localdate(sale.received_at)
+    return sale.received_on or timezone.localdate(sale.received_at)
+
+
+RECEIPT = "Recebimento de venda"
 
 
 @transaction.atomic
 def receive_sale(*, sale_id, actor, received_on=None):
     sale = Sale.objects.select_for_update().get(pk=sale_id)
     if sale.status == "cancelled":
-        raise ValidationError({"status": "Venda cancelada não pode ser recebida."})
+        raise ValidationError({"status": "Pedido cancelado não pode ser recebido."})
     if not sale.received_at:
         # "Recebido em" (spec 044): o dinheiro pode ter caído antes do clique; não no futuro nem antes da venda
         received_on = received_on or timezone.localdate()
         if received_on > timezone.localdate():
             raise ValidationError({"received_on": "O recebimento não pode ter data futura."})
         if received_on < sale.sold_on:
-            raise ValidationError({"received_on": "O recebimento não pode ser antes da data da venda."})
+            raise ValidationError({"received_on": "O recebimento não pode ser antes da data do pedido."})
+        before = _snapshot(sale)
+        sale.received_at, sale.received_on = timezone.now(), received_on
+        sale.save(update_fields=["received_at", "received_on", "updated_at"])
+        revision = None
+        if CashEntry.objects.filter(sale=sale, direction="in", sale_revision__isnull=True).exists():
+            # recebido de novo depois de desfeito (spec 067): fica ligado ao histórico, como as correções
+            revision = SaleRevision.objects.create(
+                sale=sale, actor=actor, action="edit", before=before, after=_snapshot(sale)
+            )
         if sale.net > 0:
             CashEntry.objects.create(
-                direction="in",
-                amount=sale.net,
-                description="Recebimento de venda",
-                occurred_on=received_on,
-                sale=sale,
-                actor=actor,
+                direction="in", amount=sale.net, description=RECEIPT, occurred_on=received_on, sale=sale,
+                sale_revision=revision, actor=actor,
             )
-        sale.received_at = timezone.now()
-        sale.save(update_fields=["received_at", "updated_at"])
     return sale
+
+
+@transaction.atomic
+def undo_receipt(*, sale_id, actor):
+    """Volta o pedido para A receber (spec 067). O valor sai do Caixa no dia em que tinha entrado, para os meses
+    ficarem certos; o recebimento e o estorno continuam no histórico."""
+    sale = Sale.objects.select_for_update().get(pk=sale_id)
+    if sale.status != "confirmed" or sale.deleted_at:
+        raise ValidationError({"status": "Pedido cancelado ou excluído não pode voltar para A receber."})
+    if not sale.received_at:
+        return sale
+    before, day = _snapshot(sale), receipt_day(sale)
+    sale.received_at = sale.received_on = None
+    sale.save(update_fields=["received_at", "received_on", "updated_at"])
+    revision = SaleRevision.objects.create(sale=sale, actor=actor, action="edit", before=before, after=_snapshot(sale))
+    if sale.net > 0:
+        CashEntry.objects.create(
+            direction="out", amount=sale.net, description="Recebimento desfeito", occurred_on=day, sale=sale,
+            sale_revision=revision, actor=actor,
+        )
+    return sale
+
+
+@transaction.atomic
+def settle_sale(*, sale_id, amount, paid_on, keep_withheld, actor):
+    """Deixa o pedido recebido com o valor e a data que o marketplace pagou (spec 067). A diferença para o líquido
+    entra na taxa. No já recebido, o lançamento muda de data e a diferença vai para o Caixa; o antes fica no
+    histórico. Sem `keep_withheld`, a recarga de Ads retida é zerada: o pagamento mostrou que ela não existiu."""
+    sale = Sale.objects.select_for_update().get(pk=sale_id)
+    if sale.status != "confirmed" or sale.deleted_at:
+        raise ValidationError({"status": "Pedido cancelado ou excluído não pode ser recebido."})
+    if paid_on < sale.sold_on:
+        raise ValidationError({"received_on": "O pagamento é de antes da data do pedido. Corrija a data do pedido."})
+    before, old_net = _snapshot(sale), sale.net
+    withheld = sale.ads_withheld if keep_withheld else Decimal(0)
+    fee = money(sale.gross - sale.discount - sale.shipping_cost - withheld - amount)
+    if amount <= 0 or fee < 0:
+        raise ValidationError({"net": "O valor pago não cabe no pedido. Confira os valores dele."})
+    sale.ads_withheld, sale.platform_fee, sale.net = withheld, fee, amount
+    sale.profit = amount - sale.cost_total - sale.supplies_cost
+    received = sale.received_at is not None
+    if received and sale.received_on != paid_on:
+        receipt = CashEntry.objects.filter(sale=sale, description=RECEIPT).order_by("-created_at").first()
+        if receipt:
+            receipt.occurred_on = paid_on
+            receipt.save(update_fields=["occurred_on", "updated_at"])
+        sale.received_on = paid_on
+    sale.save(update_fields=["ads_withheld", "platform_fee", "net", "profit", "received_on", "updated_at"])
+    after = _snapshot(sale)
+    if after != before:
+        revision = SaleRevision.objects.create(sale=sale, actor=actor, action="edit", before=before, after=after)
+        _cash_correction(sale, revision, old_net, actor, on=paid_on)
+    return sale if received else receive_sale(sale_id=sale.pk, actor=actor, received_on=paid_on)
 
 
 @transaction.atomic
@@ -293,7 +351,7 @@ def cancel_sale(*, sale_id, actor):
 def _snapshot(sale):
     fields = ("channel", "sold_on", "reference", "external_channel", "external_id", "gross", "discount",
               "platform_fee", "shipping_cost", "ads_withheld", "net", "profit", "cost_total", "supplies_cost", "status",
-              "received_at", "cancelled_at", "deleted_at")
+              "received_at", "received_on", "cancelled_at", "deleted_at")
     result = {name: str(getattr(sale, name)) if getattr(sale, name) is not None else None for name in fields}
     result["items"] = [
         {"id": str(item.id), "product": str(item.product_id), "product_name": item.product_name,
@@ -321,7 +379,7 @@ def _edit_items(sale, rows, remove_ids, actor):
     new = [row for row in rows if not row.get("id")]
     touched = [row["id"] for row in existing] + list(remove_ids)
     if len(set(touched)) != len(touched) or any(i not in items for i in touched):
-        raise ValidationError({"items": "Item repetido ou que não pertence a esta venda."})
+        raise ValidationError({"items": "Item repetido ou que não pertence a este pedido."})
     # spec 059: preço zero não entra pela correção. Item que já estava a zero (venda antiga ou importada do Mercado
     # Livre) pode seguir assim, para corrigir só a data ou a taxa; mudar o preço para zero ou item novo a zero, não.
     for index, row in enumerate(rows):
@@ -331,11 +389,11 @@ def _edit_items(sale, rows, remove_ids, actor):
     kept_products = {item.product_id for item in items.values() if item.id not in removed}
     new_ids = [row["product_id"] for row in new]
     if len(set(new_ids)) != len(new_ids) or kept_products & set(new_ids):
-        raise ValidationError({"items": "O mesmo produto não pode aparecer duas vezes na venda."})
+        raise ValidationError({"items": "O mesmo produto não pode aparecer duas vezes no pedido."})
     if any(row.get("quantity") is None for row in new):
         raise ValidationError({"items": "Informe a quantidade do produto novo."})
     if len(items) - len(removed) + len(new) == 0:
-        raise ValidationError({"items": "A venda precisa ter pelo menos um item."})
+        raise ValidationError({"items": "O pedido precisa ter pelo menos um item."})
     products = {}
     if new_ids:
         products = {p.id: p for p in Product.objects.select_for_update().filter(id__in=new_ids).order_by("id")}
@@ -387,13 +445,14 @@ def _edit_items(sale, rows, remove_ids, actor):
     return sorted(items.values(), key=lambda item: str(item.id))
 
 
-def _cash_correction(sale, revision, old_net, actor):
-    """Diferença de líquido de uma venda já recebida: um lançamento no Caixa, hoje, ligado à correção."""
+def _cash_correction(sale, revision, old_net, actor, on=None):
+    """Diferença de líquido de uma venda já recebida: um lançamento no Caixa, hoje ou em `on`, ligado à correção."""
     difference = sale.net - old_net
     if sale.received_at and difference:
         CashEntry.objects.create(
             sale=sale, sale_revision=revision, actor=actor, direction="in" if difference > 0 else "out",
-            amount=abs(difference), occurred_on=timezone.localdate(), description="Correção de valor de venda",
+            amount=abs(difference), occurred_on=on or timezone.localdate(),
+            description="Correção de valor de venda",
         )
 
 
@@ -407,12 +466,12 @@ def edit_sale(*, sale_id, data, actor):
             raise ValidationError({"request_key": "Chave já utilizada com outro conteúdo."})
         return sale
     if sale.status != "confirmed" or sale.deleted_at:
-        raise ValidationError({"status": "Venda cancelada ou excluída não pode ser editada."})
+        raise ValidationError({"status": "Pedido cancelado ou excluído não pode ser editado."})
     if sale.updated_at != data["expected_updated_at"]:
-        raise ValidationError({"version": "Esta venda mudou. Feche e abra a edição para carregar os valores atuais."})
+        raise ValidationError({"version": "Este pedido mudou. Feche e abra a edição para carregar os valores atuais."})
     if sale.received_at and not actor.has_perm("finance.add_cashentry"):
         from django.core.exceptions import PermissionDenied
-        raise PermissionDenied("Sem permissão para corrigir o caixa de uma venda recebida.")
+        raise PermissionDenied("Sem permissão para corrigir o caixa de um pedido recebido.")
     before, old_net = _snapshot(sale), sale.net
     items = _edit_items(sale, data.get("items", []), data.get("remove_items", []), actor)
     if "supplies" in data:
@@ -421,10 +480,10 @@ def edit_sale(*, sale_id, data, actor):
         sale.supplies_cost = sum((line.cost_total for line in lines), Decimal(0))
     if "sold_on" in data:
         if data["sold_on"] > timezone.localdate():
-            raise ValidationError({"sold_on": "A data da venda não pode ser futura."})
+            raise ValidationError({"sold_on": "A data do pedido não pode ser futura."})
         # venda recebida não pode ter data depois do recebimento (spec 044)
         if sale.received_at and data["sold_on"] > receipt_day(sale):
-            raise ValidationError({"sold_on": "A data da venda não pode ser depois do recebimento."})
+            raise ValidationError({"sold_on": "A data do pedido não pode ser depois do recebimento."})
         sale.sold_on = data["sold_on"]
     for field in ("channel", "reference", "discount", "platform_fee", "shipping_cost", "ads_withheld"):
         if field in data:
@@ -460,12 +519,12 @@ def apply_order_values(
     fica no histórico. Quem chama trava o pedido e não repete a aplicação."""
     sale = Sale.objects.select_for_update().get(pk=sale_id)
     if sale.status != "confirmed" or sale.deleted_at:
-        raise ValidationError({"status": "Venda cancelada ou excluída não pode receber os valores do pedido."})
+        raise ValidationError({"status": "Pedido cancelado ou excluído na sua loja não pode receber os valores do marketplace."})
     if sale.external_id and (sale.external_channel, sale.external_id) != (external_channel, external_id):
-        raise ValidationError({"external_id": "Esta venda já está ligada a outro pedido."})
+        raise ValidationError({"external_id": "Este pedido da sua loja já está ligado a outro pedido do marketplace."})
     items = list(sale.items.select_for_update().order_by("id"))
     if {item.product_id for item in items} != set(prices):
-        raise ValidationError({"items": "Os produtos da venda não são os do pedido."})
+        raise ValidationError({"items": "Os produtos do pedido na sua loja não são os do marketplace."})
     before, old_net = _snapshot(sale), sale.net
     gross = money(sum(prices[item.product_id] * item.quantity for item in items))
     fee = money(gross - discount - shipping_cost - ads_withheld - net)

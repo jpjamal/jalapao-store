@@ -18,6 +18,7 @@ import {
   SlidersHorizontal,
   Tag,
   Trash2,
+  Undo2,
   Upload,
   XCircle,
 } from "lucide-react";
@@ -30,6 +31,7 @@ const icons = {
   cancel: XCircle,
   label: Tag,
   receive: Banknote,
+  undo: Undo2,
   pay: Banknote,
   buy: ShoppingCart,
   consume: PackageMinus,

@@ -189,7 +189,7 @@ export function SaleLabelEditor({
           disabled={busy}
           onClick={() => onChange(emptySaleLabel())}
         >
-          Retirar etiqueta desta venda
+          Retirar etiqueta deste pedido
         </button>
       )}
       {status && <p role="status" className="text-sm text-muted-foreground">{status}</p>}

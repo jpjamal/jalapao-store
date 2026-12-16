@@ -156,7 +156,7 @@ export function SaleForm({
 
   return (
     <Card className="mb-5">
-      <h2>Registrar venda</h2>
+      <h2>Registrar pedido</h2>
       <FormErrorsProvider errors={form.errors}>
 <form {...form.formProps}
         onChange={(e) => {
@@ -264,7 +264,7 @@ export function SaleForm({
             </select>
           </div>
           <div>
-            <label htmlFor="sold_on">Data da venda</label>
+            <label htmlFor="sold_on">Data do pedido</label>
             <Input id="sold_on" name="sold_on" type="date" required max={hoje()} defaultValue={hoje()} />
           </div>
           <div>
@@ -279,9 +279,9 @@ export function SaleForm({
         <div className="border rounded-md p-4 mb-5">
           <h3>Embalagens e insumos usados (opcional)</h3>
           <p className="text-sm text-muted-foreground mb-3">
-            Caixa, saco, etiqueta e outros: dão baixa no saldo de insumos junto com a venda e o custo deles sai
-            do lucro desta venda. A embalagem padrão dos produtos já vem preenchida; mude se usou outra. Se
-            faltar saldo, a venda continua e o insumo é baixado só até onde tem.
+            Caixa, saco, etiqueta e outros: dão baixa no saldo de insumos junto com o pedido e o custo deles sai
+            do lucro dele. A embalagem padrão dos produtos já vem preenchida; mude se usou outra. Se
+            faltar saldo, o pedido continua e o insumo é baixado só até onde tem.
           </p>
           {suppliesError ? (
             <p role="alert" className="text-sm text-destructive mb-3">
@@ -357,7 +357,7 @@ export function SaleForm({
         </div>
         <FormActions>
           <Button disabled={busy || readingLabel}>
-            {busy ? "Registrando…" : readingLabel ? "Lendo etiqueta…" : "Confirmar venda e baixar estoque"}
+            {busy ? "Registrando…" : readingLabel ? "Lendo etiqueta…" : "Confirmar pedido e baixar estoque"}
           </Button>
         </FormActions>
       </form>
