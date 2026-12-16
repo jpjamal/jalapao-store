@@ -6,6 +6,8 @@ Origem: o dono, em 16/12/2026: "a parte de importação quero que seja mais simp
 
 1. A tela tem três partes: **enviar**, **o que vai mudar** e **mais opções** (recolhido).
 2. Arquivos do dia a dia: **Pedidos** e **Balanço**. Ads é uma vez por semana. O extrato de Ads passa a ser opcional.
+   A tela mostra sempre, sem precisar abrir nada, o que enviar (Pedidos, Balanço e Ads), para que serve e quando (pedido do dono depois
+   da publicação).
 3. **O que vai mudar** resume em frases o que não tem dúvida e tem um botão só, **Confirmar tudo**: pedidos novos, pagamentos, correções,
    pedidos que voltam para A receber e recargas que faltam. Cada grupo abre para ver os pedidos e pode ser desmarcado.
 4. A ordem é: pedidos, pagamentos, recargas. Pedido criado agora e já pago também sai como recebido.

@@ -15,6 +15,32 @@ type Sent = { key: string; name: string; state: "sending" | "done" | "error"; ki
 const ICONS = { sending: LoaderCircle, done: CircleCheck, error: CircleAlert };
 const STATES = { sending: "Enviando…", done: "Recebido", error: "Recusado" };
 
+/* O que enviar, sempre à vista (spec 068). Onde baixar cada arquivo fica no guia recolhido. */
+const WHAT = [
+  { name: "Pedidos", files: "1 arquivo", when: "Todo dia", use: "Os pedidos da loja, com produtos, preço e taxas. Pedido novo entra e o estoque baixa." },
+  { name: "Balanço", files: "1 arquivo", when: "Todo dia", use: "O que a Shopee já pagou. Marca os pedidos como recebidos e traz as recargas de Ads." },
+  { name: "Ads", files: "2 arquivos", when: "Toda semana", use: "Dados Gerais de Anúncios e GMV Max da Loja. Dizem quanto foi gasto e em qual produto." },
+];
+
+function WhatToSend() {
+  return (
+    <>
+      <ul className="grid gap-3 md:grid-cols-3">
+        {WHAT.map((w) => (
+          <li key={w.name} className="rounded-md bg-muted p-3 text-sm min-w-0">
+            <p className="font-semibold text-base">{w.name}</p>
+            <p className="font-semibold">{w.when} · {w.files}</p>
+            <p className="mt-1">{w.use}</p>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 mb-4 text-sm text-muted-foreground max-w-[65ch]">
+        <strong>Extrato de Ads, só se precisar:</strong> quando pagar recarga por Pix ou cartão, ganhar crédito grátis ou usar a recarga automática.
+      </p>
+    </>
+  );
+}
+
 /* `firstTime`: nenhum arquivo enviado ainda; indefinido enquanto a lista carrega. */
 export function UploadCard({ firstTime, onSent }: { firstTime?: boolean; onSent: () => void }) {
   const input = useRef<HTMLInputElement>(null);
@@ -45,10 +71,10 @@ export function UploadCard({ firstTime, onSent }: { firstTime?: boolean; onSent:
   return (
     <Card>
       <h2>Enviar arquivos</h2>
-      <p className="text-sm text-muted-foreground mb-4 max-w-[65ch]">
-        <strong>No dia a dia:</strong> Pedidos e Balanço. <strong>Uma vez por semana:</strong> os dois relatórios de Ads. Pode enviar todos
-        juntos. Nada muda até você confirmar abaixo.
+      <p className="text-sm text-muted-foreground mb-3 max-w-[65ch]">
+        Envie estes arquivos da Shopee. Pode mandar todos juntos: o sistema reconhece cada um, e nada muda até você confirmar abaixo.
       </p>
+      <WhatToSend />
       {firstTime !== undefined && <FileGuide startOpen={firstTime} />}
       <label htmlFor="arquivos-shopee">Arquivos</label>
       <input ref={input} id="arquivos-shopee" type="file" multiple accept=".xlsx,.csv" disabled={busy}

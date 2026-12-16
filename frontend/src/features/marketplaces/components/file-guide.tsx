@@ -45,7 +45,7 @@ export function FileGuide({ startOpen }: { startOpen: boolean }) {
   const [open, setOpen] = useState(startOpen);
   return (
     <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)} className="mb-4 rounded-md border p-4 text-sm">
-      <summary className="cursor-pointer select-none font-semibold w-fit py-1">Quais arquivos enviar e onde baixar</summary>
+      <summary className="cursor-pointer select-none font-semibold w-fit py-1">Onde baixar cada arquivo na Shopee</summary>
       <p className="mt-2 max-w-[65ch]">
         Baixe pelo computador, na{" "}
         <a href="https://seller.shopee.com.br" target="_blank" rel="noopener noreferrer" className="underline">Central do Vendedor da Shopee</a>.

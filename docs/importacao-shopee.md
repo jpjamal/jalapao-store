@@ -14,7 +14,7 @@ Telas **Importações** e **Ads e lucro**, no grupo Marketplaces, e **Recebiment
 | Toda semana | Shopee Ads → campanha **GMV Max da Loja** → Exportar Dados (`.csv`) | o mesmo período do anterior |
 | Só se quiser | Shopee Ads → Minha Conta → **Histórico de Transações** → Exportar (`…adwords_bill….csv`) | pode repetir dias |
 
-A tela tem a mesma lista em **Quais arquivos enviar e onde baixar**. A Shopee só exporta Ads dos últimos 90 dias, então não deixe
+A tela mostra o que enviar e, em **Onde baixar cada arquivo na Shopee**, o caminho de cada um. A Shopee só exporta Ads dos últimos 90 dias, então não deixe
 passar três meses. Páginas da Shopee: [relatórios](https://ads.shopee.com.br/learn/faq/354/1509),
 [GMV Max da Loja](https://ads.shopee.com.br/learn/faq/329/1672), [histórico de recargas](https://ads.shopee.com.br/learn/faq/340/2236) e
 [limite de 90 dias](https://ads.shopee.com.br/learn/faq/111/426). Os caminhos dos pedidos e do balanço não estão em página oficial que tenhamos achado.
