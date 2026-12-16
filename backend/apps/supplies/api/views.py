@@ -1,4 +1,4 @@
-from django.db.models import Count
+from django.db.models import Count, Prefetch
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import mixins, serializers, viewsets
 from rest_framework.decorators import action
@@ -8,6 +8,7 @@ from rest_framework.response import Response
 from apps.supplies.api.filters import SupplyFilter, SupplyMovementFilter, SupplyReceiptFilter
 from apps.supplies.api.serializers import (
     SupplyCategorySerializer,
+    SupplyFinishInput,
     SupplyMovementSerializer,
     SupplyPaymentInput,
     SupplyReceiptInput,
@@ -16,7 +17,12 @@ from apps.supplies.api.serializers import (
 )
 from apps.supplies.domain.pricing import MATERIAIS
 from apps.supplies.models import Supply, SupplyCategory, SupplyMovement, SupplyReceipt
-from apps.supplies.services import cancel_supply_receipt, create_supply_receipt, pay_supply_receipt
+from apps.supplies.services import (
+    cancel_supply_receipt,
+    create_supply_receipt,
+    finish_supply_unit,
+    pay_supply_receipt,
+)
 
 
 class SupplyCategoryViewSet(
@@ -45,7 +51,16 @@ class SupplyViewSet(
 ):
     """Sem DELETE: insumo sai de uso desativando (`active`)."""
 
-    queryset = Supply.objects.select_related("category", "stock").all()
+    # os movimentos servem à duração média e ao aviso de comprar (spec 062), só de quem é usado até acabar
+    queryset = Supply.objects.select_related("category", "stock").prefetch_related(
+        Prefetch(
+            "movements",
+            queryset=SupplyMovement.objects.filter(supply__category__used_until_empty=True)
+            .select_related("receipt")
+            .order_by("created_at", "id"),
+            to_attr="usage_movements",
+        )
+    )
     serializer_class = SupplySerializer
     filterset_class = SupplyFilter
     search_fields = ["name", "color", "material", "category__name"]
@@ -116,3 +131,16 @@ class SupplyMovementViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, view
     search_fields = ["supply__name", "reason"]
     ordering_fields = ["created_at", "supply__name", "delta", "balance_after"]
     ordering_text_fields = ["supply__name"]
+
+    @extend_schema(request=SupplyFinishInput, responses={201: SupplyMovementSerializer})
+    @action(detail=False, methods=["post"])
+    def finish(self, request):
+        """"Acabou" (spec 062): tira do saldo a unidade usada até o fim."""
+        serializer = SupplyFinishInput(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        movement = finish_supply_unit(
+            supply_id=serializer.validated_data["supply"].id,
+            expected_quantity=serializer.validated_data["expected_quantity"],
+            actor=request.user,
+        )
+        return Response(SupplyMovementSerializer(movement).data, status=201)

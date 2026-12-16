@@ -19,6 +19,8 @@ class SupplyCategory(Entity):
     # a compra paga de insumos desta categoria entra como despesa no Resultado do negócio (spec 026).
     # Fica desligado onde o custo já está no custo da peça (filamento, acabamento, colas e fitas).
     counts_as_expense = models.BooleanField(default=True)
+    # fita, cola e o que não se mede por pedaço (spec 062): a unidade é usada até acabar e o dono marca "Acabou"
+    used_until_empty = models.BooleanField(default=False)
     active = models.BooleanField(default=True)
 
     class Meta:
@@ -147,6 +149,8 @@ class SupplyMovement(Entity):
     reason = models.CharField(max_length=240)
     # custo unitário informado num ajuste de entrada (spec 040); vazio nos demais movimentos
     unit_cost = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    # uma unidade usada até o fim (spec 062): é o que conta na duração média do insumo
+    finished = models.BooleanField(default=False)
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     # a movimentação de entrada da compra (as de cancelamento e ajuste não têm)
     receipt = models.OneToOneField(

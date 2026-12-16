@@ -2355,6 +2355,22 @@ paths:
               schema:
                 $ref: '#/components/schemas/Sale'
           description: ''
+  /sales/last-prices/:
+    get:
+      operationId: sales_last_prices_retrieve
+      description: Último preço de venda de cada produto, geral e por canal (spec
+        059), para pré-preencher o formulário.
+      tags:
+      - sales
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LastPricesOutput'
+          description: ''
   /sales/ml-import/:
     post:
       operationId: sales_ml_import_create
@@ -2850,6 +2866,33 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/SupplyMovement'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupplyMovement'
+          description: ''
+  /supply-movements/finish/:
+    post:
+      operationId: supply_movements_finish_create
+      description: '"Acabou" (spec 062): tira do saldo a unidade usada até o fim.'
+      tags:
+      - supply-movements
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupplyFinishInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SupplyFinishInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SupplyFinishInput'
         required: true
       security:
       - jwtAuth: []
@@ -3836,6 +3879,31 @@ components:
       - product
       - product_name
       - quantity
+    LastPrice:
+      type: object
+      properties:
+        unit_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        sold_on:
+          type: string
+          format: date
+        channel:
+          $ref: '#/components/schemas/SaleChannelEnum'
+      required:
+      - channel
+      - sold_on
+      - unit_price
+    LastPricesOutput:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductLastPrices'
+      required:
+      - results
     Listing:
       type: object
       properties:
@@ -4969,6 +5037,19 @@ components:
           type: integer
           readOnly: true
           default: 0
+        used_until_empty:
+          type: boolean
+          readOnly: true
+        needs_purchase:
+          type: boolean
+          description: Acabou e precisa comprar (spec 062). Insumo que nunca teve
+            movimento não avisa.
+          readOnly: true
+        average_duration_days:
+          type: integer
+          nullable: true
+          description: Média de dias que uma unidade dura até acabar (spec 062).
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -4990,6 +5071,8 @@ components:
         is_filament:
           type: boolean
         counts_as_expense:
+          type: boolean
+        used_until_empty:
           type: boolean
         active:
           type: boolean
@@ -5340,6 +5423,24 @@ components:
       required:
       - file
       - product
+    ProductLastPrices:
+      type: object
+      description: 'Último preço de venda de um produto (spec 059): o geral e o de
+        cada canal em que já foi vendido.'
+      properties:
+        product_id:
+          type: string
+          format: uuid
+        last:
+          $ref: '#/components/schemas/LastPrice'
+        by_channel:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/LastPrice'
+      required:
+      - by_channel
+      - last
+      - product_id
     ProductSalesByMonth:
       type: object
       properties:
@@ -5746,7 +5847,7 @@ components:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/ItemInput'
+            $ref: '#/components/schemas/SaleItemInput'
         supplies:
           type: array
           items:
@@ -5758,6 +5859,24 @@ components:
       - channel
       - idempotency_key
       - items
+    SaleItemInput:
+      type: object
+      properties:
+        product_id:
+          type: string
+          format: uuid
+        quantity:
+          type: integer
+          maximum: 1000000
+          minimum: 1
+        unit_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+      required:
+      - product_id
+      - quantity
+      - unit_price
     SaleLabel:
       type: object
       properties:
@@ -6036,6 +6155,19 @@ components:
           type: integer
           readOnly: true
           default: 0
+        used_until_empty:
+          type: boolean
+          readOnly: true
+        needs_purchase:
+          type: boolean
+          description: Acabou e precisa comprar (spec 062). Insumo que nunca teve
+            movimento não avisa.
+          readOnly: true
+        average_duration_days:
+          type: integer
+          nullable: true
+          description: Média de dias que uma unidade dura até acabar (spec 062).
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -6045,18 +6177,21 @@ components:
           format: date-time
           readOnly: true
       required:
+      - average_duration_days
       - category
       - category_is_filament
       - category_name
       - created_at
       - id
       - name
+      - needs_purchase
       - price_per_gram
       - price_per_kg
       - quantity
       - uncosted
       - unit_cost
       - updated_at
+      - used_until_empty
     SupplyCategory:
       type: object
       properties:
@@ -6070,6 +6205,8 @@ components:
         is_filament:
           type: boolean
         counts_as_expense:
+          type: boolean
+        used_until_empty:
           type: boolean
         active:
           type: boolean
@@ -6091,6 +6228,18 @@ components:
       - name
       - supplies_count
       - updated_at
+    SupplyFinishInput:
+      type: object
+      properties:
+        supply:
+          type: string
+          format: uuid
+        expected_quantity:
+          type: integer
+          minimum: 0
+      required:
+      - expected_quantity
+      - supply
     SupplyMaterials:
       type: object
       properties:
@@ -6128,6 +6277,9 @@ components:
           format: decimal
           pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
           nullable: true
+        finished:
+          type: boolean
+          readOnly: true
         receipt:
           type: string
           format: uuid
@@ -6145,6 +6297,7 @@ components:
       - balance_after
       - created_at
       - delta
+      - finished
       - id
       - reason
       - receipt

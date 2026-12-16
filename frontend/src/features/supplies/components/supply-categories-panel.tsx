@@ -50,6 +50,7 @@ function CategoryForm({
         const payload: Record<string, unknown> = {
           name: f.get("name"),
           counts_as_expense: f.get("counts_as_expense") === "on",
+          used_until_empty: f.get("used_until_empty") === "on",
           active: f.get("active") === "on",
         };
         if (!locked) payload.is_filament = f.get("is_filament") === "on";
@@ -92,6 +93,13 @@ function CategoryForm({
       <p className="text-sm text-muted-foreground mt-1">
         Entra no Resultado do negócio quando a compra é paga. Deixe desmarcado se o custo já está no custo da
         peça 3D (filamento, acabamento, colas e fitas). Vale também para as compras antigas.
+      </p>
+      <label className="flex items-center gap-2 mt-4">
+        <input type="checkbox" name="used_until_empty" defaultChecked={category?.used_until_empty ?? false} />
+        Usar até acabar (fita, cola e o que não se mede por pedaço)
+      </label>
+      <p className="text-sm text-muted-foreground mt-1">
+        Os insumos ganham o botão &ldquo;Acabou&rdquo;, o aviso de comprar e a duração média. Não vale para filamento.
       </p>
       <label className="flex items-center gap-2 my-4">
         <input type="checkbox" name="active" defaultChecked={category?.active ?? true} />
@@ -150,6 +158,7 @@ export function SupplyCategoriesPanel({ onChanged }: { onChanged: () => void }) 
             items={[
               ["Filamento", viewing.is_filament ? "Sim" : "Não"],
               ["Conta como despesa", viewing.counts_as_expense ? "Sim" : "Não"],
+              ["Usar até acabar", viewing.used_until_empty ? "Sim" : "Não"],
               ["Insumos", String(viewing.supplies_count)],
               ["Situação", viewing.active ? "Ativa" : "Inativa"],
               ["Criada em", new Date(viewing.created_at).toLocaleDateString("pt-BR")],

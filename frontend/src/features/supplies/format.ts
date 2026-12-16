@@ -15,3 +15,8 @@ export function rolosTexto(grams: number, rollWeight: string | null) {
   const texto = rolos.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
   return ` (≈ ${texto} ${rolos >= 2 ? "rolos" : "rolo"})`;
 }
+
+/* "dura cerca de 40 dias" (spec 062); vazio enquanto nenhuma unidade acabou */
+export function duracaoTexto(dias: number | null) {
+  return dias == null ? "" : `dura cerca de ${dias.toLocaleString("pt-BR")} ${dias === 1 ? "dia" : "dias"}`;
+}

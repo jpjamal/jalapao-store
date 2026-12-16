@@ -5,10 +5,11 @@ import { useApi } from "@/shared/hooks/use-api";
 import { api } from "@/shared/api/client";
 import { brl } from "@/shared/lib/format";
 import { brlGrama } from "@/features/supplies/api";
-import { rolosTexto, saldoTexto } from "@/features/supplies/format";
+import { duracaoTexto, rolosTexto, saldoTexto } from "@/features/supplies/format";
 import { type Supply, type SupplyCategory } from "@/features/supplies/types";
 import { SupplyCategoriesPanel } from "@/features/supplies/components/supply-categories-panel";
 import { SupplyActionForm, type SupplyAction } from "@/features/supplies/components/supply-action-form";
+import { FinishSupplyDialog } from "@/features/supplies/components/finish-supply-dialog";
 import { SupplyHistory } from "@/features/supplies/components/supply-history";
 import { type Page } from "@/shared/api/types";
 import { Button } from "@/shared/ui/button";
@@ -234,6 +235,7 @@ export default function Supplies() {
   // duas abas (spec 024): o cadastro com o saldo, e as compras e movimentos
   const [tab, setTab] = useState<"cadastro" | "historico">("cadastro");
   const [action, setAction] = useState<{ kind: SupplyAction; supply: Supply } | undefined>(undefined);
+  const [finishing, setFinishing] = useState<Supply | null>(null);
   const [notice, setNotice] = useState("");
   const [historyKey, setHistoryKey] = useState(0);
   const loadCategories = categoriesQuery.reload;
@@ -245,13 +247,18 @@ export default function Supplies() {
           <ListAction showText={text} kind="buy" label="Registrar compra" variant="default"
             onClick={() => { setNotice(""); setAction({ kind: "buy", supply: s }); }} />
         )}
-        <ListAction
-          showText={text}
-          kind="consume"
-          label="Dar baixa no estoque"
-          disabled={s.quantity === 0}
-          onClick={() => { setNotice(""); setAction({ kind: "baixa", supply: s }); }}
-        />
+        {s.used_until_empty ? (
+          <ListAction showText={text} kind="finish" label="Acabou" disabled={s.quantity === 0}
+            onClick={() => { setNotice(""); setViewing(null); setFinishing(s); }} />
+        ) : (
+          <ListAction
+            showText={text}
+            kind="consume"
+            label="Dar baixa no estoque"
+            disabled={s.quantity === 0}
+            onClick={() => { setNotice(""); setAction({ kind: "baixa", supply: s }); }}
+          />
+        )}
         <ListAction showText={text} kind="adjust" label="Ajustar estoque"
           onClick={() => { setNotice(""); setAction({ kind: "ajuste", supply: s }); }} />
         <ListAction showText={text} kind="edit" label="Editar insumo" onClick={() => setEditing(s)} />
@@ -318,6 +325,12 @@ export default function Supplies() {
             items={[
               ["Saldo", saldoTexto(viewing)],
               [
+                "Duração média",
+                viewing.used_until_empty
+                  ? duracaoTexto(viewing.average_duration_days) || "Aparece depois do primeiro \u201cAcabou\u201d"
+                  : "",
+              ],
+              [
                 "Custo unitário nas vendas",
                 viewing.category_is_filament
                   ? "Filamento não sai na venda: sai em gramas na produção, e o custo está na peça"
@@ -346,6 +359,23 @@ export default function Supplies() {
           />
           {viewing.notes && <p className="text-sm whitespace-pre-line">{viewing.notes}</p>}
         </DetailDialog>
+      )}
+      {finishing && (
+        <FinishSupplyDialog
+          key={finishing.id}
+          supply={finishing}
+          done={(message) => {
+            setFinishing(null);
+            setNotice(message);
+            setHistoryKey((k) => k + 1);
+            load();
+          }}
+          cancel={() => {
+            // o saldo pode ter mudado em outra tela: volta com a lista em dia
+            setFinishing(null);
+            load();
+          }}
+        />
       )}
       {tab === "cadastro" && action && (
         <SupplyActionForm
@@ -439,6 +469,12 @@ export default function Supplies() {
                     <td data-label="Categoria" className="col-secondary">{s.category_name}</td>
                     <td data-label="Saldo">
                       <strong>{s.quantity.toLocaleString("pt-BR")}</strong> {s.unit}
+                      {s.needs_purchase && <StatusBadge status="buy" className="ml-2" />}
+                      {s.average_duration_days != null && (
+                        <p className="text-xs text-muted-foreground font-normal">
+                          {duracaoTexto(s.average_duration_days)}
+                        </p>
+                      )}
                       {s.category_is_filament && (
                         <p className="text-xs text-muted-foreground font-normal">
                           {rolosTexto(s.quantity, s.roll_weight_g).trim()}

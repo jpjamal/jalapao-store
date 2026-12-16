@@ -5,6 +5,7 @@ from rest_framework import serializers
 
 from apps.common.api.fields import MoneyField, money_limits
 
+from apps.supplies.domain.duration import average_days
 from apps.supplies.domain.pricing import normalize_material
 from apps.supplies.models import Supply, SupplyCategory, SupplyMovement, SupplyReceipt, SupplyStock
 from apps.supplies.services import register_supply_adjustment
@@ -16,7 +17,8 @@ class SupplyCategorySerializer(serializers.ModelSerializer):
     class Meta:
         model = SupplyCategory
         fields = [
-            "id", "name", "is_filament", "counts_as_expense", "active", "supplies_count", "created_at", "updated_at",
+            "id", "name", "is_filament", "counts_as_expense", "used_until_empty", "active", "supplies_count",
+            "created_at", "updated_at",
         ]
         read_only_fields = ["id", "supplies_count", "created_at", "updated_at"]
 
@@ -38,12 +40,23 @@ class SupplyCategorySerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 {"is_filament": "A categoria já tem insumos: não dá para mudar se ela é de filamento."}
             )
+
+        def value(field):
+            return attrs.get(field, getattr(self.instance, field, False))
+
+        if value("is_filament") and value("used_until_empty"):
+            raise serializers.ValidationError(
+                {"used_until_empty": "Filamento é contado em gramas: não dá para usar até acabar."}
+            )
         return attrs
 
 
 class SupplySerializer(serializers.ModelSerializer):
     category_name = serializers.CharField(source="category.name", read_only=True)
     category_is_filament = serializers.BooleanField(source="category.is_filament", read_only=True)
+    used_until_empty = serializers.BooleanField(source="category.used_until_empty", read_only=True)
+    needs_purchase = serializers.SerializerMethodField()
+    average_duration_days = serializers.SerializerMethodField()
     price_per_gram = serializers.SerializerMethodField()
     price_per_kg = serializers.SerializerMethodField()
     # saldo atual na unidade do insumo (filamento em gramas, spec 041); muda por compra, baixa, ajuste,
@@ -57,7 +70,7 @@ class SupplySerializer(serializers.ModelSerializer):
         fields = [
             "id", "category", "category_name", "category_is_filament", "name", "unit", "notes", "active",
             "material", "color", "roll_weight_g", "roll_price", "price_per_gram", "price_per_kg", "quantity",
-            "unit_cost", "uncosted", "created_at", "updated_at",
+            "unit_cost", "uncosted", "used_until_empty", "needs_purchase", "average_duration_days", "created_at", "updated_at",
         ]
         # o custo unitário muda só pela compra ou por um ajuste de entrada com custo (spec 040)
         read_only_fields = ["id", "unit_cost", "created_at", "updated_at"]
@@ -68,6 +81,33 @@ class SupplySerializer(serializers.ModelSerializer):
         supply = super().create(validated_data)
         SupplyStock.objects.get_or_create(supply=supply)
         return supply
+
+    def _usage(self, supply):
+        # a lista traz os movimentos numa consulta só (`SupplyViewSet.queryset`); insumo recém-criado não tem
+        return getattr(supply, "usage_movements", [])
+
+    def get_needs_purchase(self, supply) -> bool:
+        """Acabou e precisa comprar (spec 062). Insumo que nunca teve movimento não avisa."""
+        stock = getattr(supply, "stock", None)
+        return bool(
+            supply.active and supply.category.used_until_empty and self._usage(supply)
+            and not (stock and stock.quantity)
+        )
+
+    def get_average_duration_days(self, supply) -> int | None:
+        """Média de dias que uma unidade dura até acabar (spec 062)."""
+        if not supply.category.used_until_empty:
+            return None
+        return average_days(
+            (
+                timezone.localdate(m.created_at),
+                m.receipt.occurred_on if m.receipt_id else None,
+                m.delta,
+                m.balance_after,
+                m.finished,
+            )
+            for m in self._usage(supply)
+        )
 
     def _format(self, value, places):
         return None if value is None else f"{value.quantize(Decimal(1).scaleb(-places))}"
@@ -157,16 +197,22 @@ class SupplyReceiptSerializer(serializers.ModelSerializer):
         read_only_fields = ["counts_as_expense_snapshot"]
 
 
+class SupplyFinishInput(serializers.Serializer):
+    supply = serializers.PrimaryKeyRelatedField(queryset=Supply.objects.all())
+    # o saldo que a tela mostrava
+    expected_quantity = serializers.IntegerField(min_value=0)
+
+
 class SupplyMovementSerializer(serializers.ModelSerializer):
     supply_name = serializers.CharField(source="supply.name", read_only=True)
 
     class Meta:
         model = SupplyMovement
         fields = [
-            "id", "supply", "supply_name", "delta", "balance_after", "reason", "unit_cost", "receipt", "actor",
-            "created_at",
+            "id", "supply", "supply_name", "delta", "balance_after", "reason", "unit_cost", "finished", "receipt",
+            "actor", "created_at",
         ]
-        read_only_fields = ["id", "balance_after", "receipt", "actor", "created_at"]
+        read_only_fields = ["id", "balance_after", "finished", "receipt", "actor", "created_at"]
         # custo unitário opcional, só num ajuste de entrada (spec 040)
         extra_kwargs = {"unit_cost": money_limits(required=False, allow_null=True, min_value=0)}
 

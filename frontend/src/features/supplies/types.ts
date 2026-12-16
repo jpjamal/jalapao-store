@@ -5,6 +5,8 @@ export type SupplyCategory = {
   is_filament: boolean;
   /* a compra paga entra como despesa no Resultado do negócio */
   counts_as_expense: boolean;
+  /* a unidade é usada até acabar, e o dono marca "Acabou" (spec 062) */
+  used_until_empty: boolean;
   active: boolean;
   supplies_count: number;
   created_at: string;
@@ -31,6 +33,10 @@ export type Supply = {
   unit_cost: string | null;
   /* parte do saldo que sai sem custo numa venda (já contada como despesa ou sem custo conhecido) */
   uncosted: number;
+  /* spec 062: usado até acabar, precisa comprar e quantos dias dura uma unidade, em média */
+  used_until_empty: boolean;
+  needs_purchase: boolean;
+  average_duration_days: number | null;
 };
 
 export type SupplyReceipt = {

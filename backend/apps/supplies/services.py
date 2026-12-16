@@ -42,7 +42,7 @@ def roll_grams(supply, rolls):
 @transaction.atomic
 def adjust_supply_stock(
     *, supply_id, delta, reason, actor, receipt=None, sale=None, production=None, allow_inactive=False,
-    uncosted=None, unit_cost=None,
+    uncosted=None, unit_cost=None, finished=False,
 ):
     """Muda o saldo de um insumo e grava o movimento. Nunca deixa o saldo negativo.
 
@@ -73,11 +73,28 @@ def adjust_supply_stock(
         balance_after=stock.quantity,
         reason=reason.strip(),
         unit_cost=unit_cost,
+        finished=finished,
         actor=actor,
         receipt=receipt,
         sale=sale,
         production=production,
     )
+
+
+@transaction.atomic
+def finish_supply_unit(*, supply_id, expected_quantity, actor):
+    """"Acabou" (spec 062): tira do saldo a unidade usada até o fim. Não toca no caixa: a despesa já entrou na
+    compra paga. `expected_quantity` é o saldo que a tela mostrava; se mudou, recusa, para um clique repetido
+    não tirar duas unidades."""
+    supply = Supply.objects.select_for_update().get(pk=supply_id)
+    if not supply.category.used_until_empty:
+        raise ValidationError({"supply": f"A categoria de {supply.name} não é de usar até acabar."})
+    stock, _ = SupplyStock.objects.get_or_create(supply=supply)
+    if stock.quantity != expected_quantity:
+        raise ValidationError(
+            {"quantity": f"O saldo de {supply.name} mudou para {stock.quantity}. Atualize a lista e confira."}
+        )
+    return adjust_supply_stock(supply_id=supply.id, delta=-1, reason="Acabou", actor=actor, finished=True)
 
 
 @transaction.atomic
