@@ -14,11 +14,13 @@ class SaleTotals:
     net: Decimal
 
 
-def sale_totals(*, items, discount: Decimal, fee: Decimal, shipping: Decimal) -> SaleTotals:
-    """`items`: linhas com `unit_price` e `quantity`. Desconto, taxa e frete não podem
-    levar o líquido abaixo de zero, nem o desconto passar do bruto."""
+def sale_totals(
+    *, items, discount: Decimal, fee: Decimal, shipping: Decimal, ads_withheld: Decimal = Decimal(0)
+) -> SaleTotals:
+    """`items`: linhas com `unit_price` e `quantity`. Desconto, taxa, frete e recarga de
+    Ads retida (spec 063) não podem levar o líquido abaixo de zero, nem o desconto passar do bruto."""
     gross = money(sum(row["unit_price"] * row["quantity"] for row in items))
-    net = money(gross - discount - fee - shipping)
+    net = money(gross - discount - fee - shipping - ads_withheld)
     if discount > gross or net < 0:
         raise ValidationError({"discount": "Descontos, taxas e frete não podem superar o valor bruto."})
     return SaleTotals(gross=gross, net=net)

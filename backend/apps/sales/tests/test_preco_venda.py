@@ -26,7 +26,7 @@ class Base(TestCase):
 
     def vender(self, produto, preco, canal="shopee", dia=date(2026, 12, 1)):
         return create_sale(data={
-            "idempotency_key": uuid.uuid4(), "channel": canal, "sold_on": dia,
+            "idempotency_key": uuid.uuid4(), "channel": canal, "sold_on": dia, "reference": uuid.uuid4().hex,
             "items": [{"product_id": produto.id, "quantity": 1, "unit_price": Decimal(preco)}],
         }, actor=self.user)
 
@@ -73,7 +73,7 @@ class UltimoPrecoTests(Base):
 
 class PrecoZeroTests(Base):
     def corpo(self, preco):
-        return {"idempotency_key": str(uuid.uuid4()), "channel": "shopee",
+        return {"idempotency_key": str(uuid.uuid4()), "channel": "shopee", "reference": uuid.uuid4().hex,
                 "items": [{"product_id": str(self.fone.id), "quantity": 1, "unit_price": preco}]}
 
     def test_059_C5_registro_recusa_preco_zero(self):

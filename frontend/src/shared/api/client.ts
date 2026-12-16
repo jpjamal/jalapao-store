@@ -76,6 +76,12 @@ const labels: Record<string, string> = {
   gtin: "Código de barras",
   order_ids: "Pedidos",
   days: "Período",
+  file: "Arquivo",
+  ads_withheld: "Recarga de Ads retida",
+  ads_percent: "Recarga automática",
+  ads_category: "Categoria das recargas",
+  variation: "Variação",
+  units: "Unidades por item",
 };
 function flatten(value: unknown, prefix = ""): string[] {
   if (Array.isArray(value)) return value.flatMap((v) => flatten(v, prefix));
@@ -133,7 +139,11 @@ export async function api<T>(
 ): Promise<T> {
   const res = await fetch(`${BASE}/api/${path}`, {
     ...options,
-    headers: { "Content-Type": "application/json", ...options.headers },
+    // arquivo (FormData): quem escreve o Content-Type é o navegador, com o separador das partes
+    headers: {
+      ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
+      ...options.headers,
+    },
     cache: "no-store",
   });
   const data = await res

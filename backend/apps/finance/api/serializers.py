@@ -39,6 +39,13 @@ class CashCategorySerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 {"direction": "A categoria já tem lançamentos: não dá para mudar a direção dela."}
             )
+        # recargas de Ads (spec 063): a despesa já é o gasto importado; contar a recarga também contaria duas vezes
+        linked = self.instance and getattr(self.instance, "ads_settings", None)
+        if linked and (attrs.get("counts_in_result") or attrs.get("direction", self.instance.direction) == "in"):
+            raise serializers.ValidationError({"counts_in_result": (
+                "Esta categoria é a das recargas de Ads: o Resultado do negócio já conta o gasto dos relatórios. Para "
+                "mudar, tire a categoria em Importações."
+            )})
         return attrs
 
 

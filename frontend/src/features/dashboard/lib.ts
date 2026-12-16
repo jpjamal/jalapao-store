@@ -60,3 +60,18 @@ export function productsSummary(products: Dashboard["top_products"]): string {
   const top = products[0];
   return `${top.name} foi o produto de maior faturamento no período: ${brl(top.gross)} em ${top.quantity} ${top.quantity === 1 ? "unidade" : "unidades"}.`;
 }
+
+/* Do lucro real ao Resultado do negócio (063-C24). Linha zerada não aparece. */
+export function resultAccount(t: Pick<Dashboard["today"], "realized_profit" | "business_result" | "result_parts">): [string, string][] {
+  const signed = (v: number) => `${v < 0 ? "−" : "+"}${brl(Math.abs(v))}`;
+  const rows: [string, number][] = [
+    ["Gasto com Ads", -Number(t.result_parts.ads)],
+    ["Insumos que contam como despesa", -Number(t.result_parts.supplies)],
+    ["Outros lançamentos do Caixa que contam", Number(t.result_parts.manual)],
+  ];
+  return [
+    ["Lucro real", brl(t.realized_profit)],
+    ...rows.filter(([, v]) => v).map(([label, v]): [string, string] => [label, signed(v)]),
+    ["Resultado do negócio", brl(t.business_result)],
+  ];
+}

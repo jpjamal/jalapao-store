@@ -1,7 +1,7 @@
 /* Spec 045: textos do painel (variação com seta e texto, valor curto, mês e textos alternativos). */
 import { expect, it } from "vitest";
 import {
-  brlCurto, channelSummary, monthLabel, monthlySummary, percent, productsSummary, variationText,
+  brlCurto, channelSummary, monthLabel, monthlySummary, percent, productsSummary, resultAccount, variationText,
 } from "@/features/dashboard/lib";
 
 const sp = (s: string) => s.replace(/\s/g, " ");
@@ -41,4 +41,14 @@ it("textos alternativos com a conclusão tirada dos dados", () => {
   expect(channelSummary([])).toBe("Nenhuma venda neste período.");
   expect(sp(productsSummary([{ product_id: "1", name: "Caneca", quantity: 3, gross: "130.00", profit: "100.00" }])))
     .toBe("Caneca foi o produto de maior faturamento no período: R$ 130,00 em 3 unidades.");
+});
+
+it("063-C24: a conta vai do lucro real ao Resultado, com sinal e sem linha zerada", () => {
+  const conta = resultAccount({
+    realized_profit: "1788.54", business_result: "620.83", result_parts: { manual: "0.00", supplies: "-5.00", ads: "1172.71" },
+  });
+  expect(conta.map(([rotulo, valor]) => [rotulo, valor.replace(/\u00a0/g, " ")])).toEqual([
+    ["Lucro real", "R$ 1.788,54"], ["Gasto com Ads", "−R$ 1.172,71"], ["Insumos que contam como despesa", "+R$ 5,00"],
+    ["Resultado do negócio", "R$ 620,83"],
+  ]);
 });

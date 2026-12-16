@@ -11,7 +11,7 @@ import { brl } from "@/shared/lib/format";
 import { ProductPicker } from "@/features/catalog/components/product-picker";
 import { type Product } from "@/features/catalog/types";
 import { type Supply } from "@/features/supplies/types";
-import { channels, type Sale } from "@/features/sales/types";
+import { channels, isMarketplace, referenceLabel, type Sale } from "@/features/sales/types";
 import { kitFor, supplyCost, type SupplyDraft } from "@/features/sales/supply-kit";
 
 /* Corrigir uma venda (spec 030 e 042): canal, referência, data, valores, itens (quantidade, remover, adicionar) e
@@ -39,6 +39,7 @@ export function EditSaleDialog({ sale, products, supplies, onSaved, onClose }: {
     (sale.supplies || []).map((u) => ({ supply_id: u.supply, quantity: u.requested })),
   );
   const [touched, setTouched] = useState(false);
+  const [channel, setChannel] = useState(sale.channel);
   useEffect(() => { dialog.current?.showModal(); }, []);
 
   const setRow = (key: string, patch: Partial<Row>) =>
@@ -92,6 +93,7 @@ export function EditSaleDialog({ sale, products, supplies, onSaved, onClose }: {
           sold_on: fields.get("edit-sold_on"),
           discount: fields.get("edit-discount"), platform_fee: fields.get("edit-platform_fee"),
           shipping_cost: fields.get("edit-shipping_cost"),
+          ads_withheld: fields.get("edit-ads_withheld"),
           items: rows.filter((r) => r.product_id).map((r) =>
             r.id
               ? { id: r.id, unit_price: r.unit_price,
@@ -113,14 +115,16 @@ export function EditSaleDialog({ sale, products, supplies, onSaved, onClose }: {
         <fieldset disabled={busy} className="space-y-4">
           <div className="grid sm:grid-cols-3 gap-4">
             <div><label htmlFor="edit-channel">Canal de venda</label>
-              <select id="edit-channel" name="edit-channel" defaultValue={sale.channel} autoFocus>
+              <select id="edit-channel" name="edit-channel" value={channel} autoFocus
+                onChange={(e) => setChannel(e.target.value)}>
                 {Object.entries(channels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
             </div>
             <div><label htmlFor="edit-sold_on">Data da venda</label>
               <Input id="edit-sold_on" name="edit-sold_on" type="date" required max={hoje()} defaultValue={sale.sold_on} />
             </div>
-            <Field name="edit-reference" label="Referência / número do pedido" value={sale.reference} maxLength={100} />
+            <Field name="edit-reference" label={referenceLabel(channel)} required={isMarketplace(channel)}
+              value={sale.reference} maxLength={100} />
           </div>
 
           <div className="border rounded-md p-4">
@@ -217,10 +221,11 @@ export function EditSaleDialog({ sale, products, supplies, onSaved, onClose }: {
             </div>
           </div>
 
-          <div className="grid sm:grid-cols-3 gap-4">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <MoneyField name="edit-discount" label="Desconto (R$)" value={sale.discount} />
             <MoneyField name="edit-platform_fee" label="Taxas (R$)" value={sale.platform_fee} />
             <MoneyField name="edit-shipping_cost" label="Frete da loja (R$)" value={sale.shipping_cost} />
+            <MoneyField name="edit-ads_withheld" label="Recarga de Ads retida (R$)" value={sale.ads_withheld} />
           </div>
           <ErrorMessage message={error} />
           <FormActions>

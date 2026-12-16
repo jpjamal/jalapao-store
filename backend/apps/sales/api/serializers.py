@@ -201,6 +201,7 @@ class SaleEditInput(StrictInput):
     discount = MoneyField(required=False)
     platform_fee = MoneyField(required=False)
     shipping_cost = MoneyField(required=False)
+    ads_withheld = MoneyField(required=False)
     items = ItemEditInput(many=True, allow_empty=False, required=False)
     # spec 042: itens a tirar da venda, insumos (lista nova completa) e data da venda
     remove_items = serializers.ListField(child=serializers.UUIDField(), required=False, max_length=200)

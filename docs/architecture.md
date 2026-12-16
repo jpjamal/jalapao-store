@@ -62,6 +62,16 @@ erDiagram
   Product ||--o{ ProductImage : fotos
   Product ||--o{ ListingDraft : rascunho_por_canal
   ListingDraft ||--o| Listing : publicado_como
+  ImportBatch ||--o{ MarketplaceOrder : trouxe
+  ImportBatch ||--o| AdsReport : trouxe
+  MarketplaceOrder ||--|{ MarketplaceOrderLine : itens
+  Sale |o--o| MarketplaceOrder : venda_do_pedido
+  ShopListing ||--o{ ListingTitle : titulos_que_ja_teve
+  ShopListing ||--o{ ListingProduct : variacao_e_unidades
+  Product ||--o{ ListingProduct : vendido_como
+  AdsReport ||--o{ AdsSpend : gasto_por_anuncio
+  ShopListing ||--o{ AdsSpend : gasto
+  ChannelSettings }o--o| CashCategory : recargas_de_ads
 ```
 
 As entidades comerciais usam UUID; os usuários mantêm PK padrão Django. IDs externos
@@ -129,6 +139,11 @@ apps/integrations/
 Os adaptadores se registram no `ready()` do app; os serviços falam com o marketplace só pela
 porta (`services.sincronizacao.chamar`), nunca pelo cliente HTTP direto.
 
+`marketplaces` (spec 063) guarda o que o canal informou, pedido e Ads, e liga isso às vendas. `integrations` fala com a API;
+`marketplaces` recebe registros neutros (`domain/records.py`), hoje lidos de planilha por `infrastructure/shopee/`. A API
+entregará os mesmos registros. `Sale` continua sendo a venda contábil, e só `sales.services` a altera. Ver
+[importação da Shopee](importacao-shopee.md).
+
 ### Settings por ambiente
 
 `config/settings/base.py` (comum, tudo por variável de ambiente), `production.py` (padrão do
@@ -185,12 +200,15 @@ As specs anteriores à 017 citam os caminhos da época; a tabela acima faz a pon
 |---|---|
 | Estoque em reais | Valor persistido das entradas menos saídas pelo custo médio móvel |
 | Faturamento | Bruto das vendas confirmadas, inclusive ainda não recebidas |
-| Líquido da venda | Bruto − desconto − taxas − frete pago pela loja |
+| Líquido da venda | Bruto − desconto − taxas − frete pago pela loja − recarga de Ads retida pelo canal (spec 063) |
 | Lucro previsto | Líquido − custo dos itens congelado na venda, somado em todas as vendas confirmadas (inclusive as a receber) |
 | Lucro real | O mesmo lucro, só das vendas confirmadas que já foram recebidas (spec 025) |
 | A receber | Líquido das vendas confirmadas não recebidas |
 | Caixa | Entradas efetivas − saídas efetivas, incluindo estornos |
-| Resultado do negócio | Lucro real + entradas manuais que contam − saídas manuais que contam − compras de insumo pagas (menos estornos) das categorias de insumo que contam como despesa (spec 026); ver [caixa](caixa.md) |
+| Resultado do negócio | Lucro real + entradas manuais que contam − saídas manuais que contam − compras de insumo pagas (menos estornos) das categorias de insumo que contam como despesa (spec 026) − gasto com Ads importado, depois de escolhida a categoria das recargas (spec 063); ver [caixa](caixa.md) |
+| Gasto com Ads (spec 063) | Soma dos relatórios importados, desde a data inicial do canal. Período que corta um relatório é dividido por dia e marcado como estimativa. Regra em `marketplaces/domain/ads.py` |
+| Lucro depois dos Ads (spec 063) | Lucro da venda + recarga retida − gasto com Ads. Por produto, o Ads é o do anúncio próprio mais a parte dele na campanha da loja |
+| Ads estimado do pedido (spec 063) | Gasto do anúncio no mês ÷ unidades vendidas no mês × unidades do pedido; a Shopee não informa o valor real |
 | Período do painel (spec 045) | Vendas confirmadas e não excluídas pela **data da venda**; "Este mês" vai do dia 1 até hoje. O **período anterior** tem o mesmo número de dias e termina no dia antes do início (este mês até o dia 29 compara com os 29 dias anteriores) |
 | Gráficos do Caixa (spec 053) | `GET /cash/charts/`: entradas, saídas e saldo dos últimos 12 meses pela data do lançamento (meses vazios em zero, o atual parcial) e saídas por categoria no período `date_from`/`date_to` da lista, da maior para a menor, "A classificar" por último |
 | Vendas por mês do produto (spec 053) | `GET /products/{id}/sales-by-month/`: unidades dos últimos 6 meses, só vendas confirmadas e não excluídas, pela data da venda |

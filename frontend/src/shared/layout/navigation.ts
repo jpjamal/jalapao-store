@@ -1,7 +1,8 @@
 /* Itens do menu, por grupo. O menu lateral desenha daqui e o cabeçalho das telas tira daqui o grupo (spec 051):
    uma tela nova no menu já ganha o cabeçalho certo. */
 import {
-  LayoutDashboard, Package, Layers, Images, Boxes, ShoppingBag, PackagePlus, Wallet, Calculator, Plug, SearchCheck,
+  LayoutDashboard, Package, Layers, Images, Boxes, ShoppingBag, PackagePlus, Wallet, Calculator, Plug, SearchCheck, FileUp,
+  Megaphone,
 } from "lucide-react";
 
 export type NavItem = { href: string; label: string; Icon: typeof Package };
@@ -23,6 +24,8 @@ export const groups: { title: string; items: NavItem[] }[] = [
   {
     title: "Marketplaces",
     items: [
+      { href: "/importacoes", label: "Importações", Icon: FileUp },
+      { href: "/ads", label: "Ads e lucro", Icon: Megaphone },
       { href: "/anuncios", label: "Anúncios", Icon: Images },
       { href: "/pesquisa-precos", label: "Pesquisa de mercado", Icon: SearchCheck },
       { href: "/integracoes", label: "Integrações", Icon: Plug },

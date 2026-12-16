@@ -69,7 +69,8 @@ foi feito e o que falta) → `validation.md` (evidência). Regras em
 | [060](060-material-de-consumo/spec.md) | Categoria Material de consumo: fitas e colas como despesa do mês | no ar (10/12/2026) |
 | [061](061-etiquetas-qr-manuais/spec.md) | Etiquetas de QR code dos manuais (Dummy Aranha), folha A4 para imprimir | no ar (15/12/2026) |
 | [062](062-insumo-acabou/spec.md) | Insumo usado até acabar: botão "Acabou", aviso de comprar e duração média | pronta para revisão |
+| [063](063-importacao-shopee/spec.md) | Importar pedidos e Ads da Shopee; lucro depois dos Ads por produto | pronta para revisão |
 
 Specs 043 a 054 vêm da [auditoria de 29/11/2026](../auditoria-2026-11.md), que também diz a ordem sugerida.
 
-Próxima spec: **063**.
+Próxima spec: **064**.

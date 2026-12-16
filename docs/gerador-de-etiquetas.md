@@ -77,7 +77,7 @@ Se o OCR não achar o nome, o arquivo cai para `<nome do txt>_<número>`, e o ca
 
 Em **Vendas → Nova venda**, a seção **Etiqueta ZPL**, no final do formulário, aceita `.txt` ou `.zpl` por
 clique ou arrastando o arquivo para a área tracejada. O código bruto não fica editável. Depois da leitura,
-só o número do pedido é aproveitado: ele vai para **Referência / número do pedido**, se ela ainda estiver
+só o número do pedido é aproveitado: ele vai para **Número do pedido** (ou **Referência**, fora de marketplace), se ela ainda estiver
 vazia (uma referência digitada à mão não é substituída), e é essa referência que fica gravada como pedido
 da etiqueta. Destinatário, cidade e estado não aparecem, não são editáveis nem são guardados na venda; o
 PDF baixado leva o número do pedido no nome.

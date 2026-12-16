@@ -28,6 +28,7 @@ INSTALLED_APPS = [
     "apps.finance",
     "apps.integrations",
     "apps.supplies",
+    "apps.marketplaces",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -145,6 +146,10 @@ SPECTACULAR_SETTINGS = {
         # própria classe de escolhas, para não desencontrar quando um canal entra (spec 015).
         "SaleChannelEnum": "apps.sales.models.Sale.Channel",
         "MarketplaceChannelEnum": [("shopee", "Shopee"), ("mercado_livre", "Mercado Livre")],
+        # compra confirmada ou cancelada: o nome que o contrato já tinha antes dos pedidos de marketplace
+        "StatusEnum": [("confirmed", "Confirmada"), ("cancelled", "Cancelada")],
+        "MarketplaceOrderStatusEnum": "apps.marketplaces.domain.orders.STATUSES",
+        "ReconciliationActionEnum": "apps.marketplaces.api.serializers.ACTIONS",
     },
     "SCHEMA_PATH_PREFIX": "/api/v1",
     "SCHEMA_PATH_PREFIX_TRIM": True,

@@ -37,8 +37,17 @@ def supply_expense() -> Decimal:
     return paid - refunded
 
 
-def business_result(realized_profit: Decimal) -> Decimal:
-    return Decimal(realized_profit) + manual_result() - supply_expense()
+def result_parts() -> dict:
+    """O que separa o lucro real do Resultado do negócio (063-C24): lançamentos manuais que contam (entradas menos
+    saídas), compras de insumo que são despesa e gasto com Ads."""
+    from apps.marketplaces.services.ads import ads_expense
+
+    return {"manual": manual_result(), "supplies": supply_expense(), "ads": ads_expense()}
+
+
+def business_result(realized_profit: Decimal, parts: dict | None = None) -> Decimal:
+    parts = parts or result_parts()
+    return Decimal(realized_profit) + parts["manual"] - parts["supplies"] - parts["ads"]
 
 
 def unclassified_count() -> int:

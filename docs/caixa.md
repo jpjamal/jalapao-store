@@ -52,6 +52,7 @@ resultado = lucro real
           + entradas manuais cujas categorias contam
           − saídas manuais cujas categorias contam
           − compras de insumo pagas (menos estornos) marcadas como despesa quando foram cadastradas
+          − gasto com Ads dos relatórios importados (só depois de escolher a categoria das recargas)
 ```
 
 - **Lucro real** é o das vendas já recebidas ([lucro real](specs/025-lucro-real/spec.md)).
@@ -62,6 +63,10 @@ resultado = lucro real
   o custo da embalagem entra no lucro de cada venda, só pelo que foi usado (compras antigas continuam como foram
   classificadas). **Componentes** (LED, parafuso; [spec 041](specs/041-componentes-e-producao-3d/spec.md)) nasce sem
   contar: o custo entra no custo da peça 3D.
+- **Recarga de Ads não é despesa depois que o gasto é importado** ([spec 063](specs/063-importacao-shopee/spec.md)): ela vira
+  crédito na Shopee, e a despesa é o gasto dos relatórios. Ao escolher a categoria das recargas em Importações, ela deixa de
+  contar no resultado e não pode ser religada enquanto estiver em uso. A recarga que a Shopee tirou do pedido já saiu do lucro da
+  venda, por isso é descontada do gasto. O saldo do Caixa não muda. Ver [importação da Shopee](importacao-shopee.md).
 - **Compra de produto não é despesa**: é estoque, e o custo do produto já está no lucro de cada venda.
 - Empréstimo, aporte e retirada não entram, mas estão no saldo do Caixa.
 - Tudo desde o começo, como os outros números da tela inicial; não há filtro por período.

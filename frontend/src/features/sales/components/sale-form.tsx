@@ -13,7 +13,7 @@ import { MoneyField } from "@/shared/components/fields";
 import { ErrorMessage } from "@/shared/components/feedback";
 import { FormActions } from "@/shared/components/form-actions";
 import { ProductPicker } from "@/features/catalog/components/product-picker";
-import { channels, type Sale } from "@/features/sales/types";
+import { channels, isMarketplace, referenceLabel, type Sale } from "@/features/sales/types";
 import { kitFor, supplyCost, type Draft, type SupplyDraft } from "@/features/sales/supply-kit";
 import { SaleLabelEditor } from "@/features/sales/components/sale-label-editor";
 import { emptySaleLabel, type SaleLabelDraft } from "@/features/sales/label";
@@ -268,8 +268,8 @@ export function SaleForm({
             <Input id="sold_on" name="sold_on" type="date" required max={hoje()} defaultValue={hoje()} />
           </div>
           <div>
-            <label htmlFor="reference">Referência / número do pedido</label>
-            <Input id="reference" name="reference" maxLength={100} value={reference}
+            <label htmlFor="reference">{referenceLabel(valores.channel)}</label>
+            <Input id="reference" name="reference" maxLength={100} required={isMarketplace(valores.channel)} value={reference}
               onChange={(event) => {
                 automaticReference.current = "";
                 setReference(event.target.value);

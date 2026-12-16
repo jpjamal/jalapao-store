@@ -31,6 +31,7 @@ export type Dashboard = {
     stock_value: string;
     business_result: string;
     realized_profit: string;
+    result_parts: { manual: string; supplies: string; ads: string };
     has_sales: boolean;
   };
   unclassified_count: number;

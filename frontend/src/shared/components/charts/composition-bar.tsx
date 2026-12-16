@@ -90,7 +90,7 @@ export function CompositionBar({
             <span aria-hidden="true" className="inline-block size-3 shrink-0 rounded-sm translate-y-0.5"
               style={{ background: colors[i][0] }} />
             <span className={p.kind === "profit" || p.kind === "loss" ? "font-semibold" : ""}>{p.label}</span>
-            <span className="money ml-auto">{p.kind === "loss" ? `−${brl(p.value)}` : brl(p.value)}</span>
+            <span className="money ml-auto shrink-0 whitespace-nowrap">{p.kind === "loss" ? `−${brl(p.value)}` : brl(p.value)}</span>
             <span className="text-muted-foreground w-12 text-right">{pct(p.value, total)}</span>
           </li>
         ))}

@@ -16,6 +16,8 @@ dependencies = [
   "cryptography>=46,<51",
   "pillow>=12,<13",
   "django-storages[s3]==1.14.6",
+  "openpyxl==3.1.5",
+  "defusedxml==0.7.1",
 ]
 
 [dependency-groups]

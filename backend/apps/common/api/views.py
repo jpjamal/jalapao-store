@@ -116,6 +116,7 @@ DashboardResponse = _obj(
     today=_obj(
         "DashboardToday", cash_balance=_Money(), receivable=_Money(), stock_value=_Money(),
         business_result=_Money(), realized_profit=_Money(), has_sales=serializers.BooleanField(),
+        result_parts=_obj("DashboardResultParts", manual=_Money(), supplies=_Money(), ads=_Money()),
     ),
     unclassified_count=serializers.IntegerField(),
     # None em desenvolvimento, onde não existe certificado montado

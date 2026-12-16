@@ -12,6 +12,8 @@ export type Sale = {
   discount: string;
   platform_fee: string;
   shipping_cost: string;
+  /* recarga automática de Ads que o marketplace tirou do pedido (spec 063): fora do líquido */
+  ads_withheld: string;
   net: string;
   profit: string;
   /* custo dos insumos usados (embalagem, etiqueta…), já descontado do lucro (spec 040) */
@@ -49,3 +51,8 @@ export type SaleLabel = {
 export const channels: Record<string, string> = {
   direct: "Boca a boca", site: "Site Jalapão", mercado_livre: "Mercado Livre", shopee: "Shopee", other: "Outro",
 };
+
+/* Venda de marketplace não é salva sem o número do pedido (063-C18); o servidor recusa, a tela só antecipa. */
+export const isMarketplace = (channel: string) => channel === "shopee" || channel === "mercado_livre";
+export const referenceLabel = (channel: string) =>
+  isMarketplace(channel) ? "Número do pedido" : "Referência (opcional)";

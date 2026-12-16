@@ -3,6 +3,8 @@
 A tela fica em **/jalapao-store/integracoes**. Shopee e Mercado Livre têm adaptadores
 locais; a conexão real depende de credenciais próprias de cada plataforma.
 
+Pedidos, taxas e Ads da Shopee entram por planilha, na tela Importações: ver [importação da Shopee](importacao-shopee.md).
+
 ## O que já faz
 
 | Faz | Não faz |

@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from django.db import transaction, connection
 from django.core.exceptions import ValidationError
+from django.db.models import Q
 from django.utils import timezone
 from apps.catalog.models import Product
 from apps.common.domain.money import money
@@ -47,6 +48,7 @@ class SaleQuote:
     discount: Decimal
     fee: Decimal
     shipping: Decimal
+    ads_withheld: Decimal
     gross: Decimal
     net: Decimal
     sold_on: object
@@ -73,14 +75,17 @@ def quote_sale(*, data, lock=False) -> SaleQuote:
                 {"quantity": f"Estoque insuficiente para {product.name}. Disponível: {stock.quantity}."}
             )
         item_costs[row["product_id"]] = outgoing_cost(stock, row["quantity"])
-    discount, fee, shipping = (data.get(key, Decimal(0)) for key in ("discount", "platform_fee", "shipping_cost"))
-    totals = sale_totals(items=rows, discount=discount, fee=fee, shipping=shipping)
+    discount, fee, shipping, ads_withheld = (
+        data.get(key, Decimal(0)) for key in ("discount", "platform_fee", "shipping_cost", "ads_withheld")
+    )
+    totals = sale_totals(items=rows, discount=discount, fee=fee, shipping=shipping, ads_withheld=ads_withheld)
     sold_on = data.get("sold_on") or timezone.localdate()
     if sold_on > timezone.localdate():
         raise ValidationError({"sold_on": "A data da venda não pode ser futura."})
     return SaleQuote(
         products=products, item_costs=item_costs, items_cost=sum(item_costs.values(), Decimal(0)),
-        discount=discount, fee=fee, shipping=shipping, gross=totals.gross, net=totals.net, sold_on=sold_on,
+        discount=discount, fee=fee, shipping=shipping, ads_withheld=ads_withheld, gross=totals.gross, net=totals.net,
+        sold_on=sold_on,
     )
 
 
@@ -108,6 +113,23 @@ def preview_sale(*, data):
     }
 
 
+def _check_order_number(*, channel, reference, sale_id=None):
+    """Venda de marketplace tem sempre o número do pedido, e cada número é de uma venda só (spec 063): é por ele que a
+    importação reconhece a venda. Cancelada ou excluída não conta."""
+    if channel not in Sale.MARKETPLACES:
+        return
+    if not reference:
+        raise ValidationError({"reference": "Informe o número do pedido. Venda de marketplace não é salva sem ele."})
+    same = Sale.objects.filter(status="confirmed", deleted_at__isnull=True).exclude(pk=sale_id).filter(
+        Q(reference__iexact=reference) | Q(external_id__iexact=reference) | Q(label__order_id__iexact=reference)
+    ).first()
+    if same:
+        raise ValidationError({"reference": (
+            f"Já existe uma venda com o pedido {reference}, de {same.sold_on:%d/%m/%Y}, no canal "
+            f"{same.get_channel_display()}."
+        )})
+
+
 @transaction.atomic
 def create_sale(*, data, actor):
     if connection.vendor == "postgresql":
@@ -129,16 +151,19 @@ def create_sale(*, data, actor):
     costs, discount, fee, shipping = quote.items_cost, quote.discount, quote.fee, quote.shipping
     gross, net, sold_on = quote.gross, quote.net, quote.sold_on
     label_order_id = data.get("label_order_id", "").strip()
+    reference = data.get("reference", "").strip() or label_order_id
+    _check_order_number(channel=data["channel"], reference=reference)
     sale = Sale.objects.create(
         channel=data["channel"],
         sold_on=sold_on,
-        reference=data.get("reference", "").strip() or label_order_id,
+        reference=reference,
         idempotency_key=data["idempotency_key"],
         request_hash=digest,
         gross=gross,
         discount=discount,
         platform_fee=fee,
         shipping_cost=shipping,
+        ads_withheld=quote.ads_withheld,
         cost_total=costs,
         net=net,
         profit=net - costs,
@@ -267,7 +292,7 @@ def cancel_sale(*, sale_id, actor):
 
 def _snapshot(sale):
     fields = ("channel", "sold_on", "reference", "external_channel", "external_id", "gross", "discount",
-              "platform_fee", "shipping_cost", "net", "profit", "cost_total", "supplies_cost", "status",
+              "platform_fee", "shipping_cost", "ads_withheld", "net", "profit", "cost_total", "supplies_cost", "status",
               "received_at", "cancelled_at", "deleted_at")
     result = {name: str(getattr(sale, name)) if getattr(sale, name) is not None else None for name in fields}
     result["items"] = [
@@ -362,6 +387,16 @@ def _edit_items(sale, rows, remove_ids, actor):
     return sorted(items.values(), key=lambda item: str(item.id))
 
 
+def _cash_correction(sale, revision, old_net, actor):
+    """Diferença de líquido de uma venda já recebida: um lançamento no Caixa, hoje, ligado à correção."""
+    difference = sale.net - old_net
+    if sale.received_at and difference:
+        CashEntry.objects.create(
+            sale=sale, sale_revision=revision, actor=actor, direction="in" if difference > 0 else "out",
+            amount=abs(difference), occurred_on=timezone.localdate(), description="Correção de valor de venda",
+        )
+
+
 @transaction.atomic
 def edit_sale(*, sale_id, data, actor):
     sale = Sale.objects.select_for_update().get(pk=sale_id)
@@ -391,28 +426,70 @@ def edit_sale(*, sale_id, data, actor):
         if sale.received_at and data["sold_on"] > receipt_day(sale):
             raise ValidationError({"sold_on": "A data da venda não pode ser depois do recebimento."})
         sale.sold_on = data["sold_on"]
-    for field in ("channel", "reference", "discount", "platform_fee", "shipping_cost"):
+    for field in ("channel", "reference", "discount", "platform_fee", "shipping_cost", "ads_withheld"):
         if field in data:
             setattr(sale, field, data[field])
+    sale.reference = sale.reference.strip()
+    _check_order_number(channel=sale.channel, reference=sale.reference, sale_id=sale.pk)
     totals = sale_totals(
         items=[{"quantity": item.quantity, "unit_price": item.unit_price} for item in items],
         discount=sale.discount, fee=sale.platform_fee, shipping=sale.shipping_cost,
+        ads_withheld=sale.ads_withheld,
     )
     sale.gross, sale.net = totals.gross, totals.net
     sale.cost_total = sum((item.cost_total for item in items), Decimal(0))
     sale.profit = totals.net - sale.cost_total - sale.supplies_cost
-    sale.save(update_fields=["channel", "reference", "discount", "platform_fee", "shipping_cost", "sold_on",
-                             "gross", "net", "cost_total", "supplies_cost", "profit", "updated_at"])
+    sale.save(update_fields=["channel", "reference", "discount", "platform_fee", "shipping_cost", "ads_withheld",
+                             "sold_on", "gross", "net", "cost_total", "supplies_cost", "profit", "updated_at"])
     revision = SaleRevision.objects.create(
         sale=sale, actor=actor, action="edit", before=before, after=_snapshot(sale),
         request_key=data["request_key"], request_hash=digest,
     )
-    difference = sale.net - old_net
-    if sale.received_at and difference:
-        CashEntry.objects.create(
-            sale=sale, sale_revision=revision, actor=actor, direction="in" if difference > 0 else "out",
-            amount=abs(difference), occurred_on=timezone.localdate(), description="Correção de valor de venda",
-        )
+    _cash_correction(sale, revision, old_net, actor)
+    return sale
+
+
+@transaction.atomic
+def apply_order_values(
+    *, sale_id, prices, discount, shipping_cost, ads_withheld, net, external_channel, external_id, actor
+):
+    """Completa uma venda já registrada com os valores do pedido do marketplace (spec 063): preço de cada produto
+    (`prices`, por id do produto), desconto, frete e recarga de Ads retida. Itens, quantidades, custo e estoque não
+    mudam. A taxa fecha a conta para o líquido escolhido (`net`): com o líquido atual da venda, lucro e caixa ficam
+    como estão; com outro, a diferença de venda recebida vai para o Caixa, como na correção manual. O antes e depois
+    fica no histórico. Quem chama trava o pedido e não repete a aplicação."""
+    sale = Sale.objects.select_for_update().get(pk=sale_id)
+    if sale.status != "confirmed" or sale.deleted_at:
+        raise ValidationError({"status": "Venda cancelada ou excluída não pode receber os valores do pedido."})
+    if sale.external_id and (sale.external_channel, sale.external_id) != (external_channel, external_id):
+        raise ValidationError({"external_id": "Esta venda já está ligada a outro pedido."})
+    items = list(sale.items.select_for_update().order_by("id"))
+    if {item.product_id for item in items} != set(prices):
+        raise ValidationError({"items": "Os produtos da venda não são os do pedido."})
+    before, old_net = _snapshot(sale), sale.net
+    gross = money(sum(prices[item.product_id] * item.quantity for item in items))
+    fee = money(gross - discount - shipping_cost - ads_withheld - net)
+    if fee < 0:
+        raise ValidationError({"platform_fee": "O líquido escolhido passa do valor do pedido."})
+    totals = sale_totals(
+        items=[{"quantity": item.quantity, "unit_price": prices[item.product_id]} for item in items],
+        discount=discount, fee=fee, shipping=shipping_cost, ads_withheld=ads_withheld,
+    )
+    for item in items:
+        item.unit_price = prices[item.product_id]
+        item.save(update_fields=["unit_price", "updated_at"])
+    sale.gross, sale.net = totals.gross, totals.net
+    sale.discount, sale.platform_fee, sale.shipping_cost = discount, fee, shipping_cost
+    sale.ads_withheld = ads_withheld
+    sale.profit = totals.net - sale.cost_total - sale.supplies_cost
+    sale.external_channel, sale.external_id = external_channel, external_id
+    sale.reference = sale.reference or external_id
+    sale.save(update_fields=["gross", "net", "discount", "platform_fee", "shipping_cost", "ads_withheld", "profit",
+                             "external_channel", "external_id", "reference", "updated_at"])
+    revision = SaleRevision.objects.create(
+        sale=sale, actor=actor, action="edit", before=before, after=_snapshot(sale),
+    )
+    _cash_correction(sale, revision, old_net, actor)
     return sale
 
 

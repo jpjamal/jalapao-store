@@ -33,6 +33,7 @@ export function SaleDetailDialog({
           ["Desconto", Number(sale.discount) ? brl(sale.discount) : ""],
           ["Taxas da plataforma", Number(sale.platform_fee) ? brl(sale.platform_fee) : ""],
           ["Frete pago pela loja", Number(sale.shipping_cost) ? brl(sale.shipping_cost) : ""],
+          ["Recarga de Ads retida", Number(sale.ads_withheld) ? brl(sale.ads_withheld) : ""],
           ["Valor líquido", brl(sale.net)],
           ["Custo das embalagens e insumos", Number(sale.supplies_cost) ? brl(sale.supplies_cost) : ""],
           ["Lucro", brl(sale.profit)],

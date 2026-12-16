@@ -103,7 +103,7 @@ class SaleLabelApiTests(TestCase):
         saved = SaleLabel.objects.get(sale_id=created["id"])
         self.assertEqual((saved.recipient_name, saved.recipient_city), ("Nome corrigido", "Gurupi"))
 
-        blank = self.client.post("/api/v1/sales/", self.body(), format="json").json()
+        blank = self.client.post("/api/v1/sales/", self.body(channel="direct"), format="json").json()
         added = self.client.put(
             f"/api/v1/sales/{blank['id']}/label/",
             {"zpl": ZPL, "order_id": "2601010ABCDEFG"},
@@ -113,7 +113,7 @@ class SaleLabelApiTests(TestCase):
         self.assertEqual(self.client.get(f"/api/v1/sales/{blank['id']}/").json()["reference"], "2601010ABCDEFG")
 
     def test_label_write_requires_sale_change_permission(self):
-        created = self.client.post("/api/v1/sales/", self.body(), format="json").json()
+        created = self.client.post("/api/v1/sales/", self.body(reference="PEDIDO1"), format="json").json()
         reader = get_user_model().objects.create_user("label-reader")
         reader.user_permissions.add(Permission.objects.get(codename="view_sale"))
         client = APIClient()

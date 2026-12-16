@@ -1518,6 +1518,462 @@ paths:
               schema:
                 $ref: '#/components/schemas/Listing'
           description: ''
+  /marketplace/imports/:
+    get:
+      operationId: marketplace_imports_list
+      description: Arquivos da Shopee já enviados e o envio de um novo (spec 063).
+        Enviar só guarda o que o arquivo informa.
+      parameters:
+      - in: query
+        name: channel
+        schema:
+          type: string
+          enum:
+          - mercado_livre
+          - shopee
+        description: |-
+          * `shopee` - Shopee
+          * `mercado_livre` - Mercado Livre
+      - in: query
+        name: kind
+        schema:
+          type: string
+          enum:
+          - detailed
+          - general
+          - orders
+          - statement
+        description: |-
+          * `orders` - Pedidos
+          * `general` - Ads: dados gerais
+          * `detailed` - Ads: GMV Max da Loja
+          * `statement` - Ads: extrato
+      - name: ordering
+        required: false
+        in: query
+        description: Qual campo usar ao ordenar os resultados.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: Um número de página dentro do conjunto de resultados paginado.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Número de resultados a serem retornados por página.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: Um termo de busca.
+        schema:
+          type: string
+      tags:
+      - marketplace
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedImportBatchList'
+          description: ''
+    post:
+      operationId: marketplace_imports_create
+      description: Arquivos da Shopee já enviados e o envio de um novo (spec 063).
+        Enviar só guarda o que o arquivo informa.
+      tags:
+      - marketplace
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ImportInput'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportBatch'
+          description: ''
+  /marketplace/orders/:
+    get:
+      operationId: marketplace_orders_list
+      description: Pedidos importados, com taxas, Ads retido e Ads estimado.
+      parameters:
+      - in: query
+        name: channel
+        schema:
+          type: string
+          enum:
+          - mercado_livre
+          - shopee
+        description: |-
+          * `shopee` - Shopee
+          * `mercado_livre` - Mercado Livre
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+      - name: ordering
+        required: false
+        in: query
+        description: Qual campo usar ao ordenar os resultados.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: Um número de página dentro do conjunto de resultados paginado.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Número de resultados a serem retornados por página.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: Um termo de busca.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - cancelled
+          - completed
+          - delivered
+          - returned
+          - shipped
+          - to_ship
+          - unknown
+          - unpaid
+        description: |-
+          * `unpaid` - Aguardando pagamento
+          * `to_ship` - A enviar
+          * `shipped` - Enviado
+          * `delivered` - Entregue
+          * `completed` - Concluído
+          * `cancelled` - Cancelado
+          * `returned` - Devolvido
+          * `unknown` - Não reconhecida
+      tags:
+      - marketplace
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedMarketplaceOrderList'
+          description: ''
+  /marketplace/performance/:
+    get:
+      operationId: marketplace_performance_retrieve
+      description: Ads e lucro por período, marketplace e produto.
+      parameters:
+      - in: query
+        name: ate
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: channel
+        schema:
+          enum:
+          - shopee
+          - mercado_livre
+          - ''
+          type: string
+          default: ''
+        description: |-
+          * `shopee` - Shopee
+          * `mercado_livre` - Mercado Livre
+      - in: query
+        name: de
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: periodo
+        schema:
+          enum:
+          - mes
+          - mes_passado
+          - 30d
+          - ano
+          - personalizado
+          type: string
+          default: mes
+          minLength: 1
+        description: |-
+          * `mes` - mes
+          * `mes_passado` - mes_passado
+          * `30d` - 30d
+          * `ano` - ano
+          * `personalizado` - personalizado
+      tags:
+      - marketplace
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Performance'
+          description: ''
+  /marketplace/product-links/:
+    get:
+      operationId: marketplace_product_links_retrieve
+      description: Qual produto da loja sai do estoque em cada anúncio e variação.
+      parameters:
+      - in: query
+        name: channel
+        schema:
+          enum:
+          - shopee
+          - mercado_livre
+          type: string
+          default: shopee
+          minLength: 1
+        description: |-
+          * `shopee` - Shopee
+          * `mercado_livre` - Mercado Livre
+      tags:
+      - marketplace
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductLinks'
+          description: ''
+    put:
+      operationId: marketplace_product_links_update
+      description: Qual produto da loja sai do estoque em cada anúncio e variação.
+      tags:
+      - marketplace
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductLinkInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ProductLinkInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ProductLinkInput'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductLinks'
+          description: ''
+  /marketplace/recharges/:
+    get:
+      operationId: marketplace_recharges_retrieve
+      description: 'Recargas do extrato de Ads: as que já estão no Caixa, as que faltam
+        e o lançamento das que faltam.'
+      parameters:
+      - in: query
+        name: channel
+        schema:
+          enum:
+          - shopee
+          - mercado_livre
+          type: string
+          default: shopee
+          minLength: 1
+        description: |-
+          * `shopee` - Shopee
+          * `mercado_livre` - Mercado Livre
+      tags:
+      - marketplace
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recharges'
+          description: ''
+    post:
+      operationId: marketplace_recharges_create
+      description: 'Recargas do extrato de Ads: as que já estão no Caixa, as que faltam
+        e o lançamento das que faltam.'
+      tags:
+      - marketplace
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LaunchInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LaunchInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LaunchInput'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LaunchResult'
+          description: ''
+  /marketplace/reconciliation/:
+    get:
+      operationId: marketplace_reconciliation_retrieve
+      description: Conferência dos pedidos importados com as vendas da loja.
+      parameters:
+      - in: query
+        name: channel
+        schema:
+          enum:
+          - shopee
+          - mercado_livre
+          type: string
+          default: shopee
+          minLength: 1
+        description: |-
+          * `shopee` - Shopee
+          * `mercado_livre` - Mercado Livre
+      tags:
+      - marketplace
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reconciliation'
+          description: ''
+  /marketplace/reconciliation/apply/:
+    post:
+      operationId: marketplace_reconciliation_apply_create
+      tags:
+      - marketplace
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApplyInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ApplyInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ApplyInput'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplyResult'
+          description: ''
+  /marketplace/settings/:
+    get:
+      operationId: marketplace_settings_retrieve
+      description: Data inicial, recarga automática de Ads e a categoria das recargas
+        no Caixa.
+      parameters:
+      - in: query
+        name: channel
+        schema:
+          enum:
+          - shopee
+          - mercado_livre
+          type: string
+          default: shopee
+          minLength: 1
+        description: |-
+          * `shopee` - Shopee
+          * `mercado_livre` - Mercado Livre
+      tags:
+      - marketplace
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChannelSettings'
+          description: ''
+    patch:
+      operationId: marketplace_settings_partial_update
+      description: Data inicial, recarga automática de Ads e a categoria das recargas
+        no Caixa.
+      parameters:
+      - in: query
+        name: channel
+        schema:
+          enum:
+          - shopee
+          - mercado_livre
+          type: string
+          default: shopee
+          minLength: 1
+        description: |-
+          * `shopee` - Shopee
+          * `mercado_livre` - Mercado Livre
+      tags:
+      - marketplace
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedChannelSettings'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedChannelSettings'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedChannelSettings'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChannelSettings'
+          description: ''
   /movements/:
     get:
       operationId: movements_list
@@ -3141,6 +3597,64 @@ components:
             additionalProperties: {}
       required:
       - accounts
+    AdsMonth:
+      type: object
+      properties:
+        month:
+          type: string
+        partial:
+          type: boolean
+        estimated:
+          type: boolean
+        gross:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        profit_before:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        ads:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        profit_after:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+      required:
+      - ads
+      - estimated
+      - gross
+      - month
+      - partial
+      - profit_after
+      - profit_before
+    ApplyInput:
+      type: object
+      properties:
+        channel:
+          allOf:
+          - $ref: '#/components/schemas/MarketplaceChannelEnum'
+          default: shopee
+        orders:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChoiceInput'
+      required:
+      - orders
+    ApplyResult:
+      type: object
+      properties:
+        applied:
+          type: integer
+        failed:
+          type: array
+          items:
+            $ref: '#/components/schemas/Failure'
+      required:
+      - applied
+      - failed
     AuthLink:
       type: object
       properties:
@@ -3177,6 +3691,137 @@ components:
     BlankEnum:
       enum:
       - ''
+    Case:
+      type: object
+      description: Um pedido para conferir.
+      properties:
+        id:
+          type: string
+          format: uuid
+        order_id:
+          type: string
+        ordered_on:
+          type: string
+          format: date
+        status:
+          $ref: '#/components/schemas/MarketplaceOrderStatusEnum'
+        status_label:
+          type: string
+        situation:
+          $ref: '#/components/schemas/SituationEnum'
+        actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReconciliationActionEnum'
+        suggested:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/ReconciliationActionEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        hint:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/ReconciliationActionEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        message:
+          type: string
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderLine'
+        products:
+          type: array
+          items:
+            $ref: '#/components/schemas/CaseProduct'
+        gross:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        fees:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        seller_discount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        return_shipping:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        net:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        difference:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        unusual:
+          type: boolean
+        sale:
+          allOf:
+          - $ref: '#/components/schemas/CaseSale'
+          nullable: true
+      required:
+      - actions
+      - difference
+      - fees
+      - gross
+      - hint
+      - id
+      - lines
+      - message
+      - net
+      - order_id
+      - ordered_on
+      - products
+      - return_shipping
+      - sale
+      - seller_discount
+      - situation
+      - status
+      - status_label
+      - suggested
+      - unusual
+    CaseProduct:
+      type: object
+      properties:
+        name:
+          type: string
+        units:
+          type: integer
+      required:
+      - name
+      - units
+    CaseSale:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        reference:
+          type: string
+        sold_on:
+          type: string
+          format: date
+        net:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        ads_withheld:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        received:
+          type: boolean
+      required:
+      - ads_withheld
+      - id
+      - net
+      - received
+      - reference
+      - sold_on
     Cash:
       type: object
       description: |-
@@ -3422,6 +4067,132 @@ components:
       - alert
       - days_left
       - expires_at
+    ChannelSettings:
+      type: object
+      properties:
+        channel:
+          allOf:
+          - $ref: '#/components/schemas/MarketplaceChannelEnum'
+          readOnly: true
+        counting_from:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        ads_percent:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        ads_category:
+          type: string
+          format: uuid
+          nullable: true
+        ads_category_name:
+          type: string
+          readOnly: true
+          default: ''
+        suggested_category:
+          type: string
+          nullable: true
+          readOnly: true
+      required:
+      - ads_category_name
+      - channel
+      - counting_from
+      - suggested_category
+    ChannelTotals:
+      type: object
+      properties:
+        orders:
+          type: integer
+        units:
+          type: integer
+        gross:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        discount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        fees:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        shipping:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        supplies:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        withheld:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        profit_before:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        ads:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        profit_after:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        ads_share:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,1})?$
+          nullable: true
+        margin_after:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,1})?$
+          nullable: true
+        channel:
+          $ref: '#/components/schemas/MarketplaceChannelEnum'
+        label:
+          type: string
+      required:
+      - ads
+      - ads_share
+      - channel
+      - cost
+      - discount
+      - fees
+      - gross
+      - label
+      - margin_after
+      - orders
+      - profit_after
+      - profit_before
+      - shipping
+      - supplies
+      - units
+      - withheld
+    ChoiceInput:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        action:
+          $ref: '#/components/schemas/ReconciliationActionEnum'
+        sale_id:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - action
+      - id
     CodeEnum:
       enum:
       - preco_zero
@@ -3456,6 +4227,66 @@ components:
       - code
       - external_id
       - state
+    Coverage:
+      type: object
+      properties:
+        gaps:
+          type: array
+          items:
+            type: array
+            items:
+              type: string
+              format: date
+        last_day:
+          type: string
+          format: date
+          nullable: true
+        open_days:
+          type: array
+          items:
+            type: string
+            format: date
+      required:
+      - gaps
+      - last_day
+      - open_days
+    Credit:
+      type: object
+      properties:
+        configured:
+          type: boolean
+        until:
+          type: string
+          format: date
+          nullable: true
+        recharged:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        withheld:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        free:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        spent:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        balance:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+      required:
+      - balance
+      - configured
+      - free
+      - recharged
+      - spent
+      - until
+      - withheld
     CurrentUser:
       type: object
       properties:
@@ -3654,6 +4485,19 @@ components:
       - product_id
       - profit
       - quantity
+    DashboardResultParts:
+      type: object
+      properties:
+        manual:
+          type: string
+        supplies:
+          type: string
+        ads:
+          type: string
+      required:
+      - ads
+      - manual
+      - supplies
     DashboardSummary:
       type: object
       properties:
@@ -3694,12 +4538,15 @@ components:
           type: string
         has_sales:
           type: boolean
+        result_parts:
+          $ref: '#/components/schemas/DashboardResultParts'
       required:
       - business_result
       - cash_balance
       - has_sales
       - realized_profit
       - receivable
+      - result_parts
       - stock_value
     DefaultSupply:
       type: object
@@ -3781,6 +4628,32 @@ components:
       - erros
       - pode_publicar
       - simulado_no_mercado_livre
+    ExtraRecharge:
+      type: object
+      properties:
+        day:
+          type: string
+          format: date
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        description:
+          type: string
+      required:
+      - amount
+      - day
+      - description
+    Failure:
+      type: object
+      properties:
+        order_id:
+          type: string
+        message:
+          type: string
+      required:
+      - message
+      - order_id
     ForgotPassword:
       type: object
       properties:
@@ -3789,6 +4662,65 @@ components:
           format: email
       required:
       - email
+    ImportBatch:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        channel:
+          allOf:
+          - $ref: '#/components/schemas/MarketplaceChannelEnum'
+          readOnly: true
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/ImportBatchKindEnum'
+          readOnly: true
+        kind_label:
+          type: string
+          readOnly: true
+        file_name:
+          type: string
+          readOnly: true
+        summary:
+          readOnly: true
+        actor_name:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - actor_name
+      - channel
+      - created_at
+      - file_name
+      - id
+      - kind
+      - kind_label
+      - summary
+    ImportBatchKindEnum:
+      enum:
+      - orders
+      - general
+      - detailed
+      - statement
+      type: string
+      description: |-
+        * `orders` - Pedidos
+        * `general` - Ads: dados gerais
+        * `detailed` - Ads: GMV Max da Loja
+        * `statement` - Ads: extrato
+    ImportInput:
+      type: object
+      properties:
+        file:
+          type: string
+          format: uri
+      required:
+      - file
     ImportResult:
       type: object
       properties:
@@ -3904,6 +4836,28 @@ components:
             $ref: '#/components/schemas/ProductLastPrices'
       required:
       - results
+    LaunchInput:
+      type: object
+      properties:
+        channel:
+          allOf:
+          - $ref: '#/components/schemas/MarketplaceChannelEnum'
+          default: shopee
+        recharges:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 200
+      required:
+      - recharges
+    LaunchResult:
+      type: object
+      properties:
+        created:
+          type: integer
+      required:
+      - created
     Listing:
       type: object
       properties:
@@ -4045,6 +4999,158 @@ components:
       description: |-
         * `shopee` - Shopee
         * `mercado_livre` - Mercado Livre
+    MarketplaceOrder:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        channel:
+          allOf:
+          - $ref: '#/components/schemas/MarketplaceChannelEnum'
+          readOnly: true
+        order_id:
+          type: string
+          readOnly: true
+        ordered_on:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/MarketplaceOrderStatusEnum'
+          readOnly: true
+        status_display:
+          type: string
+          readOnly: true
+        cancel_reason:
+          type: string
+          readOnly: true
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderLine'
+          readOnly: true
+        gross:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        seller_discount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        commission:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        service_fee:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        transaction_fee:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        fees:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        return_shipping:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        net:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        sale:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        sold_on:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        sale_status:
+          type: string
+          readOnly: true
+          nullable: true
+        sale_net:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        profit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        ads_withheld:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        ads_estimated:
+          type: string
+          nullable: true
+          readOnly: true
+      required:
+      - ads_estimated
+      - ads_withheld
+      - cancel_reason
+      - channel
+      - commission
+      - fees
+      - gross
+      - id
+      - lines
+      - net
+      - order_id
+      - ordered_on
+      - profit
+      - return_shipping
+      - sale
+      - sale_net
+      - sale_status
+      - seller_discount
+      - service_fee
+      - sold_on
+      - status
+      - status_display
+      - transaction_fee
+    MarketplaceOrderStatusEnum:
+      enum:
+      - unpaid
+      - to_ship
+      - shipped
+      - delivered
+      - completed
+      - cancelled
+      - returned
+      - unknown
+      type: string
+      description: |-
+        * `unpaid` - Aguardando pagamento
+        * `to_ship` - A enviar
+        * `shipped` - Enviado
+        * `delivered` - Entregue
+        * `completed` - Concluído
+        * `cancelled` - Cancelado
+        * `returned` - Devolvido
+        * `unknown` - Não reconhecida
     Message:
       type: object
       properties:
@@ -4052,6 +5158,23 @@ components:
           type: string
       required:
       - message
+    MissingRecharge:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        day:
+          type: string
+          format: date
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+      required:
+      - amount
+      - day
+      - id
     MlAuthLink:
       type: object
       properties:
@@ -4227,6 +5350,22 @@ components:
       - sale
       - value_after
       - value_delta
+    NullEnum:
+      enum:
+      - null
+    OrderLine:
+      type: object
+      properties:
+        title:
+          type: string
+        variation:
+          type: string
+        quantity:
+          type: integer
+      required:
+      - quantity
+      - title
+      - variation
     PaginatedAccountList:
       type: object
       required:
@@ -4342,6 +5481,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Category'
+    PaginatedImportBatchList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImportBatch'
     PaginatedListingDraftList:
       type: object
       required:
@@ -4388,6 +5550,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Listing'
+    PaginatedMarketplaceOrderList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/MarketplaceOrder'
     PaginatedMlCategorySuggestionList:
       type: object
       required:
@@ -4723,6 +5908,34 @@ components:
           type: string
           format: date-time
           readOnly: true
+    PatchedChannelSettings:
+      type: object
+      properties:
+        channel:
+          allOf:
+          - $ref: '#/components/schemas/MarketplaceChannelEnum'
+          readOnly: true
+        counting_from:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        ads_percent:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        ads_category:
+          type: string
+          format: uuid
+          nullable: true
+        ads_category_name:
+          type: string
+          readOnly: true
+          default: ''
+        suggested_category:
+          type: string
+          nullable: true
+          readOnly: true
     PatchedListing:
       type: object
       properties:
@@ -4955,6 +6168,10 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        ads_withheld:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
         items:
           type: array
           items:
@@ -5096,6 +6313,57 @@ components:
           format: date
       required:
       - occurred_on
+    Performance:
+      type: object
+      properties:
+        start:
+          type: string
+          format: date
+        end:
+          type: string
+          format: date
+        counting_from:
+          type: string
+          format: date
+          nullable: true
+        totals:
+          $ref: '#/components/schemas/Totals'
+        unallocated:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        estimated:
+          type: boolean
+        monthly:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdsMonth'
+        channels:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChannelTotals'
+        products:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductResult'
+        coverage:
+          $ref: '#/components/schemas/Coverage'
+        credit:
+          allOf:
+          - $ref: '#/components/schemas/Credit'
+          nullable: true
+      required:
+      - channels
+      - counting_from
+      - coverage
+      - credit
+      - end
+      - estimated
+      - monthly
+      - products
+      - start
+      - totals
+      - unallocated
     PriceBestSellers:
       type: object
       properties:
@@ -5441,6 +6709,151 @@ components:
       - by_channel
       - last
       - product_id
+    ProductLink:
+      type: object
+      properties:
+        listing_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        item_id:
+          type: string
+        variation:
+          type: string
+        orders:
+          type: integer
+        units:
+          type: integer
+        product_id:
+          type: string
+          format: uuid
+          nullable: true
+        product_name:
+          type: string
+        suggestion_id:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - item_id
+      - listing_id
+      - orders
+      - product_id
+      - product_name
+      - suggestion_id
+      - title
+      - units
+      - variation
+    ProductLinkInput:
+      type: object
+      properties:
+        listing:
+          type: string
+          format: uuid
+        variation:
+          type: string
+          default: ''
+          maxLength: 150
+        product:
+          type: string
+          format: uuid
+        units:
+          type: integer
+          maximum: 1000
+          minimum: 1
+          default: 1
+      required:
+      - listing
+      - product
+    ProductLinks:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductLink'
+      required:
+      - results
+    ProductResult:
+      type: object
+      properties:
+        name:
+          type: string
+        products:
+          type: array
+          items:
+            type: string
+        linked:
+          type: boolean
+        units:
+          type: integer
+        orders:
+          type: integer
+        gross:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        profit_before:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        ads:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        profit_after:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        margin_after:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,1})?$
+          nullable: true
+        ads_per_unit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+        ads_share:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,1})?$
+          nullable: true
+        clicks:
+          type: integer
+        impressions:
+          type: integer
+        ads_items:
+          type: integer
+        ads_gmv:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        roas:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+      required:
+      - ads
+      - ads_gmv
+      - ads_items
+      - ads_per_unit
+      - ads_share
+      - clicks
+      - gross
+      - impressions
+      - linked
+      - margin_after
+      - name
+      - orders
+      - products
+      - profit_after
+      - profit_before
+      - roas
+      - units
     ProductSalesByMonth:
       type: object
       properties:
@@ -5647,6 +7060,81 @@ components:
         received_on:
           type: string
           format: date
+    Recharges:
+      type: object
+      description: Recargas pagas do extrato de Ads diante do Caixa.
+      properties:
+        configured:
+          type: boolean
+        until:
+          type: string
+          format: date
+          nullable: true
+        count:
+          type: integer
+        total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        found:
+          type: integer
+        missing:
+          type: array
+          items:
+            $ref: '#/components/schemas/MissingRecharge'
+        extra:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExtraRecharge'
+      required:
+      - configured
+      - count
+      - extra
+      - found
+      - missing
+      - total
+      - until
+    Reconciliation:
+      type: object
+      properties:
+        orders:
+          type: array
+          items:
+            $ref: '#/components/schemas/Case'
+        checked:
+          type: integer
+        unpaid:
+          type: integer
+        cancelled:
+          type: integer
+        returned:
+          type: integer
+      required:
+      - cancelled
+      - checked
+      - orders
+      - returned
+      - unpaid
+    ReconciliationActionEnum:
+      enum:
+      - create
+      - complete
+      - ads
+      - sheet
+      - keep
+      - link
+      - cancel
+      - dismiss
+      type: string
+      description: |-
+        * `create` - create
+        * `complete` - complete
+        * `ads` - ads
+        * `sheet` - sheet
+        * `keep` - keep
+        * `link` - link
+        * `cancel` - cancel
+        * `dismiss` - dismiss
     ResetLinkOk:
       type: object
       properties:
@@ -5732,6 +7220,10 @@ components:
           format: decimal
           pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
         shipping_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        ads_withheld:
           type: string
           format: decimal
           pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
@@ -6082,6 +7574,32 @@ components:
       - supply
       - supply_name
       - taken
+    SituationEnum:
+      enum:
+      - new
+      - matched
+      - different
+      - similar
+      - cancelled
+      - returned
+      - unmapped
+      - no_stock
+      - mismatch
+      - closed
+      - unknown
+      type: string
+      description: |-
+        * `new` - new
+        * `matched` - matched
+        * `different` - different
+        * `similar` - similar
+        * `cancelled` - cancelled
+        * `returned` - returned
+        * `unmapped` - unmapped
+        * `no_stock` - no_stock
+        * `mismatch` - mismatch
+        * `closed` - closed
+        * `unknown` - unknown
     StatusEnum:
       enum:
       - confirmed
@@ -6462,6 +7980,78 @@ components:
       required:
       - access
       - refresh
+    Totals:
+      type: object
+      properties:
+        orders:
+          type: integer
+        units:
+          type: integer
+        gross:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        discount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        fees:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        shipping:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        supplies:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        withheld:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        profit_before:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        ads:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        profit_after:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        ads_share:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,1})?$
+          nullable: true
+        margin_after:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,15}(?:\.\d{0,1})?$
+          nullable: true
+      required:
+      - ads
+      - ads_share
+      - cost
+      - discount
+      - fees
+      - gross
+      - margin_after
+      - orders
+      - profit_after
+      - profit_before
+      - shipping
+      - supplies
+      - units
+      - withheld
     _Metrics:
       type: object
       properties:

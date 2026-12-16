@@ -13,6 +13,9 @@ class Sale(Entity):
         SHOPEE = "shopee", "Shopee"
         OTHER = "other", "Outro"
 
+    # nestes canais a venda sempre tem o número do pedido (spec 063)
+    MARKETPLACES = (Channel.ML, Channel.SHOPEE)
+
     channel = models.CharField(max_length=20, choices=Channel.choices)
     # dia em que a venda aconteceu (spec 042): começa no dia do registro e pode ser corrigido; não mexe no caixa
     sold_on = models.DateField(default=timezone.localdate, db_index=True)
@@ -27,6 +30,8 @@ class Sale(Entity):
     discount = amount()
     platform_fee = amount()
     shipping_cost = amount()
+    # recarga automática de Ads que o marketplace tirou deste pedido (spec 063): não entrou no caixa, virou crédito
+    ads_withheld = amount()
     cost_total = amount()
     # custo dos insumos usados (embalagem, etiqueta…), congelado na venda e descontado do lucro (spec 040)
     supplies_cost = amount()

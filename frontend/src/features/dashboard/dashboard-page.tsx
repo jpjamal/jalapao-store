@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useApi } from "@/shared/hooks/use-api";
 import { brl } from "@/shared/lib/format";
 import { Card } from "@/shared/ui/card";
+import { DetailList } from "@/shared/components/detail-dialog";
 import { ErrorMessage, Skeleton } from "@/shared/components/feedback";
 import { PageHeader } from "@/shared/components/page-header";
 import { type Dashboard as Painel } from "@/features/dashboard/types";
@@ -16,7 +17,7 @@ import { ChartCard } from "@/shared/components/charts/chart-card";
 import { BarList } from "@/shared/components/charts/bar-list";
 import { AttentionList } from "@/features/dashboard/components/attention-list";
 import {
-  channelSummary, diaBr, monthLabel, monthlySummary, percent, productsSummary, variationText,
+  channelSummary, diaBr, monthLabel, monthlySummary, percent, productsSummary, resultAccount, variationText,
 } from "@/features/dashboard/lib";
 
 /* Visão geral (spec 045): avisos; o período escolhido, com comparação e gráficos; e a situação de hoje. As contas
@@ -113,6 +114,10 @@ function Hoje({ data }: { data: Painel }) {
             <p className="text-sm text-muted-foreground">{help}</p>
           </Card>
         ))}
+        <Card className="col-span-full p-3 sm:p-5 min-w-0">
+          <h3 className="mb-3">Do lucro real ao Resultado do negócio</h3>
+          <DetailList items={resultAccount(t)} />
+        </Card>
       </div>
       <AttentionList attention={data.attention} />
     </div>
