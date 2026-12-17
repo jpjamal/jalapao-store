@@ -96,6 +96,15 @@
     --comp-loss-fg: #17100a;
   }
 }
+/* Barra de rolagem: o navegador desenha controles nativos no tema certo, e a barra fica fina, na cor dos campos
+   (3,5:1 ou mais contra o cartão nos dois temas), sobre trilho transparente. */
+:root {
+  color-scheme: light dark;
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--input) transparent;
+}
 /* Escala de texto com 6 tamanhos (spec 052): 12, 14, 16, 20, 28 e 40 px. As classes do Tailwind caem na escala
    (lg e xl = 20, 2xl e 3xl = 28, 4xl = 40). 12 px só para legenda e código de produto, nunca para dinheiro. */
 @theme {
