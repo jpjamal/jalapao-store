@@ -51,6 +51,13 @@ class ReadingTests(ShopTest):
                 self.assertIn("file", response.json()["errors"])
         self.assertEqual(MarketplaceOrder.objects.count(), 0)
 
+    def test_planilha_sem_motivo_de_cancelamento_e_aceita(self):
+        # a Shopee tira essa coluna quando a exportação não tem pedido cancelado
+        header = [name for name in HEADER if name != "Cancelar Motivo"]
+        response = self.upload(orders_xlsx(order("PEDIDO1", LAMP), header=header))
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(MarketplaceOrder.objects.get().cancel_reason, "")
+
     def test_063_C1_relatorio_de_outra_loja_e_recusado(self):
         self.imported(ads_csv("general", "01/11/2026", "30/11/2026"))
         response = self.upload(ads_csv("general", "01/12/2026", "15/12/2026", shop_id="222"))

@@ -50,6 +50,8 @@ COLUMNS = {
     "service_fee": "Taxa de serviço bruta",
     "service_fee_net": "Taxa de serviço líquida",
 }
+# a Shopee tira estas colunas quando a exportação não tem pedido que as use (sem cancelado, sem motivo)
+OPTIONAL = {"cancel_reason"}
 # valores do pedido inteiro, que a planilha repete em cada item
 ORDER_MONEY = (
     "seller_coupon", "seller_cashback", "seller_pix", "seller_bundle", "shopee_coupon", "shopee_pix", "buyer_total",
@@ -138,7 +140,7 @@ def read_orders(content: bytes) -> ParsedOrders:
     index = {key: header.index(plain(name)) for key, name in COLUMNS.items() if plain(name) in header}
     if "order_id" not in index or "subtotal" not in index:
         raise FileError(WRONG_FILE)
-    missing = [COLUMNS[key] for key in COLUMNS if key not in index]
+    missing = [COLUMNS[key] for key in COLUMNS if key not in index and key not in OPTIONAL]
     if missing:
         raise FileError(f"A planilha de pedidos mudou. Falta a coluna: {', '.join(missing)}.")
     found: dict[str, list[dict]] = {}
@@ -193,7 +195,7 @@ def _order(order_id, rows):
         order_id=order_id,
         status=_status(first["status"], first["return_label"], lines),
         status_label=str(first["status"] or "").strip()[:120],
-        cancel_reason=str(first["cancel_reason"] or "").strip()[:200],
+        cancel_reason=str(first.get("cancel_reason") or "").strip()[:200],
         return_label=str(first["return_label"] or "").strip()[:120],
         created_at=created_at,
         paid_at=_moment(first["paid_at"]),
