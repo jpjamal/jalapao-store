@@ -4,8 +4,8 @@ from dataclasses import dataclass
 from decimal import Decimal
 from django.db import transaction, connection
 from django.core.exceptions import ValidationError
-from django.db.models import Q
-from django.db.models.functions import Trim, Upper
+from django.db.models import Q, Value
+from django.db.models.functions import Replace, Trim, Upper
 from django.utils import timezone
 from apps.catalog.kits import parts_map
 from apps.catalog.models import Product
@@ -274,26 +274,53 @@ def save_sale_label(*, sale_id, data, actor):
     return label
 
 
+# trocas comuns da leitura da etiqueta (spec 072): a letra vira o número parecido
+READ_SWAPS = {"S": "5", "O": "0", "I": "1", "L": "1", "B": "8", "Z": "2"}
+
+
+def read_key(text):
+    """Número do pedido sem as trocas comuns da leitura: S e 5, O e 0, I e L e 1, B e 8, Z e 2 viram a mesma coisa."""
+    return "".join(READ_SWAPS.get(char, char) for char in text.strip().upper())
+
+
+def _read_key_expression(field):
+    expression = Upper(Trim(field))
+    for letter, digit in READ_SWAPS.items():
+        expression = Replace(expression, Value(letter), Value(digit))
+    return expression
+
+
 @transaction.atomic
 def attach_label_by_order(*, order_id, zpl, source_name, actor):
-    """Etiqueta em lote (spec 071): guarda no pedido com este número, só quando ele é de exatamente um pedido confirmado
-    e ainda sem etiqueta. Nunca escolhe um pedido "parecido": o que não bate volta para o dono escolher."""
+    """Etiqueta em lote (specs 071 e 072): guarda no pedido com este número, só quando ele é de exatamente um pedido
+    confirmado e ainda sem etiqueta. O número exato vence; sem ele, vale o que só difere pelas trocas comuns da leitura,
+    se for um pedido só. O que não bate volta para o dono escolher."""
     number = order_id.strip().upper()
     found = []
     if number:
+        open_sales = Sale.objects.filter(status="confirmed", deleted_at__isnull=True)
         found = list(
-            Sale.objects.filter(status="confirmed", deleted_at__isnull=True)
-            .alias(typed=Upper(Trim("reference")), external=Upper(Trim("external_id")),
-                   on_label=Upper(Trim("label__order_id")))
+            open_sales.alias(typed=Upper(Trim("reference")), external=Upper(Trim("external_id")),
+                             on_label=Upper(Trim("label__order_id")))
             .filter(Q(typed=number) | Q(external=number) | Q(on_label=number))
             .values_list("pk", flat=True).distinct()[:2]
         )
+        if not found:
+            key = read_key(number)
+            found = list(
+                open_sales.alias(typed=_read_key_expression("reference"), external=_read_key_expression("external_id"))
+                .filter(Q(typed=key) | Q(external=key))
+                .values_list("pk", flat=True).distinct()[:2]
+            )
     if len(found) != 1:
         return {"status": "not_found" if not found else "ambiguous", "sale": None}
     sale = Sale.objects.select_for_update().get(pk=found[0])
     if SaleLabel.objects.filter(sale=sale).exists():
         return {"status": "has_label", "sale": sale}
-    save_sale_label(sale_id=sale.pk, data={"zpl": zpl, "source_name": source_name, "order_id": number}, actor=actor)
+    # a etiqueta leva o número do pedido, não o que a leitura achou
+    real = sale.reference.strip().upper() if read_key(sale.reference) == read_key(number) else ""
+    real = real or (sale.external_id.strip().upper() if read_key(sale.external_id) == read_key(number) else number)
+    save_sale_label(sale_id=sale.pk, data={"zpl": zpl, "source_name": source_name, "order_id": real}, actor=actor)
     return {"status": "saved", "sale": sale}
 
 

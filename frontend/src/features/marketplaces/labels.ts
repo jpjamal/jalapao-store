@@ -66,3 +66,17 @@ export function splitLabels(zpl: string): string[] {
   const blocks = text.match(/\^XA[\s\S]*?\^XZ/gi) ?? [];
   return blocks.filter((block) => !/^\^XA\s*(\^ID[^^]*)?\s*\^XZ$/i.test(block));
 }
+
+/* Trocas comuns da leitura da etiqueta (spec 072), as mesmas do servidor: S e 5, O e 0, I e L e 1, B e 8, Z e 2. */
+const SWAPS: Record<string, string> = { S: "5", O: "0", I: "1", L: "1", B: "8", Z: "2" };
+export const readKey = (text: string) => [...text.trim().toUpperCase()].map((c) => SWAPS[c] ?? c).join("");
+
+/* O pedido do número lido: o exato, senão o único que só difere pelas trocas comuns. Dois parecidos: nenhum. */
+export function matchOrder(read: string, orders: string[]): string | null {
+  const number = read.trim().toUpperCase();
+  if (!number) return null;
+  const exact = orders.filter((o) => o.trim().toUpperCase() === number);
+  if (exact.length) return exact.length === 1 ? exact[0] : null;
+  const similar = orders.filter((o) => readKey(o) === readKey(number));
+  return similar.length === 1 ? similar[0] : null;
+}

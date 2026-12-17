@@ -16,15 +16,16 @@ const rowsOf = (p: Payments) => [...p.receive, ...p.fix, ...p.reopen];
 
 /* O que vai mudar, com um botão só (spec 068). Ordem: pedidos, pagamentos, recargas. O servidor confere cada item de novo e
    não repete o que já foi feito, então um erro no meio se resolve confirmando outra vez. */
-export function ConfirmCard({ orders, payments, recharges, waiting, onDone }: {
+export function ConfirmCard({ orders, payments, recharges, waiting, onDone, labeled = null }: {
   orders: Reconciliation; payments: Payments; recharges: Recharges; waiting: boolean; onDone: () => void;
+  labeled?: Set<string> | null;
 }) {
   const [skipped, setSkipped] = useState<Set<string>>(new Set());
   const [confirming, setConfirming] = useState(false);
   const [step, setStep] = useState("");
   const [error, setError] = useState("");
   const [result, setResult] = useState<ApplyResult | null>(null);
-  const groups = groupsOf(orders.orders, payments, recharges);
+  const groups = groupsOf(orders.orders, payments, recharges, labeled);
   const count = countOf(groups, skipped);
   const note = unknownText(payments);
   const toggle = (ids: string[], on: boolean) => setSkipped((all) => {

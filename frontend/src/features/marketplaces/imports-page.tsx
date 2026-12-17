@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { type Page } from "@/shared/api/types";
 import { Button } from "@/shared/ui/button";
@@ -25,6 +25,9 @@ export default function ImportsPage() {
   const [page, setPage] = useState(1);
   // sobe a cada Confirmar tudo: as etiquetas que ficaram sem pedido são tentadas de novo (spec 071)
   const [round, setRound] = useState(0);
+  // pedidos novos com etiqueta esperando a confirmação (spec 072); nulo quando nenhuma etiqueta foi enviada
+  const [queued, setQueued] = useState<string[] | null>(null);
+  const labeled = useMemo(() => (queued ? new Set(queued) : null), [queued]);
   const batches = useApi<Page<ImportBatch>>(`marketplace/imports?page=${page}&page_size=10`);
   const cases = useApi<Reconciliation>("marketplace/reconciliation?channel=shopee");
   const payments = useApi<Payments>("marketplace/payments?channel=shopee");
@@ -41,6 +44,8 @@ export default function ImportsPage() {
   const doubts = (cases.data?.orders ?? []).filter((c) => !isAutomatic(c));
   const problems = payments.data?.problems ?? [];
   const waiting = asking.length + doubts.length + problems.length > 0;
+  const newOrders = useMemo(
+    () => (cases.data?.orders ?? []).filter((c) => c.actions.includes("create")).map((c) => c.order_id), [cases.data]);
   return (
     <>
       <PageHeader title="Importações"
@@ -49,15 +54,16 @@ export default function ImportsPage() {
         howItWorks={<>
           <p><strong>1. Envie</strong> Pedidos e Balanço, cada um no seu bloco. Pode repetir dias: nada conta duas vezes.</p>
           <p><strong>2. Confirme.</strong> Pedido novo baixa o estoque, pedido pago vira recebido e recarga que falta vai para o Caixa.</p>
-          <p><strong>3. Etiquetas:</strong> envie o zip da Shopee no bloco Pedidos. Cada etiqueta vai para o seu pedido.</p>
+          <p><strong>3. Etiquetas:</strong> envie o zip da Shopee no bloco Pedidos, junto com a planilha se quiser. A etiqueta de
+            pedido novo é guardada quando você confirmar.</p>
           <p><strong>4. Responda</strong> o que aparecer em “Precisa de você”. Quando não há dúvida, essa parte não aparece.</p>
         </>} />
       <div className="space-y-5">
-        <UploadCard onSent={reload} round={round}
+        <UploadCard onSent={reload} round={round} newOrders={newOrders} onQueued={setQueued}
           firstTime={batches.data ? batches.data.count === 0 : batches.error ? false : undefined} />
         <ErrorMessage message={[...new Set(errors)].filter(Boolean).join("\n")} />
         {cases.data && payments.data && recharges.data
-          ? <ConfirmCard orders={cases.data} payments={payments.data} recharges={recharges.data} waiting={waiting}
+          ? <ConfirmCard orders={cases.data} payments={payments.data} recharges={recharges.data} waiting={waiting} labeled={labeled}
             onDone={() => { reload(); setRound((n) => n + 1); }} />
           : !errors.some(Boolean) && <ListSkeleton label="Conferindo…" />}
         {waiting && (

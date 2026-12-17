@@ -27,15 +27,23 @@ const paidLine = (r: PaymentRow): Line => {
   };
 };
 
-export function groupsOf(orders: Case[], payments: Payments | null, recharges: Recharges | null): Group[] {
+/* `labeled`: pedidos novos com etiqueta esperando (spec 072); nulo quando nenhuma etiqueta foi enviada. */
+export function groupsOf(
+  orders: Case[], payments: Payments | null, recharges: Recharges | null, labeled: Set<string> | null = null,
+): Group[] {
   const automatic = orders.filter(isAutomatic);
   const orderLine = (c: Case): Line => ({
     id: c.id, title: c.order_id, cents: c.suggested === "cancel" && c.sale?.received ? -cents(c.sale.net) : 0,
     detail: `${dia(c.ordered_on)}, ${c.products.map((p) => `${p.units}× ${p.name}`).join(", ") || c.status_label}, líquido ${brl(c.net)}`,
   });
   const by = (test: (c: Case) => boolean) => automatic.filter(test).map(orderLine);
+  const labelText = (c: Case) => (labeled ? (labeled.has(c.order_id) ? " · com etiqueta" : " · sem etiqueta") : "");
+  const created = automatic.filter((c) => c.suggested === "create").map((c) => {
+    const line = orderLine(c);
+    return { ...line, detail: line.detail + labelText(c) };
+  });
   const groups: Group[] = [
-    { key: "create", title: "Pedidos novos", help: "Entram a receber. O estoque e a embalagem baixam.", lines: by((c) => c.suggested === "create") },
+    { key: "create", title: "Pedidos novos", help: "Entram a receber. O estoque e a embalagem baixam.", lines: created },
     { key: "cancel", title: "Pedidos cancelados na Shopee", help: "São cancelados aqui também, e o estoque volta.", lines: by((c) => c.suggested === "cancel") },
     { key: "complete", title: "Pedidos para completar", help: "Ganham o preço cheio e as taxas. Líquido, estoque e Caixa não mudam.",
       lines: by((c) => c.suggested !== "create" && c.suggested !== "cancel") },

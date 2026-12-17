@@ -37,9 +37,12 @@ O pedido importado entra **a receber**. Ele vira recebido quando o balanço most
 
 Depois de confirmar os pedidos, na Shopee: Pedidos → Envio em massa → Organizar Postagem em Massa → Gerar Documentos → marque os
 pedidos → **Apenas a Etiqueta de Envio**, opção térmica. Sai um zip com um `.txt`. Envie o zip em **Etiquetas dos pedidos**, no bloco
-Pedidos. O zip é aberto no navegador; cada etiqueta tem o número do pedido lido nela e vai para esse pedido. Pedido que já tinha
-etiqueta fica com a de antes. Etiqueta sem pedido fica na lista para você digitar o número, e é tentada de novo depois de
-**Confirmar tudo**. **Imprimir etiquetas** gera um PDF com todas. Limites: zip até 20 MB, só os `.txt` de dentro são lidos.
+Pedidos, antes ou depois da planilha. O zip é aberto no navegador; cada etiqueta tem o número do pedido lido nela e vai para esse
+pedido. Pedido que já tinha etiqueta fica com a de antes. A etiqueta de um pedido novo da planilha espera na tela, "O que vai
+mudar" mostra "com etiqueta", e ela é guardada no **Confirmar tudo** (spec 072). A leitura às vezes troca letra por número
+(S e 5, O e 0, I e L e 1, B e 8, Z e 2); o sistema aceita essas trocas quando só um pedido combina. Etiqueta sem pedido fica na
+lista para você escolher o pedido novo ou digitar o número. Recarregar a página antes de confirmar pede o zip de novo: a
+etiqueta, que tem o endereço do cliente, só é gravada no pedido que entrou. **Imprimir etiquetas** gera um PDF com todas. Limites: zip até 20 MB, só os `.txt` de dentro são lidos.
 
 ## Recebido é o que a Shopee pagou
 

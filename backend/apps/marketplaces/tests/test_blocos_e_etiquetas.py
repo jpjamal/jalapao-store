@@ -57,6 +57,23 @@ class EtiquetaPeloPedidoTests(ShopTest):
         self.assertEqual(self.attach("2612170ABCDEFG")["status"], "ambiguous")
         self.assertFalse(SaleLabel.objects.exists())
 
+    def test_072_c1_leitura_com_troca_comum_acha_o_pedido(self):
+        sale = self.sale(self.lamp, "50", reference="2612186F9Q5CWT")
+        result = self.attach("2612186F9QSCWT")
+        self.assertEqual((result["status"], result["sale_id"], result["reference"]), ("saved", str(sale.id), "2612186F9Q5CWT"))
+        self.assertEqual(SaleLabel.objects.get(sale=sale).order_id, "2612186F9Q5CWT")
+
+    def test_072_c1_numero_exato_vence_o_parecido(self):
+        exact = self.sale(self.lamp, "50", reference="2612186F9QSCWT")
+        self.sale(self.doll, "40", reference="2612186F9Q5CWT")
+        self.assertEqual(self.attach("2612186F9QSCWT")["sale_id"], str(exact.id))
+
+    def test_072_c2_troca_que_combina_com_dois_pedidos_nao_guarda(self):
+        self.sale(self.lamp, "50", reference="26121O0ABCDE5Z")
+        self.sale(self.doll, "40", reference="2612100ABCDES2")
+        self.assertEqual(self.attach("2612100ABCDE52")["status"], "ambiguous")
+        self.assertFalse(SaleLabel.objects.exists())
+
     def test_zpl_invalido_e_recusado(self):
         response = self.client.post("/api/v1/sales/attach-label/", {"order_id": "X", "zpl": "texto"}, format="json")
         self.assertEqual(response.status_code, 400)

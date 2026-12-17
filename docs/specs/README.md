@@ -78,7 +78,8 @@ foi feito e o que falta) → `validation.md` (evidência). Regras em
 | [069](069-produto-kit/spec.md) | Produto kit: um SKU que tira várias peças do estoque | no ar (17/12/2026) |
 | [070](070-copiar-produto/spec.md) | Copiar produto para criar outra cor ou modelo | no ar (17/12/2026) |
 | [071](071-importacao-por-blocos/spec.md) | Importação por blocos e etiquetas em lote | no ar (17/12/2026) |
+| [072](072-etiquetas-junto-com-pedidos/spec.md) | Etiquetas junto com os pedidos, com leitura tolerante | no ar (17/12/2026) |
 
 Specs 043 a 054 vêm da [auditoria de 29/11/2026](../auditoria-2026-11.md), que também diz a ordem sugerida.
 
-Próxima spec: **072**.
+Próxima spec: **073**.

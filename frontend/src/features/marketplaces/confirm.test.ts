@@ -25,6 +25,13 @@ it("pedido que precisa de resposta não entra no Confirmar tudo", () => {
   expect(groups.map((g) => [g.key, g.lines.length])).toEqual([["create", 1]]);
 });
 
+it("pedido novo diz se tem etiqueta, quando alguma foi enviada (072-C4)", () => {
+  const detail = (labeled: Set<string> | null) =>
+    groupsOf([pedido("1"), pedido("2")], null, null, labeled)[0].lines.map((l) => l.detail.split(" · ")[1] ?? "");
+  expect(detail(new Set(["P2"]))).toEqual(["sem etiqueta", "com etiqueta"]);
+  expect(detail(null)).toEqual(["", ""]);
+});
+
 it("soma o efeito no Caixa e respeita o que foi desmarcado", () => {
   const groups = groupsOf([], payments({
     receive: [pago("a", {})],

@@ -102,7 +102,9 @@ function Block({ title, when, use, expect, last, onSent, input, children }: Bloc
 }
 
 /* `firstTime`: nenhum arquivo enviado ainda; indefinido enquanto a lista carrega. `round` sobe a cada Confirmar tudo. */
-export function UploadCard({ firstTime, onSent, round }: { firstTime?: boolean; onSent: () => void; round: number }) {
+export function UploadCard({ firstTime, onSent, round, newOrders, onQueued }: {
+  firstTime?: boolean; onSent: () => void; round: number; newOrders: string[]; onQueued: (orders: string[] | null) => void;
+}) {
   const last = useApi<LastImports>("marketplace/imports/last");
   const sentNow = () => { last.reload(); onSent(); };
   const all = useSender("", sentNow);
@@ -118,7 +120,7 @@ export function UploadCard({ firstTime, onSent, round }: { firstTime?: boolean; 
         <Block title="Pedidos" when="Todo dia" expect="orders" last={when(["orders"])} onSent={sentNow}
           use="Pedido novo entra e o estoque baixa. Depois de confirmar, envie as etiquetas aqui embaixo."
           input={{ label: "Planilha de pedidos", help: "Começa com “Order.all” (.xlsx)." }}>
-          <LabelsBatch round={round} />
+          <LabelsBatch round={round} newOrders={newOrders} onQueued={onQueued} />
         </Block>
         <Block title="Balanço" when="Todo dia" expect="balance" last={when(["balance"])} onSent={sentNow}
           use="O que a Shopee já pagou. Marca os pedidos como recebidos e traz as recargas de Ads."

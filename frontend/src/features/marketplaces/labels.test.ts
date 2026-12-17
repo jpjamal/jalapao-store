@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readZip, splitLabels } from "@/features/marketplaces/labels";
+import { matchOrder, readZip, splitLabels } from "@/features/marketplaces/labels";
 
 /* Etiqueta sintética no formato da Shopee: gráfico, bloco que imprime e bloco que apaga. */
 const label = (n: number) => `~DGR:DEMO.GRF,4,1,${String(n).repeat(8)}^XA^FO0,0^XGR:DEMO.GRF,1,1^FS^PQ1^XZ^XA^IDR:DEMO.GRF^XZ`;
@@ -81,5 +81,19 @@ describe("readZip (071-C4)", () => {
   it("recusa o que não é zip e zip sem etiqueta", async () => {
     await expect(readZip(new TextEncoder().encode("não é zip").buffer as ArrayBuffer)).rejects.toThrow("zip válido");
     await expect(readZip(await zip([{ name: "a.pdf", text: "x" }]))).rejects.toThrow("nenhum arquivo .txt");
+  });
+});
+
+describe("matchOrder (072-C1, C2)", () => {
+  it("acha o pedido mesmo com S no lugar de 5", () => {
+    expect(matchOrder("2612186F9QSCWT", ["2612170ABCDEFG", "2612186F9Q5CWT"])).toBe("2612186F9Q5CWT");
+  });
+  it("o exato vence o parecido", () => {
+    expect(matchOrder("2612186F9QSCWT", ["2612186F9Q5CWT", "2612186F9QSCWT"])).toBe("2612186F9QSCWT");
+  });
+  it("dois parecidos ou nenhum: não escolhe", () => {
+    expect(matchOrder("2612100ABCDE52", ["26121O0ABCDE5Z", "2612100ABCDES2"])).toBeNull();
+    expect(matchOrder("2612179ZZZZZZX", ["2612170ABCDEFG"])).toBeNull();
+    expect(matchOrder("", ["2612170ABCDEFG"])).toBeNull();
   });
 });

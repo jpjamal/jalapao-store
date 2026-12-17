@@ -1,41 +1,67 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { CircleAlert, CircleCheck, LoaderCircle } from "lucide-react";
+import { CircleAlert, CircleCheck, Clock, LoaderCircle } from "lucide-react";
 import { api } from "@/shared/api/client";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { camposVazios } from "@/features/tools/lib/etiquetas";
 import { abrirPdfVenda, lerZplVenda } from "@/features/sales/label";
-import { readZip, splitLabels } from "@/features/marketplaces/labels";
+import { matchOrder, readZip, splitLabels } from "@/features/marketplaces/labels";
 
-/* Etiquetas em lote (spec 071): cada etiqueta do arquivo vai para o pedido com o número lido nela. O servidor só guarda com
-   o número de um único pedido; o resto fica aqui para o dono dizer qual é. */
-type State = "waiting" | "reading" | "saved" | "had" | "pending";
-type Row = { key: string; file: string; index: number; zpl: string; order: string; state: State; message: string };
+/* Etiquetas em lote (specs 071 e 072): cada etiqueta do arquivo vai para o pedido com o número lido nela. Pedido que já está
+   na loja recebe na hora; pedido novo da planilha espera aqui na tela e recebe ao Confirmar tudo. A etiqueta tem o endereço
+   do cliente, então a que espera não é gravada no servidor antes de o pedido entrar. */
+type State = "waiting" | "reading" | "saved" | "had" | "queued" | "pending";
+type Row = {
+  key: string; file: string; index: number; zpl: string; read: string; order: string; state: State; message: string;
+};
 type Attach = { status: "saved" | "has_label" | "not_found" | "ambiguous"; reference: string | null };
+type Patch = Partial<Row>;
 
-const NOT_FOUND = "Nenhum pedido da loja com este número. Confirme os pedidos acima ou digite o número certo.";
-const AMBIGUOUS = "Mais de um pedido com este número. Corrija em Pedidos.";
+const AMBIGUOUS = "Mais de um pedido combina com este número. Escolha o pedido abaixo.";
+const queued = (order: string): Patch => ({ state: "queued", order, message: `Vai para o pedido ${order} quando você confirmar.` });
 
-async function attach(row: Row, order: string): Promise<Pick<Row, "state" | "message" | "order">> {
-  const result = await api<Attach>("sales/attach-label", {
+async function attach(row: Row, order: string): Promise<Attach> {
+  return api<Attach>("sales/attach-label", {
     method: "POST",
     body: JSON.stringify({ order_id: order, zpl: row.zpl, source_name: row.file }),
   });
-  if (result.status === "saved") return { state: "saved", message: "Guardada no pedido.", order };
-  if (result.status === "has_label") return { state: "had", message: "O pedido já tinha etiqueta; ficou a de antes.", order };
-  return { state: "pending", message: result.status === "ambiguous" ? AMBIGUOUS : NOT_FOUND, order };
 }
 
-const ICON = { waiting: LoaderCircle, reading: LoaderCircle, saved: CircleCheck, had: CircleCheck, pending: CircleAlert };
+/* Guarda num pedido da loja; se o número for de um pedido novo da planilha, a etiqueta espera por ele. */
+async function place(row: Row, number: string, newOrders: string[]): Promise<Patch> {
+  const result = await attach(row, number);
+  const order = result.reference || number;
+  if (result.status === "saved") return { state: "saved", order, message: "Guardada no pedido." };
+  if (result.status === "has_label") return { state: "had", order, message: "O pedido já tinha etiqueta; ficou a de antes." };
+  if (result.status === "ambiguous") return { state: "pending", message: AMBIGUOUS };
+  const fresh = matchOrder(number, newOrders);
+  if (fresh) return queued(fresh);
+  return { state: "pending", message: "Nenhum pedido com este número, nem na loja nem na planilha enviada. Escolha o pedido abaixo." };
+}
 
-export function LabelsBatch({ round }: { round: number }) {
+const ICON = { waiting: LoaderCircle, reading: LoaderCircle, saved: CircleCheck, had: CircleCheck, queued: Clock, pending: CircleAlert };
+const DONE: State[] = ["saved", "had"];
+
+/* `newOrders`: números dos pedidos novos da planilha, ainda não confirmados. `round` sobe a cada Confirmar tudo.
+   `onQueued` avisa quais pedidos novos têm etiqueta esperando (nulo quando nenhuma etiqueta foi enviada). */
+export function LabelsBatch({ round, newOrders, onQueued }: {
+  round: number; newOrders: string[]; onQueued: (orders: string[] | null) => void;
+}) {
   const input = useRef<HTMLInputElement>(null);
   const [rows, setRows] = useState<Row[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const update = (key: string, patch: Partial<Row>) =>
-    setRows((all) => all.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+  const update = (key: string, patch: Patch) => setRows((all) => all.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+  const ordersRef = useRef(newOrders);
+  const rowsRef = useRef(rows);
+  useEffect(() => {
+    ordersRef.current = newOrders;
+  }, [newOrders]);
+  useEffect(() => {
+    rowsRef.current = rows;
+    onQueued(rows.length ? rows.filter((r) => r.state === "queued").map((r) => r.order) : null);
+  }, [rows, onQueued]);
 
   async function send(files: File[]) {
     if (!files.length) return;
@@ -48,7 +74,7 @@ export function LabelsBatch({ round }: { round: number }) {
         else texts.push({ name: file.name, text: await file.text() });
       }
       const found: Row[] = texts.flatMap((t) => splitLabels(t.text).map((zpl, index) => ({
-        key: crypto.randomUUID(), file: t.name, index, zpl, order: "", state: "waiting" as State, message: "",
+        key: crypto.randomUUID(), file: t.name, index, zpl, read: "", order: "", state: "waiting" as State, message: "",
       })));
       if (!found.length) throw new Error("Nenhuma etiqueta no arquivo. Envie o zip ou o .txt de etiquetas térmicas.");
       setRows(found);
@@ -56,9 +82,9 @@ export function LabelsBatch({ round }: { round: number }) {
       for (const row of found) {
         update(row.key, { state: "reading", message: "Lendo o número do pedido…" });
         try {
-          const order = (await lerZplVenda(row.zpl)).pedido;
-          if (!order) update(row.key, { state: "pending", message: "Não deu para ler o número do pedido. Digite-o abaixo." });
-          else update(row.key, await attach(row, order));
+          const read = (await lerZplVenda(row.zpl)).pedido;
+          if (!read) update(row.key, { state: "pending", message: "Não deu para ler o número do pedido. Escolha o pedido abaixo." });
+          else update(row.key, { read, ...(await place(row, read, ordersRef.current)) });
         } catch (err) {
           update(row.key, { state: "pending", message: (err as Error).message });
         }
@@ -71,37 +97,44 @@ export function LabelsBatch({ round }: { round: number }) {
     }
   }
 
-  // depois de Confirmar tudo, os pedidos novos existem: tenta de novo as que ficaram sem pedido (071, item 4)
-  const rowsRef = useRef(rows);
+  // planilha enviada depois das etiquetas: as que não acharam pedido procuram entre os novos
   useEffect(() => {
-    rowsRef.current = rows;
-  }, [rows]);
+    for (const row of rowsRef.current.filter((r) => r.state === "pending" && r.read)) {
+      const fresh = matchOrder(row.read, newOrders);
+      if (fresh) update(row.key, queued(fresh));
+    }
+  }, [newOrders]);
+
+  // depois de Confirmar tudo os pedidos novos existem: guarda as etiquetas que esperavam
   useEffect(() => {
     if (!round) return;
-    for (const row of rowsRef.current.filter((r) => r.state === "pending" && r.order)) {
-      attach(row, row.order).then((patch) => update(row.key, patch), () => undefined);
+    for (const row of rowsRef.current.filter((r) => r.state === "queued")) {
+      attach(row, row.order).then(
+        (result) => update(row.key, result.status === "saved" ? { state: "saved", message: "Guardada no pedido." }
+          : result.status === "has_label" ? { state: "had", message: "O pedido já tinha etiqueta; ficou a de antes." }
+          : { state: "pending", message: `O pedido ${row.order} não entrou na loja. Confirme-o ou escolha outro abaixo.` }),
+        (err) => update(row.key, { state: "pending", message: (err as Error).message }),
+      );
     }
   }, [round]);
 
-  function print() {
+  function open(zpl: string, name: string) {
     const tab = window.open("", "_blank");
-    abrirPdfVenda({ zpl: rows.map((r) => r.zpl).join("\n"), source_name: "etiquetas",
-      campos: { ...camposVazios(), pedido: "etiquetas" } }, tab).catch((err) => setError((err as Error).message));
-  }
-
-  function view(row: Row) {
-    const tab = window.open("", "_blank");
-    abrirPdfVenda({ zpl: row.zpl, source_name: row.file, campos: { ...camposVazios(), pedido: "etiqueta" } }, tab)
+    abrirPdfVenda({ zpl, source_name: name, campos: { ...camposVazios(), pedido: name } }, tab)
       .catch((err) => setError((err as Error).message));
   }
 
-  const done = rows.filter((r) => r.state === "saved" || r.state === "had").length;
-  const pending = rows.filter((r) => r.state === "pending");
+  const done = rows.filter((r) => DONE.includes(r.state)).length;
+  const waiting = rows.filter((r) => r.state === "queued").length;
+  const pending = rows.filter((r) => r.state === "pending").length;
+  const taken = new Set(rows.filter((r) => r.state === "queued").map((r) => r.order));
+  const free = newOrders.filter((o) => !taken.has(o));
   return (
     <div className="mt-4 border-t pt-4">
       <label htmlFor="etiquetas-shopee" className="font-semibold">Etiquetas dos pedidos</label>
       <p id="etiquetas-shopee-ajuda" className="text-sm text-muted-foreground mb-2">
-        O zip de “Gerar Documentos” (Apenas a Etiqueta de Envio, térmica) ou o .txt. Envie depois de confirmar os pedidos.
+        O zip de “Gerar Documentos” (Apenas a Etiqueta de Envio, térmica) ou o .txt. Pode enviar junto com a planilha:
+        a etiqueta de pedido novo é guardada quando você confirmar.
       </p>
       <input ref={input} id="etiquetas-shopee" type="file" multiple accept=".zip,.txt" disabled={busy}
         aria-describedby="etiquetas-shopee-ajuda" onChange={(e) => void send([...(e.target.files ?? [])])}
@@ -110,13 +143,14 @@ export function LabelsBatch({ round }: { round: number }) {
       {rows.length > 0 && (
         <div className="mt-3 space-y-3" aria-live="polite">
           <p className="text-sm">
-            <strong>{done} de {rows.length}</strong> no pedido{pending.length ? ` · ${pending.length} sem pedido` : ""}
-            {busy ? " · lendo…" : ""}
+            <strong>{done} de {rows.length}</strong> no pedido
+            {waiting ? ` · ${waiting} esperando confirmar` : ""}{pending ? ` · ${pending} sem pedido` : ""}{busy ? " · lendo…" : ""}
           </p>
-          {!busy && <Button type="button" onClick={print}>Imprimir etiquetas ({rows.length})</Button>}
+          {!busy && <Button type="button" onClick={() => open(rows.map((r) => r.zpl).join("\n"), "etiquetas")}>
+            Imprimir etiquetas ({rows.length})</Button>}
           <ul className="space-y-2">
-            {rows.map((row) => <LabelRow key={row.key} row={row} onView={() => view(row)}
-              onSave={async (order) => update(row.key, await attach(row, order))} />)}
+            {rows.map((row) => <LabelRow key={row.key} row={row} free={free} onView={() => open(row.zpl, row.file)}
+              onChoose={async (order) => update(row.key, free.includes(order) ? queued(order) : await place(row, order, newOrders))} />)}
           </ul>
         </div>
       )}
@@ -124,18 +158,25 @@ export function LabelsBatch({ round }: { round: number }) {
   );
 }
 
-function LabelRow({ row, onView, onSave }: { row: Row; onView: () => void; onSave: (order: string) => Promise<void> }) {
-  const [order, setOrder] = useState(row.order);
+const OTHER = "__outro__";
+
+/* Etiqueta sem pedido: escolhe um pedido novo da planilha, ou digita o número de outro. */
+function LabelRow({ row, free, onView, onChoose }: {
+  row: Row; free: string[]; onView: () => void; onChoose: (order: string) => Promise<void>;
+}) {
+  const [choice, setChoice] = useState(free[0] ?? OTHER);
+  const [typed, setTyped] = useState(row.read);
   const [saving, setSaving] = useState(false);
   const Icon = ICON[row.state];
-  const id = `pedido-${row.key}`;
+  const selected = free.includes(choice) ? choice : OTHER;
+  const tone = row.state === "pending" ? "text-[var(--badge-warning)]"
+    : DONE.includes(row.state) ? "text-[var(--success)]" : row.state === "queued" ? "" : "motion-safe:animate-spin";
   return (
     <li className={`flex gap-3 rounded-md border p-3 text-sm ${row.state === "pending" ? "border-[var(--badge-warning)]" : ""}`}>
-      <Icon size={18} aria-hidden className={`mt-0.5 shrink-0 ${row.state === "pending" ? "text-[var(--badge-warning)]"
-        : row.state === "saved" || row.state === "had" ? "text-[var(--success)]" : "motion-safe:animate-spin"}`} />
+      <Icon size={18} aria-hidden className={`mt-0.5 shrink-0 ${tone}`} />
       <div className="min-w-0 flex-1">
         <p className="font-semibold break-words">
-          Etiqueta {row.index + 1}{row.order ? ` · pedido ${row.order}` : ""}
+          Etiqueta {row.index + 1}{row.order || row.read ? ` · pedido ${row.order || row.read}` : ""}
         </p>
         <p className="text-xs text-muted-foreground break-all">{row.file}</p>
         <p>{row.message}</p>
@@ -143,13 +184,25 @@ function LabelRow({ row, onView, onSave }: { row: Row; onView: () => void; onSav
           <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={async (e) => {
             e.preventDefault();
             setSaving(true);
-            try { await onSave(order.trim()); } finally { setSaving(false); }
+            try { await onChoose(selected === OTHER ? typed.trim() : selected); } finally { setSaving(false); }
           }}>
-            <div>
-              <label htmlFor={id} className="text-xs">Número do pedido</label>
-              <Input id={id} value={order} onChange={(e) => setOrder(e.target.value)} required maxLength={100}
-                className="w-48" autoComplete="off" />
-            </div>
+            {free.length > 0 && (
+              <div>
+                <label htmlFor={`escolha-${row.key}`} className="text-xs">Pedido</label>
+                <select id={`escolha-${row.key}`} value={selected} onChange={(e) => setChoice(e.target.value)}
+                  className="block h-10 rounded-md border border-input bg-background px-2 text-sm">
+                  {free.map((o) => <option key={o} value={o}>{o} (novo, sem etiqueta)</option>)}
+                  <option value={OTHER}>Outro número…</option>
+                </select>
+              </div>
+            )}
+            {selected === OTHER && (
+              <div>
+                <label htmlFor={`pedido-${row.key}`} className="text-xs">Número do pedido</label>
+                <Input id={`pedido-${row.key}`} value={typed} onChange={(e) => setTyped(e.target.value)} required maxLength={100}
+                  className="w-48" autoComplete="off" />
+              </div>
+            )}
             <Button type="submit" variant="outline" disabled={saving}>{saving ? "Guardando…" : "Guardar no pedido"}</Button>
             <Button type="button" variant="ghost" onClick={onView}>Ver etiqueta</Button>
           </form>
