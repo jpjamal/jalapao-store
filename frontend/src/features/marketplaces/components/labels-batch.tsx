@@ -172,7 +172,7 @@ function LabelRow({ row, free, onView, onChoose }: {
   const tone = row.state === "pending" ? "text-[var(--badge-warning)]"
     : DONE.includes(row.state) ? "text-[var(--success)]" : row.state === "queued" ? "" : "motion-safe:animate-spin";
   return (
-    <li className={`flex gap-3 rounded-md border p-3 text-sm ${row.state === "pending" ? "border-[var(--badge-warning)]" : ""}`}>
+    <li className={`flex gap-3 rounded-md border p-3 text-sm ${row.state === "pending" ? "border-[var(--badge-warning)]" : "border-separator"}`}>
       <Icon size={18} aria-hidden className={`mt-0.5 shrink-0 ${tone}`} />
       <div className="min-w-0 flex-1">
         <p className="font-semibold break-words">

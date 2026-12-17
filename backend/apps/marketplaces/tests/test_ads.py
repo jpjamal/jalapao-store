@@ -263,7 +263,7 @@ class BusinessResultTests(ShopTest):
         self.assertEqual(before["ads"], 0)
         self.choose(str(self.recharges.pk))
         for today, found in ((today, before), parts()):
-            total = D(today["realized_profit"]) + found["manual"] - found["supplies"] - found["ads"]
+            total = D(today["realized_profit"]) + found["manual"] - found["supplies"] - found["ads"] + found["ads_free"]
             self.assertEqual(total, D(today["business_result"]))
         self.assertGreater(found["ads"], 0)
 

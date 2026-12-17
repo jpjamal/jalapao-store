@@ -61,7 +61,7 @@ function LinkRow({ link, products, onSaved }: { link: ProductLink; products: Pro
   const id = `link-${keyOf(link).replace(/\W/g, "-")}`;
   const changed = product !== (link.product_id ?? "") || units !== String(link.units || 1);
   return (
-    <li className="rounded-md border p-3">
+    <li className="rounded-md border border-separator p-3">
       <form className="grid gap-3 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1.4fr)_8rem_auto] md:items-end"
         onSubmit={async (e) => {
           e.preventDefault();

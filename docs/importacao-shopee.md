@@ -12,7 +12,7 @@ Telas **Importações** e **Ads e lucro**, no grupo Marketplaces, e **Recebiment
 | Todo dia | Finanças → Meu Saldo → Exportar (`my_balance_transaction_report….xlsx`) | do dia 1 do mês anterior até hoje |
 | Toda semana | Shopee Ads → Exportar Dados → **Dados Gerais de Anúncios** (`.csv`) | do dia 1 do mês até ontem |
 | Toda semana | Shopee Ads → campanha **GMV Max da Loja** → Exportar Dados (`.csv`) | o mesmo período do anterior |
-| Só se quiser | Shopee Ads → Minha Conta → **Histórico de Transações** → Exportar (`…adwords_bill….csv`) | pode repetir dias |
+| Se recebe crédito grátis | Shopee Ads → Minha Conta → **Histórico de Transações** → Exportar (`…adwords_bill….csv`) | pode repetir dias |
 
 A tela mostra o que enviar e, em **Onde baixar cada arquivo na Shopee**, o caminho de cada um. A Shopee só exporta Ads dos últimos 90 dias, então não deixe
 passar três meses. Páginas da Shopee: [relatórios](https://ads.shopee.com.br/learn/faq/354/1509),
@@ -68,13 +68,14 @@ entrou por mês.
 - **Balanço:** pagamento de cada pedido, recargas de Ads pagas com o saldo e saques. Saque não mexe no Caixa: é o mesmo dinheiro indo
   para o banco. A soma das linhas precisa bater com o resumo do arquivo, senão ele é recusado. Nome de usuário e saldo não são guardados.
 - **Pedidos:** preço cheio, comissão, taxa de serviço e situação. Líquido = subtotal − desconto da loja − comissão bruta − taxa de
-  serviço bruta − taxa de transação − frete de devolução. As colunas "líquida" da planilha não são usadas: mostram mais do que entra.
+  serviço bruta − taxa de transação − taxa de Devolução Fácil − frete de devolução. As colunas "líquida" da planilha não são usadas: mostram mais do que entra.
 - **Dados Gerais:** gasto total, com a campanha da loja numa linha só.
 - **GMV Max da Loja:** como o gasto dessa campanha se divide por anúncio. Sem ele, o total fica certo, mas parte do gasto aparece
   sem produto.
 
-- **Histórico de Transações de Anúncios (extrato):** recargas pagas, recarga automática e crédito grátis. Opcional: o balanço já
-  traz as recargas pagas com o saldo. O gasto dele serve de conferência: quem diz o gasto de cada anúncio são os relatórios.
+- **Histórico de Transações de Anúncios (extrato):** recargas pagas, recarga automática e crédito grátis. O balanço já
+  traz as recargas pagas com o saldo, mas só o extrato mostra o crédito grátis: com ele, o Resultado do negócio abate o gasto
+  pago com esse crédito (spec 073). O gasto dele serve de conferência: quem diz o gasto de cada anúncio são os relatórios.
 
 Nome, telefone, CPF e endereço do comprador não são lidos nem guardados. O arquivo também não é guardado.
 

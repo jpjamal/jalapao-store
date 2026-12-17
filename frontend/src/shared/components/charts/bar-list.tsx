@@ -19,18 +19,18 @@ export type BarRow = {
 export function BarList({ rows }: { rows: BarRow[] }) {
   const max = Math.max(...rows.map((r) => Number(r.value)), 0);
   return (
-    <ul className="space-y-3">
+    <ul className="item-list">
       {rows.map((r) => {
         const width = max > 0 ? Math.max((Number(r.value) / max) * 100, 1) : 0;
         return (
           <li key={r.key} className="min-w-0">
             <div className="flex items-baseline justify-between gap-3 text-sm">
               {r.href ? (
-                <Link href={r.href} className="inline-block min-h-6 leading-6 underline truncate">{r.label}</Link>
+                <Link href={r.href} className="item-title inline-block min-h-6 leading-6 underline truncate">{r.label}</Link>
               ) : r.onSelect ? (
-                <button type="button" onClick={r.onSelect} className="min-h-6 underline truncate text-left">{r.label}</button>
+                <button type="button" onClick={r.onSelect} className="item-title min-h-6 underline truncate text-left">{r.label}</button>
               ) : (
-                <span className="truncate">{r.label}</span>
+                <span className="item-title truncate">{r.label}</span>
               )}
               <span className="money shrink-0">{brl(r.value)}</span>
             </div>

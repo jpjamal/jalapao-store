@@ -10,6 +10,8 @@
   --muted: #f1e9dc;
   --muted-foreground: #6d5947;
   --border: #e2d6c4;
+  /* linha entre itens de lista, de gráfico e de tabela (spec 073): 2,1:1 no cartão, a borda tem só 1,4:1 */
+  --separator: #c4ae90;
   /* borda dos campos (spec 046): 3,68:1 sobre o fundo, 4,04:1 sobre o cartão, 3,40:1 sobre --muted */
   --input: #8f7a60;
   --ring: #c8670f;
@@ -61,6 +63,7 @@
     --muted: #2a1e14;
     --muted-foreground: #b7a58e;
     --border: #3a2b1d;
+    --separator: #6a523a; /* 2,4:1 no cartão; a borda tem 1,3:1 */
     /* 3,79:1 sobre o fundo, 3,55:1 sobre o cartão, 3,27:1 sobre --muted */
     --input: #8a6a45;
     --ring: #de8a2b;
@@ -125,6 +128,7 @@
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
+  --color-separator: var(--separator);
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-destructive: var(--destructive);
@@ -194,8 +198,37 @@ table {
 th,
 td {
   padding: 0.8rem;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--separator);
   vertical-align: middle;
+}
+/* Itens de lista e de gráfico de barras (spec 073): cada item fica entre linhas, com o mesmo respiro em cima e embaixo,
+   para o texto de apoio de um item não parecer o título do seguinte. */
+.item-list > li {
+  padding-block: 0.875rem;
+}
+.item-list > li + li {
+  border-top: 1px solid var(--separator);
+}
+.item-list > li:first-child {
+  padding-top: 0.25rem;
+}
+.item-list > li:last-child {
+  padding-bottom: 0.25rem;
+}
+/* nome do item: abre o bloco, em destaque */
+/* `compacta`: linhas de uma frase só (itens de um pedido) */
+.item-list.compacta > li {
+  padding-block: 0.5rem;
+}
+/* tabela larga (spec 073): linha sim, linha não com fundo leve, para o olho seguir a mesma linha até a última coluna */
+@media (min-width: 768px) {
+  table.data-table tbody tr:nth-child(even):not(.sem-estoque) {
+    background: color-mix(in srgb, var(--muted) 60%, transparent);
+  }
+}
+.item-list .item-title {
+  font-weight: 600;
+  color: var(--foreground);
 }
 th {
   color: var(--muted-foreground);
@@ -300,7 +333,7 @@ select {
     width: 100%;
   }
   table.data-table tr {
-    border: 1px solid var(--border);
+    border: 1px solid var(--separator);
     border-radius: 0.75rem;
     background: var(--background);
     padding: 0.5rem 0.875rem;

@@ -21,7 +21,7 @@ export function ShopSkuList({ links }: { links: ProductLink[] }) {
         saem 2 peças por item.
         {right > 0 && ` ${plural(right, "já está certo", "já estão certos")}.`}
       </p>
-      <ul className="divide-y rounded-md border text-sm">
+      <ul className="divide-y divide-separator rounded-md border border-separator text-sm">
         {rows.map((l) => (
           <li key={`${l.listing_id}|${l.variation}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 p-3">
             <div className="min-w-0 basis-72 grow">

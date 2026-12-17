@@ -45,10 +45,22 @@ it("textos alternativos com a conclusão tirada dos dados", () => {
 
 it("063-C24: a conta vai do lucro real ao Resultado, com sinal e sem linha zerada", () => {
   const conta = resultAccount({
-    realized_profit: "1788.54", business_result: "620.83", result_parts: { manual: "0.00", supplies: "-5.00", ads: "1172.71" },
+    realized_profit: "1788.54", business_result: "620.83",
+    result_parts: { manual: "0.00", supplies: "-5.00", ads: "1172.71", ads_free: "0.00" },
   });
   expect(conta.map(([rotulo, valor]) => [rotulo, valor.replace(/\u00a0/g, " ")])).toEqual([
     ["Lucro real", "R$ 1.788,54"], ["Gasto com Ads", "−R$ 1.172,71"], ["Insumos que contam como despesa", "+R$ 5,00"],
     ["Resultado do negócio", "R$ 620,83"],
+  ]);
+});
+
+it("o crédito grátis da Shopee abate o gasto com Ads (073-C1)", () => {
+  const conta = resultAccount({
+    realized_profit: "500.00", business_result: "426.00",
+    result_parts: { manual: "0.00", supplies: "0.00", ads: "100.00", ads_free: "26.00" },
+  });
+  expect(conta.map(([rotulo, valor]) => [rotulo, valor.replace(/\u00a0/g, " ")])).toEqual([
+    ["Lucro real", "R$ 500,00"], ["Gasto com Ads", "−R$ 100,00"], ["Crédito grátis da Shopee usado nos Ads", "+R$ 26,00"],
+    ["Resultado do negócio", "R$ 426,00"],
   ]);
 });

@@ -20,16 +20,16 @@ export function AdsProfitBars({ rows }: { rows: AdsProfitRow[] }) {
           </li>
         ))}
       </ul>
-      <ul className="space-y-4">
+      <ul className="item-list">
         {rows.map((r) => (
           <li key={r.key} className="min-w-0">
             <div className="flex items-baseline justify-between gap-3 text-sm">
-              <span className="truncate">{r.label}</span>
+              <span className="item-title truncate">{r.label}</span>
               <span className={`money shrink-0 font-semibold ${r.after < 0 ? "text-destructive" : ""}`}>
                 {r.after < 0 ? "Prejuízo" : "Sobrou"} {brl(Math.abs(r.after))}
               </span>
             </div>
-            <div className="mt-1 space-y-1">
+            <div className="mt-2 space-y-1">
               {SERIES.map((s) => (
                 <div key={s.key} className="h-2.5 rounded-sm bg-muted">
                   <div className="h-2.5 rounded-sm" style={{

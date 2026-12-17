@@ -58,6 +58,7 @@ resultado = lucro real
           − saídas manuais cujas categorias contam
           − compras de insumo pagas (menos estornos) marcadas como despesa quando foram cadastradas
           − gasto com Ads dos relatórios importados (só depois de escolher a categoria das recargas)
+          + crédito grátis de Ads da Shopee, pelo extrato de Ads (spec 073; nunca mais que o gasto)
 ```
 
 - **Lucro real** é o das vendas já recebidas ([lucro real](specs/025-lucro-real/spec.md)).

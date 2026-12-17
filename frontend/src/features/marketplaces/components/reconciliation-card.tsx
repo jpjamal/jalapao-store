@@ -163,7 +163,7 @@ function CaseList({ cases, choices, onChoose }: {
   cases: Case[]; choices: Choices; onChoose: (cases: Case[], action: Action | "") => void;
 }) {
   return (
-    <ul className="divide-y border-y">
+    <ul className="divide-y divide-separator border-y border-separator">
       {cases.map((c) => (
         <li key={c.id} className="flex flex-wrap items-start gap-x-6 gap-y-3 py-3">
           <CaseItems c={c} />

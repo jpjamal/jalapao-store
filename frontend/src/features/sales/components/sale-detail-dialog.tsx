@@ -49,7 +49,7 @@ export function SaleDetailDialog({
       />
       <div>
         <h3>Produtos</h3>
-        <ul className="text-sm">
+        <ul className="item-list compacta text-sm">
           {sale.items.map((i) => (
             <li key={i.id}>{i.quantity}× {i.product_name} · {brl(i.unit_price)}</li>
           ))}
@@ -58,7 +58,7 @@ export function SaleDetailDialog({
       {!!sale.supplies?.length && (
         <div>
           <h3>Insumos usados</h3>
-          <ul className="text-sm">
+          <ul className="item-list compacta text-sm">
             {sale.supplies.map((u, n) => (
               <li key={n}>
                 {u.taken}× {u.supply_name}

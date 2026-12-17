@@ -110,7 +110,7 @@ export function ImportarVendasML({ onImportado }: { onImportado: () => void }) {
       {pedidos && (!pedidos.length ? <Empty>Nenhum pedido pago ou cancelado no período.</Empty> : <>
         <ul className="space-y-2">
           {pedidos.map((p) => (
-            <li key={p.order_id} className={`rounded-lg border p-3 ${escolhidos.includes(p.order_id) ? "border-primary" : ""}`}>
+            <li key={p.order_id} className={`rounded-lg border p-3 ${escolhidos.includes(p.order_id) ? "border-primary" : "border-separator"}`}>
               <label className={`flex gap-3 ${selecionavel(p) ? "cursor-pointer" : ""}`}>
                 <input type="checkbox" className="h-5 w-5 mt-0.5 shrink-0 accent-[var(--primary)]"
                   disabled={!selecionavel(p)} checked={escolhidos.includes(p.order_id)}

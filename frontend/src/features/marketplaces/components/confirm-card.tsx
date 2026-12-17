@@ -83,7 +83,7 @@ export function ConfirmCard({ orders, payments, recharges, waiting, onDone, labe
       {groups.length ? (
         <>
           <p className="text-sm text-muted-foreground mb-3">Nada muda até você confirmar. Abra um grupo para ver ou desmarcar.</p>
-          <ul className="divide-y border-y">
+          <ul className="divide-y divide-separator border-y border-separator">
             {groups.map((g) => <GroupRow key={g.key} group={g} skipped={skipped} onToggle={toggle} />)}
           </ul>
           <p className="my-4 text-sm">{cashText(cashChange(groups, skipped))}</p>

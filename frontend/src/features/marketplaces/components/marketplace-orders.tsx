@@ -104,7 +104,7 @@ function OrderDetail({ o, onClose }: { o: MarketplaceOrder; onClose: () => void 
   const counted = o.sale_status === "confirmed";
   return (
     <DetailDialog title={`Pedido ${o.order_id}`} subtitle={`${dia(o.ordered_on)} · ${o.status_display}`} onClose={onClose}>
-      <ul className="text-sm">
+      <ul className="item-list compacta text-sm">
         {o.lines.map((l, i) => <li key={i}>{l.quantity}× {l.title}{l.variation ? ` (${l.variation})` : ""}</li>)}
       </ul>
       {o.cancel_reason && <p className="text-sm text-muted-foreground">{o.cancel_reason}</p>}

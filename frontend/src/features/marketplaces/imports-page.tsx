@@ -98,7 +98,7 @@ function PaymentProblems({ rows }: { rows: PaymentRow[] }) {
   return (
     <Card>
       <h3>Pagamentos para conferir</h3>
-      <ul className="mt-2 space-y-2 text-sm">
+      <ul className="item-list compacta mt-2 text-sm">
         {rows.map((r) => <li key={r.sale}><strong>{r.order_id}</strong>: {r.message}</li>)}
       </ul>
       <p className="mt-3 text-sm"><Link href="/vendas" className="underline">Abrir Pedidos</Link></p>

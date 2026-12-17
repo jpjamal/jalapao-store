@@ -33,7 +33,7 @@ function Foto({ src, alt }: { src: string; alt: string }) {
 
 function Linha({ c }: { c: Cartao }) {
   return (
-    <li className="flex items-center gap-3 rounded-lg border p-3">
+    <li className="flex items-center gap-3 rounded-lg border border-separator p-3">
       {c.posicao !== undefined && (
         <span className="w-8 text-center font-semibold text-muted-foreground shrink-0">{c.posicao}º</span>
       )}

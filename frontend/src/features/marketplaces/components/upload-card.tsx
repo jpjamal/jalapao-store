@@ -48,7 +48,7 @@ function SentList({ sent }: { sent: Sent[] }) {
       {sent.map((s) => {
         const Icon = ICONS[s.state];
         return (
-          <li key={s.key} className={`flex gap-3 rounded-md border p-3 text-sm ${s.state === "error" ? "border-destructive" : ""}`}>
+          <li key={s.key} className={`flex gap-3 rounded-md border p-3 text-sm ${s.state === "error" ? "border-destructive" : "border-separator"}`}>
             <Icon size={18} aria-hidden
               className={`mt-0.5 shrink-0 ${s.state === "error" ? "text-destructive" : s.state === "done" ? "text-[var(--success)]" : "motion-safe:animate-spin"}`} />
             <div className="min-w-0">

@@ -267,3 +267,33 @@ class HintTest(StatementTest):
 
     def test_sem_extrato_vale_a_suposicao(self):
         self.assertEqual(self.hint(), "ads")
+
+
+class FreeCreditResultTest(StatementTest):
+    """073-C1 a C3: o crédito grátis da Shopee abate o gasto com Ads no Resultado do negócio."""
+
+    def parts(self):
+        today = self.client.get("/api/v1/dashboard/").json()["today"]
+        return {key: Decimal(value) for key, value in today["result_parts"].items()}, Decimal(today["business_result"])
+
+    def test_073_c1_bonus_abate_o_gasto(self):
+        self.choose_category()  # 100,00 de gasto
+        before, result = self.parts()
+        self.assertEqual((before["ads"], before["ads_free"]), (Decimal("100.00"), Decimal(0)))
+        self.statement(("12/11/2026", PAID, "80.00"), ("11/11/2026", FREE, "26.00"))
+        found, after = self.parts()
+        self.assertEqual((found["ads"], found["ads_free"]), (Decimal("100.00"), Decimal("26.00")))
+        self.assertEqual(after, result + Decimal("26.00"))
+
+    def test_073_c2_bonus_nunca_passa_do_gasto(self):
+        self.choose_category()
+        self.statement(("11/11/2026", FREE, "130.00"))
+        found, _ = self.parts()
+        self.assertEqual(found["ads_free"], Decimal("100.00"))
+
+    def test_073_c3_sem_categoria_ou_antes_da_data_inicial_nao_abate(self):
+        self.statement(("11/11/2026", FREE, "26.00"))
+        self.assertEqual(self.parts()[0]["ads_free"], Decimal(0))
+        self.choose_category()
+        AdsCredit.objects.update(day=date(2026, 11, 1))  # antes da primeira venda (10/11)
+        self.assertEqual(self.parts()[0]["ads_free"], Decimal(0))

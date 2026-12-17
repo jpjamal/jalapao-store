@@ -245,7 +245,7 @@ export default function Orcamento() {
             {!options.length ? (
               <Empty>Nenhum produto 3D encontrado.</Empty>
             ) : (
-              <ul className="max-h-80 overflow-auto rounded-lg border divide-y" aria-label="Produtos 3D">
+              <ul className="max-h-80 overflow-auto rounded-lg border border-separator divide-y divide-separator" aria-label="Produtos 3D">
                 {options.map((p) => {
                   const inQuote = inQuoteIds.includes(p.id);
                   return (
@@ -284,7 +284,7 @@ export default function Orcamento() {
             {lines.map((l) => {
               const cost = num(l.product.cost_price);
               return (
-                <li key={l.key} className="rounded-lg border p-3">
+                <li key={l.key} className="rounded-lg border border-separator p-3">
                   <div className="flex items-start justify-between gap-3 mb-3">
                     <p className="font-semibold min-w-0 break-words">{l.product.name}</p>
                     <Button

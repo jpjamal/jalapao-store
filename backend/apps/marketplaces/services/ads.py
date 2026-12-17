@@ -101,12 +101,24 @@ def _credit(config, *, until, recharged, withheld, free, spent) -> dict:
     }
 
 
+def _expense_channels():
+    """Canais em que o dono disse qual é a categoria das recargas: nos outros, a recarga do Caixa é a despesa."""
+    for config in ChannelSettings.objects.filter(ads_category__isnull=False, counting_from__isnull=False):
+        expense = spend_since(config.channel, config.counting_from).total
+        yield config, expense - withheld(config.channel, received_at__isnull=False)
+
+
 def ads_expense() -> Decimal:
     """Despesa com Ads no Resultado do negócio: o gasto importado menos a recarga retida das vendas recebidas, que já
-    saiu do lucro delas. Só dos canais em que o dono disse qual é a categoria das recargas: nos outros, a recarga do
-    Caixa continua sendo a despesa."""
+    saiu do lucro delas."""
+    return sum((expense for _, expense in _expense_channels()), ZERO)
+
+
+def ads_free_credit() -> Decimal:
+    """Crédito grátis da Shopee (spec 073) desde a data inicial, pelos extratos de Ads: abate a despesa com Ads, porque
+    o gasto pago com ele não saiu do bolso. Nunca passa da despesa do canal."""
     total = ZERO
-    for config in ChannelSettings.objects.filter(ads_category__isnull=False, counting_from__isnull=False):
-        total += spend_since(config.channel, config.counting_from).total
-        total -= withheld(config.channel, received_at__isnull=False)
+    for config, expense in _expense_channels():
+        free = recharges.totals(config.channel, config.counting_from, timezone.localdate())[FREE]
+        total += max(min(free, expense), ZERO)
     return total

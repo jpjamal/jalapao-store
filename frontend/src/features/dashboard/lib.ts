@@ -66,6 +66,7 @@ export function resultAccount(t: Pick<Dashboard["today"], "realized_profit" | "b
   const signed = (v: number) => `${v < 0 ? "−" : "+"}${brl(Math.abs(v))}`;
   const rows: [string, number][] = [
     ["Gasto com Ads", -Number(t.result_parts.ads)],
+    ["Crédito grátis da Shopee usado nos Ads", Number(t.result_parts.ads_free ?? 0)],
     ["Insumos que contam como despesa", -Number(t.result_parts.supplies)],
     ["Outros lançamentos do Caixa que contam", Number(t.result_parts.manual)],
   ];
