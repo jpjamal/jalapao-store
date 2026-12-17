@@ -55,7 +55,10 @@ O cliente receber a peça não é o dinheiro entrar. Quem diz que o dinheiro ent
   pedido até o recebimento.
 - **Pagamento de pedido que não está na loja:** só é informado.
 
-No balanço de 01/10 a 16/12/2026, a Shopee pagou R$ 0,49 a menos que a planilha de pedidos em quase todos. O arquivo não diz por quê.
+No balanço de 01/10 a 16/12/2026, a Shopee pagou R$ 0,49 a menos que a planilha de pedidos em quase todos. É a **Taxa de
+Devolução Fácil Shopee**, que a planilha traz na coluna “Devolução Fácil Shopee”. Desde 17/12/2026 a importação lê essa coluna como
+taxa, e o líquido previsto do pedido novo já sai certo. Pedido conferido antes disso continua conferido quando a única mudança é
+essa taxa; o valor dele é acertado quando o balanço for confirmado.
 
 Recebeu por engano? **Pedidos → Desfazer recebimento**. A tela **Recebimentos** mostra quanto falta receber, quanto já foi pago e quanto
 entrou por mês.

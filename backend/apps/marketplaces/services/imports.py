@@ -31,7 +31,7 @@ logger = logging.getLogger(__name__)
 
 ORDER_FIELDS = (
     "status", "status_label", "cancel_reason", "return_label", "paid_at", "completed_at", "gross", "seller_discount",
-    "commission", "service_fee", "transaction_fee", "return_shipping", "net", "commission_net", "service_fee_net",
+    "commission", "service_fee", "transaction_fee", "easy_return_fee", "return_shipping", "net", "commission_net", "service_fee_net",
     "marketplace_discount", "buyer_shipping", "buyer_total",
 )
 
@@ -95,6 +95,14 @@ def _save_orders(config, parsed, batch):
     batch.save(update_fields=["summary", "updated_at"])
 
 
+def _only_easy_return_fee_appeared(order, record) -> bool:
+    return (
+        order.sale_id is not None and order.checked_net is not None and order.checked_net == order.net
+        and not order.easy_return_fee and record.easy_return_fee > 0
+        and record.net == order.net - record.easy_return_fee
+    )
+
+
 def _save_order(order, record, batch) -> str:
     """Cria ou atualiza um pedido; devolve em que contagem ele entra."""
     if order is not None and is_older(record.status, order.status):
@@ -110,6 +118,10 @@ def _save_order(order, record, batch) -> str:
         order.lines.all().delete()
         if record.status != order.status and record.status in (CANCELLED, RETURNED):
             order.checked_net = None  # volta para a conferência: a venda pode ter de ser cancelada
+        elif _only_easy_return_fee_appeared(order, record):
+            # pedido já conferido antes de o sistema ler a Devolução Fácil: o líquido cai só pela taxa e continua
+            # conferido; o valor certo entra quando o balanço for confirmado
+            order.checked_net = record.net
     for field, value in values.items():
         setattr(order, field, value)
     order.batch = batch

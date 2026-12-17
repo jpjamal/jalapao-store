@@ -43,6 +43,8 @@ class OrderRecord:
     commission: Decimal = ZERO
     service_fee: Decimal = ZERO
     transaction_fee: Decimal = ZERO
+    # Devolução Fácil Shopee: R$ 0,49 por pedido desde out/2026; a planilha traz e o balanço desconta
+    easy_return_fee: Decimal = ZERO
     return_shipping: Decimal = ZERO
     # informativos: pagos pelo marketplace ou pelo comprador, não mudam o líquido
     commission_net: Decimal = ZERO
@@ -57,7 +59,7 @@ class OrderRecord:
 
     @property
     def fees(self) -> Decimal:
-        return money(self.commission + self.service_fee + self.transaction_fee)
+        return money(self.commission + self.service_fee + self.transaction_fee + self.easy_return_fee)
 
     @property
     def net(self) -> Decimal:

@@ -124,6 +124,7 @@ class MarketplaceOrder(Entity):
     commission = amount()
     service_fee = amount()
     transaction_fee = amount()
+    easy_return_fee = amount()
     return_shipping = amount()
     net = models.DecimalField(max_digits=14, decimal_places=2)
     # informativos, não mudam o líquido
@@ -140,7 +141,7 @@ class MarketplaceOrder(Entity):
 
     @property
     def fees(self):
-        return self.commission + self.service_fee + self.transaction_fee
+        return self.commission + self.service_fee + self.transaction_fee + self.easy_return_fee
 
 
 class OrderPayment(Entity):

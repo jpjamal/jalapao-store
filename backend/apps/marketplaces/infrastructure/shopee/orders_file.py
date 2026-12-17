@@ -49,14 +49,15 @@ COLUMNS = {
     "commission_net": "Taxa de comissão líquida",
     "service_fee": "Taxa de serviço bruta",
     "service_fee_net": "Taxa de serviço líquida",
+    "easy_return_fee": "Devolução Fácil Shopee",
 }
 # a Shopee tira estas colunas quando a exportação não tem pedido que as use (sem cancelado, sem motivo)
-OPTIONAL = {"cancel_reason"}
+OPTIONAL = {"cancel_reason", "easy_return_fee"}
 # valores do pedido inteiro, que a planilha repete em cada item
 ORDER_MONEY = (
     "seller_coupon", "seller_cashback", "seller_pix", "seller_bundle", "shopee_coupon", "shopee_pix", "buyer_total",
     "buyer_shipping", "return_shipping", "transaction_fee", "commission", "commission_net", "service_fee",
-    "service_fee_net",
+    "service_fee_net", "easy_return_fee",
 )
 WRONG_FILE = "Esta planilha não é a de pedidos da Shopee (Order.all). Exporte em Meus Pedidos → Exportar."
 
@@ -168,7 +169,7 @@ def _order(order_id, rows):
     first = rows[0]
     amounts = {}
     for key in ORDER_MONEY:
-        values = {_money(row[key], COLUMNS[key]) for row in rows}
+        values = {_money(row.get(key), COLUMNS[key]) for row in rows}
         if len(values) > 1:
             return f"Pedido {order_id}: “{COLUMNS[key]}” tem valores diferentes entre os itens."
         amounts[key] = values.pop()
@@ -208,6 +209,6 @@ def _order(order_id, rows):
         **{
             key: amounts[key]
             for key in ("commission", "commission_net", "service_fee", "service_fee_net", "transaction_fee",
-                        "return_shipping", "buyer_shipping", "buyer_total")
+                        "easy_return_fee", "return_shipping", "buyer_shipping", "buyer_total")
         },
     )
