@@ -19,7 +19,9 @@ passar três meses. Páginas da Shopee: [relatórios](https://ads.shopee.com.br/
 [GMV Max da Loja](https://ads.shopee.com.br/learn/faq/329/1672), [histórico de recargas](https://ads.shopee.com.br/learn/faq/340/2236) e
 [limite de 90 dias](https://ads.shopee.com.br/learn/faq/111/426). Os caminhos dos pedidos e do balanço não estão em página oficial que tenhamos achado.
 
-1. Em **Importações**, envie os arquivos, todos juntos se quiser. Repetir um arquivo não conta nada duas vezes.
+1. Em **Importações**, envie cada arquivo no seu bloco (**Pedidos**, **Balanço**, **Ads**); cada bloco mostra quando foi o último
+   envio e recusa arquivo de outro tipo. Para mandar tudo junto, abra **Enviar tudo de uma vez**. Repetir um arquivo não conta nada
+   duas vezes.
 2. Veja **O que vai mudar** e clique em **Confirmar tudo**. Só nesse momento pedido, estoque e Caixa mudam. Cada grupo abre para ver
    ou desmarcar.
 3. Se aparecer **Precisa de você**, responda: qual é o produto de um anúncio novo (uma vez só; com o SKU da loja no anúncio, nem isso:
@@ -30,6 +32,14 @@ O relatório de Ads que cobre o período de outro toma o lugar dele. Por isso co
 muda.
 
 O pedido importado entra **a receber**. Ele vira recebido quando o balanço mostra que a Shopee pagou.
+
+## Etiquetas em lote (spec 071)
+
+Depois de confirmar os pedidos, na Shopee: Pedidos → Envio em massa → Organizar Postagem em Massa → Gerar Documentos → marque os
+pedidos → **Apenas a Etiqueta de Envio**, opção térmica. Sai um zip com um `.txt`. Envie o zip em **Etiquetas dos pedidos**, no bloco
+Pedidos. O zip é aberto no navegador; cada etiqueta tem o número do pedido lido nela e vai para esse pedido. Pedido que já tinha
+etiqueta fica com a de antes. Etiqueta sem pedido fica na lista para você digitar o número, e é tentada de novo depois de
+**Confirmar tudo**. **Imprimir etiquetas** gera um PDF com todas. Limites: zip até 20 MB, só os `.txt` de dentro são lidos.
 
 ## Recebido é o que a Shopee pagou
 

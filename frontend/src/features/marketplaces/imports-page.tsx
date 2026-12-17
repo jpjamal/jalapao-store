@@ -23,6 +23,8 @@ import {
    guarda; pedido, estoque e caixa mudam quando o dono confirma. */
 export default function ImportsPage() {
   const [page, setPage] = useState(1);
+  // sobe a cada Confirmar tudo: as etiquetas que ficaram sem pedido são tentadas de novo (spec 071)
+  const [round, setRound] = useState(0);
   const batches = useApi<Page<ImportBatch>>(`marketplace/imports?page=${page}&page_size=10`);
   const cases = useApi<Reconciliation>("marketplace/reconciliation?channel=shopee");
   const payments = useApi<Payments>("marketplace/payments?channel=shopee");
@@ -45,16 +47,18 @@ export default function ImportsPage() {
         description="Envie os arquivos da Shopee e confirme o que vai mudar."
         actions={<Button asChild variant="outline"><Link href="/recebimentos">Ver Recebimentos</Link></Button>}
         howItWorks={<>
-          <p><strong>1. Envie</strong> Pedidos e Balanço. Pode repetir dias: nada conta duas vezes.</p>
+          <p><strong>1. Envie</strong> Pedidos e Balanço, cada um no seu bloco. Pode repetir dias: nada conta duas vezes.</p>
           <p><strong>2. Confirme.</strong> Pedido novo baixa o estoque, pedido pago vira recebido e recarga que falta vai para o Caixa.</p>
-          <p><strong>3. Responda</strong> o que aparecer em “Precisa de você”. Quando não há dúvida, essa parte não aparece.</p>
+          <p><strong>3. Etiquetas:</strong> envie o zip da Shopee no bloco Pedidos. Cada etiqueta vai para o seu pedido.</p>
+          <p><strong>4. Responda</strong> o que aparecer em “Precisa de você”. Quando não há dúvida, essa parte não aparece.</p>
         </>} />
       <div className="space-y-5">
-        <UploadCard onSent={reload}
+        <UploadCard onSent={reload} round={round}
           firstTime={batches.data ? batches.data.count === 0 : batches.error ? false : undefined} />
         <ErrorMessage message={[...new Set(errors)].filter(Boolean).join("\n")} />
         {cases.data && payments.data && recharges.data
-          ? <ConfirmCard orders={cases.data} payments={payments.data} recharges={recharges.data} waiting={waiting} onDone={reload} />
+          ? <ConfirmCard orders={cases.data} payments={payments.data} recharges={recharges.data} waiting={waiting}
+            onDone={() => { reload(); setRound((n) => n + 1); }} />
           : !errors.some(Boolean) && <ListSkeleton label="Conferindo…" />}
         {waiting && (
           <section aria-labelledby="precisa-de-voce" className="space-y-5">

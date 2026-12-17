@@ -25,6 +25,25 @@ class ChannelQuery(serializers.Serializer):
 
 class ImportInput(serializers.Serializer):
     file = serializers.FileField()
+    # tipos aceitos no bloco de onde veio o envio (spec 071), separados por vírgula; vazio aceita qualquer um
+    expect = serializers.CharField(required=False, allow_blank=True, default="")
+
+    def validate_expect(self, value):
+        kinds = [kind.strip() for kind in value.split(",") if kind.strip()]
+        valid = {choice for choice, _ in ImportBatch.Kind.choices}
+        if any(kind not in valid for kind in kinds):
+            raise serializers.ValidationError("Tipo de arquivo desconhecido.")
+        return kinds
+
+
+class LastImportsSerializer(serializers.Serializer):
+    """Quando foi o último envio de cada tipo (spec 071)."""
+
+    orders = serializers.DateTimeField(allow_null=True)
+    balance = serializers.DateTimeField(allow_null=True)
+    general = serializers.DateTimeField(allow_null=True)
+    detailed = serializers.DateTimeField(allow_null=True)
+    statement = serializers.DateTimeField(allow_null=True)
 
 
 class ImportBatchSerializer(serializers.ModelSerializer):

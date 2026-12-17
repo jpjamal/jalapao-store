@@ -214,7 +214,7 @@ export default function Inventory() {
               <ProductPicker
                 id="product"
                 required
-                products={products}
+                products={products.filter((p) => !p.is_kit)}
                 value={produtoId}
                 onChange={(id, p) => {
                   setProdutoId(id);

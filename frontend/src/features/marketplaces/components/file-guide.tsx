@@ -12,6 +12,14 @@ const FILES = [
     use: "Traz os pedidos para a sua loja, com preço cheio e taxas.",
   },
   {
+    name: "Etiquetas", when: "Todo dia, depois de confirmar os pedidos",
+    path: ["Pedidos", "Envio em massa", "Organizar Postagem em Massa", "Gerar Documentos", "marque os pedidos",
+      "Apenas a Etiqueta de Envio, opção térmica", "Gerar Documento"],
+    period: "os pedidos a enviar",
+    file: "“Etiqueta de Envio ZPL…” (.zip), com um .txt dentro",
+    use: "Cada etiqueta vai sozinha para o seu pedido, e você imprime todas de uma vez.",
+  },
+  {
     name: "Balanço", when: "Todo dia",
     path: ["Finanças", "Meu Saldo", "escolha o período", "Exportar"],
     period: "do dia 1 do mês anterior até hoje",

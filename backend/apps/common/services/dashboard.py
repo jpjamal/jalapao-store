@@ -171,7 +171,10 @@ def top_products(start, end, limit=10):
 def attention(hoje):
     """O que precisa de atenção agora: produto ativo sem estoque, venda a receber há mais de 15 dias e insumo
     zerado que está em uso (embalagem padrão, componente ou filamento de produto ativo)."""
-    empty = Product.objects.filter(active=True).filter(Q(stock__isnull=True) | Q(stock__quantity=0)).order_by("name")
+    # kit não tem estoque próprio (spec 069): o aviso é das peças
+    empty = Product.objects.filter(active=True, is_kit=False).filter(
+        Q(stock__isnull=True) | Q(stock__quantity=0)
+    ).order_by("name")
     overdue = Sale.objects.filter(
         status="confirmed", deleted_at__isnull=True, received_at__isnull=True,
         sold_on__lt=hoje - timedelta(days=OVERDUE_DAYS),

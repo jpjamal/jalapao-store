@@ -1622,6 +1622,21 @@ paths:
               schema:
                 $ref: '#/components/schemas/ImportBatch'
           description: ''
+  /marketplace/imports/last/:
+    get:
+      operationId: marketplace_imports_last_retrieve
+      description: A data do último envio de cada tipo de arquivo (spec 071).
+      tags:
+      - marketplace
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LastImports'
+          description: ''
   /marketplace/orders/:
     get:
       operationId: marketplace_orders_list
@@ -2910,6 +2925,34 @@ paths:
               schema:
                 $ref: '#/components/schemas/Sale'
           description: ''
+  /sales/attach-label/:
+    post:
+      operationId: sales_attach_label_create
+      description: Guarda uma etiqueta do arquivo em lote no pedido com o número lido
+        nela (spec 071).
+      tags:
+      - sales
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttachLabelInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AttachLabelInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AttachLabelInput'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachLabelOutput'
+          description: ''
   /sales/last-prices/:
     get:
       operationId: sales_last_prices_retrieve
@@ -3798,6 +3841,54 @@ components:
       required:
       - applied
       - failed
+    AttachLabelInput:
+      type: object
+      description: Uma etiqueta do arquivo em lote (spec 071) e o número do pedido
+        lido nela.
+      properties:
+        order_id:
+          type: string
+          maxLength: 100
+        zpl:
+          type: string
+          maxLength: 5000000
+        source_name:
+          type: string
+          default: ''
+          maxLength: 255
+      required:
+      - order_id
+      - zpl
+    AttachLabelOutput:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/AttachLabelOutputStatusEnum'
+        sale_id:
+          type: string
+          format: uuid
+          nullable: true
+        reference:
+          type: string
+          nullable: true
+        sold_on:
+          type: string
+          format: date
+          nullable: true
+      required:
+      - status
+    AttachLabelOutputStatusEnum:
+      enum:
+      - saved
+      - has_label
+      - not_found
+      - ambiguous
+      type: string
+      description: |-
+        * `saved` - saved
+        * `has_label` - has_label
+        * `not_found` - not_found
+        * `ambiguous` - ambiguous
     AuthLink:
       type: object
       properties:
@@ -4896,6 +4987,9 @@ components:
         file:
           type: string
           format: uri
+        expect:
+          type: string
+          default: ''
       required:
       - file
     ImportResult:
@@ -4969,9 +5063,8 @@ components:
           maxLength: 200
         quantity:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         unit_price:
           type: string
           format: decimal
@@ -4989,6 +5082,68 @@ components:
       - product
       - product_name
       - quantity
+    KitPart:
+      type: object
+      description: 'Uma peça do kit (spec 069): o produto e quantos saem por kit vendido.'
+      properties:
+        part:
+          type: string
+          format: uuid
+        part_name:
+          type: string
+          readOnly: true
+        part_sku:
+          type: string
+          readOnly: true
+        quantity:
+          type: integer
+          maximum: 1000
+          minimum: 1
+        part_quantity:
+          type: integer
+          readOnly: true
+        part_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,6})?$
+          readOnly: true
+      required:
+      - part
+      - part_cost
+      - part_name
+      - part_quantity
+      - part_sku
+      - quantity
+    LastImports:
+      type: object
+      description: Quando foi o último envio de cada tipo (spec 071).
+      properties:
+        orders:
+          type: string
+          format: date-time
+          nullable: true
+        balance:
+          type: string
+          format: date-time
+          nullable: true
+        general:
+          type: string
+          format: date-time
+          nullable: true
+        detailed:
+          type: string
+          format: date-time
+          nullable: true
+        statement:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - balance
+      - detailed
+      - general
+      - orders
+      - statement
     LastPrice:
       type: object
       properties:
@@ -5478,9 +5633,8 @@ components:
           readOnly: true
         delta:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
         reason:
           type: string
           maxLength: 240
@@ -6280,10 +6434,24 @@ components:
           allOf:
           - $ref: '#/components/schemas/Printing'
           nullable: true
+        is_kit:
+          type: boolean
+        kit_parts:
+          type: array
+          items:
+            $ref: '#/components/schemas/KitPart'
+        copied_from:
+          type: string
+          format: uuid
+          writeOnly: true
+          nullable: true
+        copy_images:
+          type: boolean
+          writeOnly: true
+          default: false
         quantity:
           type: integer
           readOnly: true
-          default: 0
         stock_value:
           type: string
           format: decimal
@@ -6295,7 +6463,6 @@ components:
           format: decimal
           pattern: ^-?\d{0,12}(?:\.\d{0,6})?$
           readOnly: true
-          default: '0.000000'
         default_supplies:
           type: array
           items:
@@ -6715,9 +6882,8 @@ components:
           pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
         hours:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         minutes:
           type: integer
           maximum: 59
@@ -6875,10 +7041,24 @@ components:
           allOf:
           - $ref: '#/components/schemas/Printing'
           nullable: true
+        is_kit:
+          type: boolean
+        kit_parts:
+          type: array
+          items:
+            $ref: '#/components/schemas/KitPart'
+        copied_from:
+          type: string
+          format: uuid
+          writeOnly: true
+          nullable: true
+        copy_images:
+          type: boolean
+          writeOnly: true
+          default: false
         quantity:
           type: integer
           readOnly: true
-          default: 0
         stock_value:
           type: string
           format: decimal
@@ -6890,7 +7070,6 @@ components:
           format: decimal
           pattern: ^-?\d{0,12}(?:\.\d{0,6})?$
           readOnly: true
-          default: '0.000000'
         default_supplies:
           type: array
           items:
@@ -7219,14 +7398,12 @@ components:
           maxLength: 30
         requested:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 1
-          format: int64
         taken:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
       required:
       - requested
       - supply
@@ -7285,9 +7462,8 @@ components:
           $ref: '#/components/schemas/ReceiptKindEnum'
         quantity:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 1
-          format: int64
         unit_cost:
           type: string
           format: decimal
@@ -7988,22 +8164,19 @@ components:
           maxLength: 120
         requested:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 1
-          format: int64
         taken:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         shortfall:
           type: integer
           readOnly: true
         zero_cost_qty:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 0
-          format: int64
         unit_cost:
           type: string
           format: decimal
@@ -8258,9 +8431,8 @@ components:
           readOnly: true
         delta:
           type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
+          maximum: 2147483647
+          minimum: -2147483648
         balance_after:
           type: integer
           readOnly: true
@@ -8326,9 +8498,8 @@ components:
           maxLength: 120
         quantity:
           type: integer
-          maximum: 9223372036854775807
+          maximum: 2147483647
           minimum: 1
-          format: int64
         unit_cost:
           type: string
           format: decimal

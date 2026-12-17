@@ -75,7 +75,10 @@ foi feito e o que falta) → `validation.md` (evidência). Regras em
 | [066](066-saldo-no-caixa/spec.md) | Saldo na tela do Caixa | no ar (16/12/2026) |
 | [067](067-recebido-quando-a-shopee-paga/spec.md) | Recebido só quando a Shopee paga: balanço e tela Recebimentos | no ar (16/12/2026) |
 | [068](068-importacao-simples/spec.md) | Importação simples: um botão para confirmar tudo | no ar (16/12/2026) |
+| [069](069-produto-kit/spec.md) | Produto kit: um SKU que tira várias peças do estoque | no ar (17/12/2026) |
+| [070](070-copiar-produto/spec.md) | Copiar produto para criar outra cor ou modelo | no ar (17/12/2026) |
+| [071](071-importacao-por-blocos/spec.md) | Importação por blocos e etiquetas em lote | no ar (17/12/2026) |
 
 Specs 043 a 054 vêm da [auditoria de 29/11/2026](../auditoria-2026-11.md), que também diz a ordem sugerida.
 
-Próxima spec: **069**.
+Próxima spec: **072**.

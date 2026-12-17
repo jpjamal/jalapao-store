@@ -185,3 +185,11 @@ it("063-C13: avisa lacuna, dia aberto, estimativa e gasto sem anúncio; centavo 
   expect(avisos).toHaveLength(5);
   expect(avisos[0]).toContain("10/12/2026 a 12/12/2026, 15/12/2026");
 });
+
+it("último envio por bloco (spec 071)", async () => {
+  const { lastSent } = await import("@/features/marketplaces/lib");
+  const data = { orders: null, balance: null, general: "2026-12-10T12:00:00Z", detailed: "2026-12-15T12:30:00Z", statement: null };
+  expect(lastSent(undefined, ["orders"])).toBe("");
+  expect(lastSent(data, ["orders"])).toBe("Nenhum envio ainda");
+  expect(lastSent(data, ["general", "detailed"])).toMatch(/^Último envio: 15\/12 às \d\d:30$/);
+});

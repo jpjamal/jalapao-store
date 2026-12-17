@@ -79,6 +79,8 @@ class Product(Entity):
     cost_price = amount()
     sale_price = amount()
     active = models.BooleanField(default=True)
+    # kit (spec 069): não tem estoque próprio; a venda tira as peças (`kit_parts`)
+    is_kit = models.BooleanField(default=False)
 
     class Meta:
         ordering = ["name", "id"]
@@ -105,6 +107,23 @@ class Product(Entity):
                         self.sku = candidate
                         return super().save(*args, **kwargs)
         return super().save(*args, **kwargs)
+
+
+class KitPart(Entity):
+    """Peça de um kit (spec 069): quantas unidades de outro produto saem do estoque por kit vendido."""
+
+    kit = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="kit_parts")
+    part = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="in_kits")
+    quantity = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    position = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["position", "id"]
+        constraints = [
+            models.UniqueConstraint(fields=["kit", "part"], name="kit_part_unique"),
+            models.CheckConstraint(condition=models.Q(quantity__gt=0), name="kit_part_quantity_positive"),
+            models.CheckConstraint(condition=~models.Q(kit=models.F("part")), name="kit_part_not_itself"),
+        ]
 
 
 def product_image_path(instance, filename):

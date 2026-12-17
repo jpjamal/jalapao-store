@@ -9,6 +9,8 @@ from rest_framework.response import Response
 
 from apps.sales.api.filters import SaleFilter
 from apps.sales.api.serializers import (
+    AttachLabelInput,
+    AttachLabelOutput,
     LastPricesOutput,
     SaleEditInput,
     SaleInput,
@@ -24,6 +26,7 @@ from apps.sales.api.serializers import (
 from apps.sales.models import Sale, SaleLabel
 from apps.sales.receivables import receivables
 from apps.sales.services import (
+    attach_label_by_order,
     cancel_sale,
     create_sale,
     delete_sale,
@@ -184,6 +187,17 @@ class SaleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
         serializer.is_valid(raise_exception=True)
         saved = save_sale_label(sale_id=sale.id, data=serializer.validated_data, actor=request.user)
         return Response(SaleLabelSerializer(saved).data)
+
+    @extend_schema(request=AttachLabelInput, responses=AttachLabelOutput)
+    @action(detail=False, methods=["post"], url_path="attach-label", filterset_class=None, pagination_class=None)
+    def attach_label(self, request):
+        """Guarda uma etiqueta do arquivo em lote no pedido com o número lido nela (spec 071)."""
+        if not request.user.has_perm("sales.change_sale"):
+            raise PermissionDenied("Sem permissão para guardar etiquetas nos pedidos.")
+        data = AttachLabelInput(data=request.data)
+        data.is_valid(raise_exception=True)
+        result = attach_label_by_order(**data.validated_data, actor=request.user)
+        return Response(AttachLabelOutput(result).data)
 
     # ---------- vendas do Mercado Livre, importadas sob comando do dono (spec 015) ----------
 

@@ -16,6 +16,8 @@ from django.db.models import F, Q
 from django.utils import timezone
 
 from apps.common.domain.money import CENTAVO, money
+from apps.catalog.kits import parts_map, stock_needs
+from apps.catalog.models import Product
 from apps.inventory.models import Stock
 from apps.marketplaces.domain import orders as rules
 from apps.marketplaces.models import MarketplaceOrder
@@ -179,12 +181,19 @@ def _ask_about_similar(cases, channel) -> list:
     return found
 
 
-def _check_stock(case, available):
-    """Desconta os pedidos novos na ordem em que chegaram: quem não couber no saldo já aparece avisado."""
+def _check_stock(case, available, kits, parts):
+    """Desconta os pedidos novos na ordem em que chegaram: quem não couber no saldo já aparece avisado. Kit (spec 069)
+    conta as peças."""
     inactive = [product.name for product, _, _ in case.products if not product.active]
+    for product, _, _ in case.products:
+        if product.is_kit and not kits.get(product.pk):
+            inactive.append(f"{product.name} (kit sem peças)")
+        inactive += [parts[part_id].name for part_id, _ in kits.get(product.pk, []) if not parts[part_id].active]
+    needs = stock_needs(((product, units) for product, units, _ in case.products), kits)
+    names = {product.pk: product.name for product, _, _ in case.products} | {pk: p.name for pk, p in parts.items()}
     short = [
-        f"{product.name}: precisa de {units}, há {max(available[product.pk], 0)}"
-        for product, units, _ in case.products if available[product.pk] < units
+        f"{names[product_id]}: precisa de {units}, há {max(available[product_id], 0)}"
+        for product_id, units in needs.items() if available[product_id] < units
     ]
     if inactive:
         case.situation, case.actions, case.suggested = NO_STOCK, (), None
@@ -193,8 +202,8 @@ def _check_stock(case, available):
         case.situation, case.suggested = NO_STOCK, None
         case.message = f"Sem estoque suficiente. {'; '.join(short)}. Dê entrada no estoque e aplique de novo."
     else:
-        for product, units, _ in case.products:
-            available[product.pk] -= units
+        for product_id, units in needs.items():
+            available[product_id] -= units
 
 
 def reconciliation(channel) -> dict:
@@ -215,11 +224,16 @@ def reconciliation(channel) -> dict:
     available = defaultdict(int, Stock.objects.values_list("product_id", "quantity"))
     for case in cases:
         if case.situation == CANCELLED:
-            for product_id, units in units_of(case.sale).items():
-                available[product_id] += units
+            for item in case.sale.items.prefetch_related("parts"):
+                for product_id, units in [(p.product_id, p.quantity) for p in item.parts.all()] or [
+                    (item.product_id, item.quantity)
+                ]:
+                    available[product_id] += units
+    kits = parts_map({p.pk for case in cases if case.situation == NEW for p, _, _ in case.products if p.is_kit})
+    parts = Product.objects.in_bulk({part_id for lines in kits.values() for part_id, _ in lines})
     for case in cases:
         if case.situation == NEW:
-            _check_stock(case, available)
+            _check_stock(case, available, kits, parts)
     done = MarketplaceOrder.objects.filter(channel=channel, sale__isnull=False, checked_net=F("net"))
     return {
         "orders": [_row(case) for case in cases],

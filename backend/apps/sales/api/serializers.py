@@ -172,6 +172,21 @@ class ReceivablesOutput(serializers.Serializer):
     monthly = ReceivableMonth(many=True)
 
 
+class AttachLabelInput(serializers.Serializer):
+    """Uma etiqueta do arquivo em lote (spec 071) e o número do pedido lido nela."""
+
+    order_id = serializers.CharField(max_length=100)
+    zpl = serializers.CharField(max_length=5_000_000, trim_whitespace=False, validators=[validate_zpl])
+    source_name = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
+
+
+class AttachLabelOutput(serializers.Serializer):
+    status = serializers.ChoiceField(choices=["saved", "has_label", "not_found", "ambiguous"])
+    sale_id = serializers.UUIDField(source="sale.id", allow_null=True, default=None)
+    reference = serializers.CharField(source="sale.reference", allow_null=True, default=None)
+    sold_on = serializers.DateField(source="sale.sold_on", allow_null=True, default=None)
+
+
 class SaleLabelInput(serializers.Serializer):
     zpl = serializers.CharField(
         max_length=5_000_000,

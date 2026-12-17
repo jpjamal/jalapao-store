@@ -23,6 +23,7 @@ from apps.catalog.api.serializers import (
     ProductImageUploadSerializer,
     ProductSerializer,
 )
+from apps.catalog.kits import available_expression
 from apps.catalog.models import Category, ListingDraft, Product, ProductImage
 from apps.catalog.thumbnails import delete_thumb, ensure_thumb
 from apps.common.domain.months import last_months, month_key
@@ -57,6 +58,7 @@ class ProductViewSet(
         Product.objects.select_related("printing", "stock", "category")
         .prefetch_related(
             "printing__filaments__filament", "printing__components__supply", "default_supplies__supply",
+            "kit_parts__part__stock",
             # capa da lista (spec 052): uma consulta para todas as linhas
             Prefetch("images", queryset=ProductImage.objects.only("id", "product_id", "position", "created_at")),
         )
@@ -77,6 +79,8 @@ class ProductViewSet(
         confirmadas e não excluídas, pela data da venda."""
         since = timezone.localdate() - timedelta(days=WINDOW_DAYS)
         return super().get_queryset().annotate(
+            # no kit, quantos dá para montar (spec 069)
+            available=available_expression(),
             margin=Case(
                 When(
                     sale_price__gt=0,

@@ -10,8 +10,10 @@ from apps.common.api.fields import money_limits
 from apps.common.domain.money import money
 from apps.catalog.domain.gtin import gtin_error, normalize_gtin
 from apps.catalog.domain.pricing import filament_cost, margin
+from apps.catalog.kits import kit_available, kit_cost, part_cost
 from apps.catalog.models import (
     Category,
+    KitPart,
     ListingDraft,
     ListingDraftImage,
     PrintingComponent,
@@ -184,18 +186,44 @@ class DefaultSupplySerializer(serializers.Serializer):
         return supply
 
 
+class KitPartSerializer(serializers.Serializer):
+    """Uma peça do kit (spec 069): o produto e quantos saem por kit vendido."""
+
+    part = serializers.PrimaryKeyRelatedField(queryset=Product.objects.select_related("stock"))
+    part_name = serializers.CharField(source="part.name", read_only=True)
+    part_sku = serializers.CharField(source="part.sku", read_only=True)
+    quantity = serializers.IntegerField(min_value=1, max_value=1000)
+    part_quantity = serializers.SerializerMethodField()
+    part_cost = serializers.SerializerMethodField()
+
+    @extend_schema_field(serializers.IntegerField())
+    def get_part_quantity(self, obj):
+        stock = getattr(obj.part, "stock", None)
+        return stock.quantity if stock else 0
+
+    @extend_schema_field(serializers.DecimalField(max_digits=18, decimal_places=6))
+    def get_part_cost(self, obj):
+        return str(part_cost(obj.part))
+
+
 class ProductSerializer(serializers.ModelSerializer):
     category = serializers.PrimaryKeyRelatedField(queryset=Category.objects.all(), required=False)
     category_name = serializers.CharField(source="category.name", read_only=True)
     gtin = serializers.CharField(max_length=30, required=False, allow_null=True, allow_blank=True)
     printing = PrintingSerializer(required=False, allow_null=True)
-    quantity = serializers.IntegerField(source="stock.quantity", read_only=True, default=0)
+    # no kit (spec 069): quantos dá para montar com as peças, e o custo é a soma delas
+    quantity = serializers.SerializerMethodField()
     stock_value = serializers.DecimalField(
         source="stock.value", max_digits=14, decimal_places=2, read_only=True, default=0
     )
-    average_cost = serializers.DecimalField(
-        source="stock.average_cost", max_digits=18, decimal_places=6, read_only=True, default=0
+    average_cost = serializers.SerializerMethodField()
+    is_kit = serializers.BooleanField(required=False)
+    kit_parts = KitPartSerializer(many=True, required=False)
+    # copiar produto (spec 070): de qual produto veio a cópia e se as fotos vêm junto; só na criação
+    copied_from = serializers.PrimaryKeyRelatedField(
+        queryset=Product.objects.all(), write_only=True, required=False, allow_null=True
     )
+    copy_images = serializers.BooleanField(write_only=True, required=False, default=False)
     # embalagem padrão: insumos sugeridos na venda deste produto (spec 040)
     default_supplies = DefaultSupplySerializer(many=True, required=False)
     # primeira foto, para a miniatura da lista (spec 052)
@@ -222,6 +250,10 @@ class ProductSerializer(serializers.ModelSerializer):
             "sale_price",
             "active",
             "printing",
+            "is_kit",
+            "kit_parts",
+            "copied_from",
+            "copy_images",
             "quantity",
             "stock_value",
             "average_cost",
@@ -253,8 +285,24 @@ class ProductSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(serializers.IntegerField(allow_null=True))
     def get_days_left(self, obj):
+        return days_left(self.get_quantity(obj), self.get_sold_60d(obj))
+
+    @extend_schema_field(serializers.IntegerField())
+    def get_quantity(self, obj):
+        available = getattr(obj, "available", None)
+        if available is not None:
+            return available
+        if obj.is_kit:
+            return kit_available(obj)
         stock = getattr(obj, "stock", None)
-        return days_left(stock.quantity if stock else 0, self.get_sold_60d(obj))
+        return stock.quantity if stock else 0
+
+    @extend_schema_field(serializers.DecimalField(max_digits=18, decimal_places=6))
+    def get_average_cost(self, obj):
+        if obj.is_kit:
+            return str(kit_cost(obj))
+        stock = getattr(obj, "stock", None)
+        return str(stock.average_cost if stock else Decimal(0))
 
     def validate_gtin(self, value):
         code = normalize_gtin(value)
@@ -293,18 +341,89 @@ class ProductSerializer(serializers.ModelSerializer):
                 )
         if not category.uses_printing_profile and attrs.get("printing"):
             raise serializers.ValidationError({"printing": "Parâmetros 3D só valem em categoria de impressão 3D."})
+        self._validate_kit(attrs, category)
+        source = attrs.get("copied_from")
+        if self.instance and ("copied_from" in attrs or attrs.get("copy_images")):
+            raise serializers.ValidationError({"copied_from": "A cópia só vale ao criar um produto."})
+        if source and (attrs.get("name") or "").strip().casefold() == source.name.strip().casefold():
+            raise serializers.ValidationError(
+                {"name": "Troque o nome: ele está igual ao do produto copiado (ex.: com a cor ou o modelo)."}
+            )
         return attrs
+
+    def _validate_kit(self, attrs, category):
+        """Kit (spec 069): só com peças, que não são kits nem o próprio produto; virar ou deixar de ser kit só antes de o
+        produto ter estoque ou venda, para o histórico não mudar de sentido."""
+        from apps.inventory.models import Movement
+        from apps.sales.models import SaleItem
+
+        instance = self.instance
+        is_kit = attrs.get("is_kit", instance.is_kit if instance else False)
+        if instance and is_kit != instance.is_kit:
+            if Movement.objects.filter(product=instance).exists() or SaleItem.objects.filter(product=instance).exists():
+                raise serializers.ValidationError(
+                    {"is_kit": "Este produto já teve estoque ou venda: não dá para mudar se ele é kit. Crie um produto novo."}
+                )
+            if is_kit and instance.in_kits.exists():
+                raise serializers.ValidationError({"is_kit": "Este produto é peça de um kit: ele não pode virar kit."})
+        parts = attrs.get("kit_parts")
+        if not is_kit:
+            if parts:
+                raise serializers.ValidationError({"kit_parts": "Só kit tem peças. Marque “É um kit”."})
+            return
+        if category.uses_printing_profile:
+            raise serializers.ValidationError({"is_kit": "Kit não usa parâmetros 3D: escolha uma categoria sem eles."})
+        if parts is None:
+            if instance and instance.kit_parts.exists():
+                return
+            parts = []
+        if not parts:
+            raise serializers.ValidationError({"kit_parts": "Escolha ao menos uma peça do kit."})
+        chosen = [line["part"] for line in parts]
+        if len({p.pk for p in chosen}) != len(chosen):
+            raise serializers.ValidationError({"kit_parts": "A mesma peça aparece duas vezes."})
+        for part in chosen:
+            if instance and part.pk == instance.pk:
+                raise serializers.ValidationError({"kit_parts": "O kit não pode ser peça dele mesmo."})
+            if part.is_kit:
+                raise serializers.ValidationError({"kit_parts": f"{part.name} é um kit: kit não entra em outro kit."})
+            if not part.active:
+                raise serializers.ValidationError({"kit_parts": f"{part.name} está inativo."})
+
+    @staticmethod
+    def _save_kit(product, lines):
+        """Grava as peças e o custo do cadastro (a soma das peças). Vale para as próximas vendas; as antigas guardam o
+        que saiu."""
+        if lines is not None:
+            product.kit_parts.all().delete()
+            KitPart.objects.bulk_create([
+                KitPart(kit=product, part=line["part"], quantity=line["quantity"], position=position)
+                for position, line in enumerate(lines)
+            ])
+        if product.is_kit:
+            fresh = Product.objects.prefetch_related("kit_parts__part__stock").get(pk=product.pk)
+            product.cost_price = kit_cost(fresh)
+            product.save(update_fields=["cost_price", "updated_at"])
+        elif lines is None:
+            product.kit_parts.all().delete()
 
     @transaction.atomic
     def create(self, validated_data):
         profile = validated_data.pop("printing", None)
         kit = validated_data.pop("default_supplies", None)
+        parts = validated_data.pop("kit_parts", None)
+        source = validated_data.pop("copied_from", None)
+        with_images = validated_data.pop("copy_images", False)
         product = Product.objects.create(**validated_data)
+        if source and with_images:
+            copy_images(source, product)
         Stock.objects.create(product=product)
         if profile:
             self._profile(product, profile)
         if kit:
             set_product_supplies(product=product, lines=kit)
+        if product.is_kit:
+            self._save_kit(product, parts)
         return product
 
     def _resolve_lines(self, lines, profile):
@@ -375,7 +494,10 @@ class ProductSerializer(serializers.ModelSerializer):
         instance = Product.objects.select_for_update().get(pk=instance.pk)
         profile = validated_data.pop("printing", None)
         kit = validated_data.pop("default_supplies", None)
+        parts = validated_data.pop("kit_parts", None)
+        validated_data.pop("copy_images", None)
         instance = super().update(instance, validated_data)
+        self._save_kit(instance, parts)
         if kit is not None:
             set_product_supplies(product=instance, lines=kit)
         if instance.category.uses_printing_profile:
@@ -383,6 +505,27 @@ class ProductSerializer(serializers.ModelSerializer):
         else:
             PrintingProfile.objects.filter(product=instance).delete()
         return instance
+
+
+def copy_images(source, target):
+    """Fotos do produto copiado viram arquivos novos do produto novo (spec 070): apagar uma não mexe na outra."""
+    from django.core.files.base import ContentFile
+
+    for image in source.images.order_by("position", "created_at", "id"):
+        try:
+            with image.file.open("rb") as handle:
+                content = ContentFile(handle.read())
+        except OSError as exc:
+            raise serializers.ValidationError(
+                {"copy_images": "Uma foto do produto original não foi encontrada. Copie sem as fotos e envie de novo."}
+            ) from exc
+        extension = image.file.name.rsplit(".", 1)[-1].lower()
+        copy = ProductImage(
+            product=target, alt_text=image.alt_text, position=image.position, mime_type=image.mime_type,
+            width=image.width, height=image.height, size_bytes=image.size_bytes,
+        )
+        copy.file.save(f"copia.{extension}", content, save=False)
+        copy.save()
 
 
 def sold_in_window(product):

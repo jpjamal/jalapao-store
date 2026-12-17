@@ -40,6 +40,14 @@ export type Category = {
   products_count: number;
   created_at: string;
 };
+export type KitPart = {
+  part: string;
+  part_name: string;
+  part_sku: string;
+  quantity: number;
+  part_quantity: number;
+  part_cost: string;
+};
 export type Product = {
   id: string;
   sku: string;
@@ -60,6 +68,9 @@ export type Product = {
   printing: Printing | null;
   /* embalagem padrão: insumos sugeridos na venda, por unidade vendida (spec 040) */
   default_supplies?: { supply: string; supply_name: string; quantity: number }[];
+  /* kit (spec 069): não tem estoque próprio; `quantity` é quantos dá para montar e `average_cost` a soma das peças */
+  is_kit?: boolean;
+  kit_parts?: KitPart[];
   /* primeira foto, para a miniatura da lista (spec 052) */
   cover_image?: string | null;
   /* margem antes de taxas, em % com uma casa ("48.6"); sem preço, null (spec 054) */

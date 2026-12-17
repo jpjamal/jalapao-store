@@ -260,7 +260,7 @@ export default function Receipts() {
                 id="product_id"
                 name="product_id"
                 required
-                products={products}
+                products={products.filter((p) => !p.is_kit)}
                 value={productId}
                 onChange={(id, p) => {
                   setProductId(id);

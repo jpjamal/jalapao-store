@@ -87,6 +87,21 @@ No formulário do produto, a seção **Embalagem padrão** lista os insumos usad
 saco, etiqueta…), com o custo atual. Ao registrar a venda eles vêm preenchidos (multiplicados pela quantidade) e o
 custo sai do lucro da venda. Filamento não entra: o custo dele já está na peça. Ver [insumos](insumos.md).
 
+## Kit (spec 069)
+
+Marque **É um kit** para vender várias peças juntas com um SKU só, como carregador com cabo. O kit não tem estoque
+próprio: em **Peças do kit** diga o que vai em cada um, e a venda tira as peças do estoque. O custo do kit é a soma do
+custo médio das peças, e a lista mostra quantos kits **dá para montar** (a peça mais escassa manda). Kit não recebe
+compra nem ajuste de estoque e não entra em outro kit. Cancelar a venda devolve as mesmas peças, mesmo que a lista do
+kit tenha mudado depois. Na Shopee, use o SKU do kit no anúncio; `SKU-…-KITx2` conta como 2 kits.
+
+## Copiar produto (spec 070)
+
+O botão **Copiar produto** abre o formulário já preenchido, para criar outra cor ou modelo. Troque o nome (igual ao
+original não salva). A cópia ganha SKU novo e começa sem estoque, sem código de barras e sem vendas. Vêm junto
+categoria, marca, modelo, peso, descrição, preços, dados da impressão 3D, embalagem padrão e peças do kit. As fotos
+vêm se a opção **Copiar as fotos** ficar marcada; viram arquivos novos, então apagar uma não mexe no original.
+
 ## Busca e listagem
 
 Busca por nome, código (SKU), código de barras, marca e modelo, paginação de 100 em 100. Cada linha mostra quantidade, custo

@@ -23,6 +23,9 @@ export type AdsSummary = {
   replaced: string[][];
   open_day: string | null;
 };
+/* Quando foi o último envio de cada tipo (spec 071). */
+export type LastImports = Record<"orders" | "balance" | "general" | "detailed" | "statement", string | null>;
+
 type Batch = { id: string; channel: string; kind_label: string; file_name: string; actor_name: string; created_at: string };
 export type StatementSummary = {
   result: "imported" | "before_start";

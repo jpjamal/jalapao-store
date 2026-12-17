@@ -52,7 +52,7 @@ async function handle(
       );
   }
   if (
-    !/^(auth\/(login|logout|me|resources|forgot-password|reset-password\/[a-f0-9]{64})|dashboard|categories(?:\/[a-f0-9-]+)?|supply-categories(?:\/[a-f0-9-]+)?|supplies(?:\/(?:[a-f0-9-]+|materials))?|supply-receipts(?:\/[a-f0-9-]+(?:\/(?:pay|cancel))?)?|supply-movements(?:\/finish)?|products(?:\/[a-f0-9-]+(?:\/sales-by-month)?)?|product-images(?:\/[a-f0-9-]+(?:\/content)?)?|listing-drafts(?:\/[a-f0-9-]+(?:\/(?:validate|publish|push))?)?|listing-drafts\/(?:ml-categories|ml-attributes|ml-category-tree)|movements|cash(?:\/(?:balance|summary|charts|[a-f0-9-]+))?|cash-categories(?:\/[a-f0-9-]+)?|receipts(?:\/[a-f0-9-]+(?:\/(?:pay|cancel))?)?|sales(?:\/[a-f0-9-]+(?:\/(?:receive|undo-receive|cancel|label))?)?|sales\/(?:ml-preview|ml-import|preview|last-prices|receivables)|integrations(?:\/[a-f0-9-]+(?:\/(?:import-listings|push-stock))?)?|integrations\/(?:auth-link|ml-auth-link|connect|status|price-products|price-best-sellers)|listings(?:\/[a-f0-9-]+)?|marketplace\/(?:imports|reconciliation(?:\/apply)?|product-links|payments|recharges|settings|performance|orders))$/.test(
+    !/^(auth\/(login|logout|me|resources|forgot-password|reset-password\/[a-f0-9]{64})|dashboard|categories(?:\/[a-f0-9-]+)?|supply-categories(?:\/[a-f0-9-]+)?|supplies(?:\/(?:[a-f0-9-]+|materials))?|supply-receipts(?:\/[a-f0-9-]+(?:\/(?:pay|cancel))?)?|supply-movements(?:\/finish)?|products(?:\/[a-f0-9-]+(?:\/sales-by-month)?)?|product-images(?:\/[a-f0-9-]+(?:\/content)?)?|listing-drafts(?:\/[a-f0-9-]+(?:\/(?:validate|publish|push))?)?|listing-drafts\/(?:ml-categories|ml-attributes|ml-category-tree)|movements|cash(?:\/(?:balance|summary|charts|[a-f0-9-]+))?|cash-categories(?:\/[a-f0-9-]+)?|receipts(?:\/[a-f0-9-]+(?:\/(?:pay|cancel))?)?|sales(?:\/[a-f0-9-]+(?:\/(?:receive|undo-receive|cancel|label))?)?|sales\/(?:ml-preview|ml-import|preview|last-prices|receivables|attach-label)|integrations(?:\/[a-f0-9-]+(?:\/(?:import-listings|push-stock))?)?|integrations\/(?:auth-link|ml-auth-link|connect|status|price-products|price-best-sellers)|listings(?:\/[a-f0-9-]+)?|marketplace\/(?:imports(?:\/last)?|reconciliation(?:\/apply)?|product-links|payments|recharges|settings|performance|orders))$/.test(
       path,
     )
   )
@@ -86,7 +86,7 @@ async function handle(
       access = rotated?.access;
     }
     const multipart = request.headers.get("content-type")?.startsWith("multipart/form-data") || false;
-    const labelRequest = request.method !== "GET" && /^sales(?:\/[a-f0-9-]+\/label)?$/.test(path);
+    const labelRequest = request.method !== "GET" && /^sales(?:\/[a-f0-9-]+\/label|\/attach-label)?$/.test(path);
     const limit = multipart ? 11 * 1024 * 1024 : labelRequest ? 8 * 1024 * 1024 : 1000000;
     if (Number(request.headers.get("content-length") || 0) > limit)
       return NextResponse.json(

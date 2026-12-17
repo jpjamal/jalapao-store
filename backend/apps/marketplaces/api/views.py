@@ -1,7 +1,9 @@
+from django.db.models import Max
 from django.db.models.functions import Coalesce, TruncDate
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import mixins, serializers, status, viewsets
+from rest_framework.decorators import action as route
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import IsAuthenticated
@@ -13,6 +15,7 @@ from apps.common.api.views import DashboardQuery
 from apps.common.filters import range_filterset
 from apps.common.services.dashboard import period_bounds
 from apps.marketplaces.api.serializers import (
+    LastImportsSerializer,
     ApplyInput,
     ApplyResultSerializer,
     ChannelQuery,
@@ -69,9 +72,19 @@ class ImportBatchViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, viewset
 
     @extend_schema(request={"multipart/form-data": ImportInput}, responses={201: ImportBatchSerializer})
     def create(self, request):
-        upload = _read(ImportInput, request.data)["file"]
-        batch = import_file(name=upload.name, content=upload.read(), actor=request.user)
+        data = _read(ImportInput, request.data)
+        upload = data["file"]
+        batch = import_file(name=upload.name, content=upload.read(), actor=request.user, expect=data["expect"])
         return Response(self.get_serializer(batch).data, status=status.HTTP_201_CREATED)
+
+    @extend_schema(responses=LastImportsSerializer)
+    @route(detail=False, methods=["get"], filterset_fields=None, pagination_class=None)
+    def last(self, request):
+        """A data do último envio de cada tipo de arquivo (spec 071)."""
+        found = dict(
+            self.get_queryset().values("kind").annotate(last=Max("created_at")).values_list("kind", "last")
+        )
+        return Response(LastImportsSerializer({kind: found.get(kind) for kind, _ in ImportBatch.Kind.choices}).data)
 
 
 class ReconciliationView(APIView):

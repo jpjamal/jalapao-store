@@ -6,6 +6,9 @@ import { brl } from "@/shared/lib/format";
 import { type Category, type Product, type Printing } from "@/features/catalog/types";
 import { FilamentLines, type FilamentLine } from "@/features/catalog/components/filament-lines";
 import { DefaultSupplies, type KitLine } from "@/features/catalog/components/default-supplies";
+import { KitParts } from "@/features/catalog/components/kit-parts";
+import { kitText, type KitPartLine } from "@/features/catalog/kit";
+import { allProducts } from "@/features/catalog/api";
 import { CategoriesPanel } from "@/features/catalog/components/categories-panel";
 import {
   ComponentLines, componentsPayload, type ComponentLine,
@@ -47,31 +50,46 @@ const defaults: Printing = {
   fixed_cost: "0",
   markup_percent: "100",
 };
+const NO_PRODUCTS: Product[] = [];
+
 function ProductForm({
   product,
+  source,
   categories,
   done,
   cancel,
 }: {
   product: Product | null;
+  /* copiar produto (spec 070): o formulário de produto novo abre com os dados deste */
+  source?: Product | null;
   categories: Category[];
   done: () => void;
   cancel: () => void;
 }) {
   const form = useFormErrors();
-  // ativas para escolher; a categoria atual do produto continua aparecendo mesmo se foi desativada
-  const options = categories.filter((c) => c.active || c.id === product?.category);
+  const base = product ?? source ?? null;
+  const [isKit, setIsKit] = useState(!!base?.is_kit);
+  // ativas para escolher; a categoria atual do produto continua aparecendo mesmo se foi desativada. Kit não usa 3D.
+  const options = categories
+    .filter((c) => c.active || c.id === base?.category)
+    .filter((c) => !isKit || !c.uses_printing_profile);
   // produto novo começa na categoria comum mais antiga, a mesma que o backend usa sem escolha
   const padrao = options
     .filter((c) => !c.uses_printing_profile)
     .sort((a, b) => a.created_at.localeCompare(b.created_at))[0];
   const [categoryId, setCategoryId] = useState(
-    product?.category || padrao?.id || options[0]?.id || "",
+    base?.category || padrao?.id || options[0]?.id || "",
   );
-  const usesPrinting = !!categories.find((c) => c.id === categoryId)?.uses_printing_profile;
+  const usesPrinting = !isKit && !!categories.find((c) => c.id === categoryId)?.uses_printing_profile;
+  // peças do kit (spec 069)
+  const [kitParts, setKitParts] = useState<KitPartLine[]>(() =>
+    (base?.kit_parts || []).map((l) => ({ uid: crypto.randomUUID(), part: l.part, quantity: String(l.quantity) })),
+  );
+  const productsQuery = useLoad<Product[]>(isKit ? "products:all" : null, (signal) => allProducts(signal));
+  const [copyImages, setCopyImages] = useState(true);
   // filamentos da peça multicolor (spec 024); sem linhas vale o preço por kg e o peso digitados
   const [lines, setLines] = useState<FilamentLine[]>(() =>
-    (product?.printing?.filaments || []).map((l) => ({
+    (base?.printing?.filaments || []).map((l) => ({
       uid: crypto.randomUUID(),
       filament: l.filament,
       grams: String(Number(l.grams)),
@@ -83,7 +101,7 @@ function ProductForm({
   );
   // componentes que vão dentro da peça 3D (spec 041)
   const [parts, setParts] = useState<ComponentLine[]>(() =>
-    (product?.printing?.components || []).map((l) => ({
+    (base?.printing?.components || []).map((l) => ({
       uid: crypto.randomUUID(),
       supply: l.supply,
       quantity: String(l.quantity),
@@ -97,7 +115,7 @@ function ProductForm({
   const supplies = suppliesQuery.data ?? NO_SUPPLIES;
   // embalagem padrão (spec 040)
   const [kit, setKit] = useState<KitLine[]>(() =>
-    (product?.default_supplies || []).map((l) => ({
+    (base?.default_supplies || []).map((l) => ({
       uid: crypto.randomUUID(),
       supply: l.supply,
       quantity: String(l.quantity),
@@ -106,14 +124,23 @@ function ProductForm({
   const withLines = lines.length > 0;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const profile = product?.printing || defaults;
-  // o formulário abre no topo da página: com a lista longa, leva a tela até ele
+  const profile = base?.printing || defaults;
+  // o formulário abre no topo da página: com a lista longa, leva a tela até ele. Na cópia de peça 3D, até o filamento,
+  // que costuma mudar com a cor (spec 070); o nome continua com o foco para ser trocado
   useEffect(() => {
-    document.getElementById("form-produto")?.scrollIntoView({ block: "start" });
-  }, []);
+    const target = source && source.printing?.filaments?.length ? "form-filamentos" : "form-produto";
+    document.getElementById(target)?.scrollIntoView({ block: "start" });
+    if (source) (document.querySelector("#form-produto input[name=name]") as HTMLInputElement | null)?.select();
+  }, [source]);
   return (
     <Card id="form-produto" className="mb-6">
-      <h2>{product ? "Editar produto" : "Novo produto"}</h2>
+      <h2>{product ? "Editar produto" : source ? `Copiar “${source.name}”` : "Novo produto"}</h2>
+      {source && (
+        <p className="text-sm text-muted-foreground mb-3 max-w-[65ch]">
+          Troque o nome (por exemplo, com a cor) e confira o resto. O produto novo ganha outro código, começa com estoque zero e
+          sem código de barras. O original não muda.
+        </p>
+      )}
       <ErrorMessage message={error} />
       <FormErrorsProvider errors={form.errors}>
 <form {...form.formProps}
@@ -135,7 +162,13 @@ function ProductForm({
             default_supplies: kit
               .filter((l) => l.supply)
               .map((l) => ({ supply: l.supply, quantity: Number(l.quantity) })),
+            is_kit: isKit,
           };
+          if (isKit) payload.kit_parts = kitParts.filter((l) => l.part).map((l) => ({ part: l.part, quantity: Number(l.quantity) }));
+          if (source) {
+            payload.copied_from = source.id;
+            payload.copy_images = copyImages;
+          }
           if (usesPrinting) {
             // com linhas, o peso e o preço por kg vêm delas e o servidor calcula
             const manual = Object.keys(defaults).filter(
@@ -151,7 +184,8 @@ function ProductForm({
               components: componentsPayload(parts),
             };
           } else {
-            payload.cost_price = f.get("cost_price");
+            // no kit o custo é a soma das peças, calculado no servidor
+            if (!isKit) payload.cost_price = f.get("cost_price");
             payload.sale_price = f.get("sale_price");
           }
           try {
@@ -170,15 +204,15 @@ function ProductForm({
         <div className="grid md:grid-cols-3 gap-4">
           <Field
             name="name"
-            label="Nome do produto"
-            value={product?.name}
+            label={source ? "Nome do produto novo" : "Nome do produto"}
+            value={base?.name}
             required
             maxLength={200}
           />
           <div>
             <label>Código (SKU)</label>
             <p className="mt-2 text-sm text-muted-foreground">
-              {product?.sku || "Gerado automaticamente ao salvar"}
+              {product?.sku || (source ? "Novo, gerado ao salvar" : "Gerado automaticamente ao salvar")}
             </p>
           </div>
           <div>
@@ -201,13 +235,13 @@ function ProductForm({
           <Field
             name="brand"
             label="Marca"
-            value={product?.brand}
+            value={base?.brand}
             maxLength={100}
           />
           <Field
             name="model"
             label="Modelo"
-            value={product?.model}
+            value={base?.model}
             maxLength={100}
           />
           <Field
@@ -216,7 +250,7 @@ function ProductForm({
             type="number"
             min="0"
             step="0.001"
-            value={product?.weight_g ?? ""}
+            value={base?.weight_g ?? ""}
           />
           <Field
             name="gtin"
@@ -230,7 +264,7 @@ function ProductForm({
             <Field
               name="description"
               label="Descrição"
-              value={product?.description}
+              value={base?.description}
             />
           </div>
         </div>
@@ -240,7 +274,7 @@ function ProductForm({
               Custo e preço sugerido são calculados a partir dos parâmetros
               abaixo. Margem é o acréscimo sobre o custo.
             </p>
-            <FilamentLines lines={lines} onChange={setLines} supplies={supplies} />
+            <div id="form-filamentos"><FilamentLines lines={lines} onChange={setLines} supplies={supplies} /></div>
             <ComponentLines lines={parts} onChange={setParts} supplies={supplies} />
             <div className="grid md:grid-cols-3 gap-4">
               {withLines ? (
@@ -317,24 +351,45 @@ function ProductForm({
           </>
         ) : (
           <div className="grid md:grid-cols-2 gap-4 mt-4">
-            <MoneyField
-              name="cost_price"
-              label="Custo de referência (R$)"
-              value={product?.cost_price}
-            />
+            {!isKit && (
+              <MoneyField
+                name="cost_price"
+                label="Custo de referência (R$)"
+                value={base?.cost_price}
+              />
+            )}
             <MoneyField
               name="sale_price"
               label="Preço de venda (R$)"
-              value={product?.sale_price}
+              value={base?.sale_price}
             />
           </div>
         )}
+        <label className="flex items-start gap-2 mt-5">
+          <input type="checkbox" checked={isKit} onChange={(e) => setIsKit(e.target.checked)} className="mt-1" />
+          <span>
+            <strong>É um kit</strong>
+            <span className="block text-sm text-muted-foreground">
+              Vende várias peças juntas, como carregador com cabo. Não tem estoque próprio: a venda tira as peças.
+            </span>
+          </span>
+        </label>
+        {isKit && (
+          <KitParts lines={kitParts} onChange={setKitParts} products={productsQuery.data ?? NO_PRODUCTS}
+            selfId={product?.id} />
+        )}
         <DefaultSupplies lines={kit} onChange={setKit} supplies={supplies} />
+        {source && (source.cover_image ? (
+          <label className="flex items-center gap-2 mt-5">
+            <input type="checkbox" checked={copyImages} onChange={(e) => setCopyImages(e.target.checked)} />
+            Copiar as fotos do produto original
+          </label>
+        ) : null)}
         <label className="flex items-center gap-2 my-5">
           <input
             type="checkbox"
             name="active"
-            defaultChecked={product?.active ?? true}
+            defaultChecked={base?.active ?? true}
           />
           Produto ativo
         </label>
@@ -394,6 +449,10 @@ export default function Products() {
   const categories = categoriesQuery.data?.results ?? null;
   const error = query.error || categoriesQuery.error;
   const [editing, setEditing] = useState<Product | null | undefined>(undefined);
+  // copiar produto (spec 070)
+  const [copying, setCopying] = useState<Product | null>(null);
+  const edit = (p: Product | null) => { setCopying(null); setEditing(p); };
+  const copy = (p: Product) => { setViewing(null); setLinkClosed(true); setEditing(null); setCopying(p); };
   const [picked, setViewing] = useState<Product | null>(null);
   // atalho de outra tela (painel, spec 045): /produtos?ver=<id> abre a janela do produto
   const linkedId = useSyncExternalStore(semAssinatura, () => new URLSearchParams(window.location.search).get("ver"), () => null);
@@ -405,7 +464,8 @@ export default function Products() {
   function productActions(p: Product, text: boolean) {
     return (
       <>
-        <ListAction showText={text} kind="edit" label="Editar produto" onClick={() => setEditing(p)} />
+        <ListAction showText={text} kind="edit" label="Editar produto" onClick={() => edit(p)} />
+        <ListAction showText={text} kind="copy" label="Copiar produto (outra cor ou modelo)" onClick={() => copy(p)} />
         <ListAction showText={text} kind="photos" label="Fotos e anúncios" href={`/anuncios?product=${p.id}`} />
         {/* atalhos da janela do produto (spec 051): vender, repor e ver as vendas dele */}
         {text && (
@@ -413,7 +473,7 @@ export default function Products() {
             {p.active && (
               <ListAction showText kind="sell" label="Vender" href={`/vendas?nova=1&produto=${p.id}`} />
             )}
-            {p.printing ? (
+            {p.is_kit ? null : p.printing ? (
               <ListAction showText kind="produce" label="Registrar produção"
                 href={`/entradas?nova=1&produto=${p.id}&origem=producao`} />
             ) : (
@@ -432,7 +492,7 @@ export default function Products() {
         title="Produtos"
         description="O custo de referência sugere novas compras ou produções. Alterá-lo não muda o estoque já adquirido."
         actions={<>
-          <Button onClick={() => setEditing(null)}>Novo produto</Button>
+          <Button onClick={() => edit(null)}>Novo produto</Button>
           {/* categorias de produto dentro de Produtos, como as de insumo e de caixa (spec 051) */}
           <Button variant="outline" aria-expanded={showCategories} onClick={() => setShowCategories(!showCategories)}>
             {showCategories ? "Fechar categorias" : "Gerenciar categorias"}
@@ -458,11 +518,21 @@ export default function Products() {
               ["Marca", viewing.brand],
               ["Modelo", viewing.model],
               ["Peso", viewing.weight_g ? `${viewing.weight_g} g` : ""],
-              ["Custo de referência", brl(viewing.cost_price)],
-              ["Custo médio unitário do estoque", viewing.quantity > 0 ? brl(viewing.average_cost) : "—"],
-              ["Valor em estoque", brl(viewing.stock_value)],
-              ["Preço de venda", brl(viewing.sale_price)],
-              ["Estoque", <StockQuantity key="q" quantity={viewing.quantity} />],
+              ...(viewing.is_kit
+                ? ([
+                    ["Peças do kit", (viewing.kit_parts || []).map((l) =>
+                      `${l.quantity}× ${l.part_name} (${l.part_quantity} em estoque, ${brl(l.part_cost)} cada)`).join("; ")],
+                    ["Custo do kit (soma das peças)", brl(viewing.average_cost)],
+                    ["Preço de venda", brl(viewing.sale_price)],
+                    ["Dá para montar", <StockQuantity key="q" quantity={viewing.quantity} />],
+                  ] as [string, React.ReactNode][])
+                : ([
+                    ["Custo de referência", brl(viewing.cost_price)],
+                    ["Custo médio unitário do estoque", viewing.quantity > 0 ? brl(viewing.average_cost) : "—"],
+                    ["Valor em estoque", brl(viewing.stock_value)],
+                    ["Preço de venda", brl(viewing.sale_price)],
+                    ["Estoque", <StockQuantity key="q" quantity={viewing.quantity} />],
+                  ] as [string, React.ReactNode][])),
               [
                 "Composição da peça",
                 [
@@ -487,14 +557,16 @@ export default function Products() {
       )}
       {editing !== undefined && categories && (
         <ProductForm
-          key={editing?.id || "new"}
+          key={editing?.id || (copying ? `copy-${copying.id}` : "new")}
           product={editing}
+          source={copying}
           categories={categories}
           done={() => {
             setEditing(undefined);
+            setCopying(null);
             load();
           }}
-          cancel={() => setEditing(undefined)}
+          cancel={() => { setEditing(undefined); setCopying(null); }}
         />
       )}
       <Card>
@@ -530,7 +602,7 @@ export default function Products() {
           <ListSkeleton label="Carregando catálogo…" />
         ) : !data.results.length ? (
           q.hasActiveFilters ? <Empty onClear={q.clear} /> : (
-            <Empty action={<Button size="sm" onClick={() => setEditing(null)}>Cadastrar produto</Button>}>Nenhum produto ainda.</Empty>
+            <Empty action={<Button size="sm" onClick={() => edit(null)}>Cadastrar produto</Button>}>Nenhum produto ainda.</Empty>
           )
         ) : (
           <div className="overflow-auto">
@@ -562,6 +634,9 @@ export default function Products() {
                             {p.sku}
                             {p.gtin ? ` · ${p.gtin}` : ""}
                           </p>
+                          {p.is_kit && (
+                            <p className="text-xs text-muted-foreground font-normal">Kit: {kitText(p)}</p>
+                          )}
                           {(p.brand || p.model) && (
                             <p className="text-xs text-muted-foreground font-normal">
                               {[p.brand, p.model].filter(Boolean).join(" ")}
@@ -578,7 +653,7 @@ export default function Products() {
                     <td data-label="Custo médio do estoque" className="money col-secondary">
                       <div className="cell-stack">
                         {p.quantity > 0 ? brl(p.average_cost) : "—"}
-                        {p.quantity > 0 && (
+                        {p.quantity > 0 && !p.is_kit && (
                           <p className="text-sm text-muted-foreground">Total {brl(p.stock_value)}</p>
                         )}
                       </div>

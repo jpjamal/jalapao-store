@@ -40,12 +40,17 @@ def _day(value):
     return value.strftime("%d/%m/%Y")
 
 
-def import_file(*, name, content, actor):
-    """Lê e grava o arquivo. Erro de leitura vira mensagem para o dono e não grava nada."""
+def import_file(*, name, content, actor, expect=()):
+    """Lê e grava o arquivo. Erro de leitura vira mensagem para o dono e não grava nada. `expect`: os tipos aceitos no
+    bloco onde o arquivo foi enviado (spec 071); outro tipo é recusado sem gravar."""
     try:
         kind, record = read_file(content)
     except FileError as exc:
         raise ValidationError({"file": str(exc)}) from exc
+    found = record.kind if kind == "ads" else kind
+    if expect and found not in expect:
+        label = ImportBatch.Kind(found).label
+        raise ValidationError({"file": f"Este arquivo é de {label}. Envie no bloco certo ou em “Enviar tudo de uma vez”."})
     with transaction.atomic():
         config = settings_for(SHOPEE, lock=True)
         batch = ImportBatch(

@@ -100,3 +100,21 @@ class SaleItem(Entity):
             models.CheckConstraint(condition=models.Q(quantity__gt=0), name="sale_quantity_positive"),
             models.UniqueConstraint(fields=["sale", "product"], name="sale_product_unique"),
         ]
+
+
+class SaleItemPart(Entity):
+    """O que saiu do estoque por um item de kit (spec 069): cada peça, quantas e a que custo. Cancelar ou corrigir a
+    venda devolve exatamente isto, mesmo que a lista do kit mude depois."""
+
+    item = models.ForeignKey(SaleItem, on_delete=models.CASCADE, related_name="parts")
+    product = models.ForeignKey("catalog.Product", on_delete=models.PROTECT, related_name="+")
+    product_name = models.CharField(max_length=200)
+    quantity = models.PositiveIntegerField()
+    cost_total = amount()
+
+    class Meta:
+        ordering = ["product_id"]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(quantity__gt=0), name="sale_item_part_quantity_positive"),
+            models.UniqueConstraint(fields=["item", "product"], name="sale_item_part_unique"),
+        ]

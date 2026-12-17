@@ -5,15 +5,18 @@ from decimal import Decimal
 from django.db import transaction, connection
 from django.core.exceptions import ValidationError
 from django.db.models import Q
+from django.db.models.functions import Trim, Upper
 from django.utils import timezone
+from apps.catalog.kits import parts_map
 from apps.catalog.models import Product
 from apps.common.domain.money import money
+from apps.inventory.domain.costing import outgoing_value
 from apps.sales.domain.totals import sale_totals
 from apps.inventory.services import adjust_stock
 from apps.inventory.models import Stock
 from apps.inventory.services import outgoing_cost
 from apps.finance.models import CashEntry
-from apps.sales.models import Sale, SaleItem, SaleLabel, SaleRevision
+from apps.sales.models import Sale, SaleItem, SaleItemPart, SaleLabel, SaleRevision
 from apps.supplies.services import (
     change_supplies_for_sale,
     consume_supplies_for_sale,
@@ -52,6 +55,25 @@ class SaleQuote:
     gross: Decimal
     net: Decimal
     sold_on: object
+    # kit (spec 069): produto → [(peça, unidades, custo)], e o nome de cada peça
+    part_costs: dict
+    part_names: dict
+
+
+def _kit_parts(kits, *, lock):
+    """Peças dos kits, travadas na ordem do id. Kit sem peça ou com peça inativa não vende."""
+    kit_lines = parts_map([kit.pk for kit in kits])
+    for kit in kits:
+        if not kit_lines.get(kit.pk):
+            raise ValidationError({"items": f"O kit {kit.name} não tem peças. Cadastre as peças no produto."})
+    ids = {part_id for lines in kit_lines.values() for part_id, _ in lines}
+    query = Product.objects.filter(id__in=ids).order_by("id")
+    parts = {p.id: p for p in (query.select_for_update() if lock else query)}
+    for kit in kits:
+        off = [parts[part_id].name for part_id, _ in kit_lines[kit.pk] if not parts[part_id].active]
+        if off:
+            raise ValidationError({"items": f"Peça inativa no kit {kit.name}: {', '.join(off)}."})
+    return kit_lines, parts
 
 
 def quote_sale(*, data, lock=False) -> SaleQuote:
@@ -66,15 +88,32 @@ def quote_sale(*, data, lock=False) -> SaleQuote:
     products = {p.id: p for p in (query.select_for_update() if lock else query)}
     if len(products) != len(ids) or any(not p.active for p in products.values()):
         raise ValidationError({"items": "Produto inexistente ou inativo."})
-    item_costs = {}
+    kit_lines, parts = _kit_parts([p for p in products.values() if p.is_kit], lock=lock)
+    # saldo simulado: um kit e a própria peça no mesmo pedido saem do mesmo estoque, na ordem dos itens
+    stocks = {s.product_id: [s.quantity, s.value] for s in Stock.objects.filter(product_id__in=[*ids, *parts])}
+    item_costs, part_costs = {}, {}
     for row in rows:
-        stock = Stock.objects.get(product_id=row["product_id"])
-        if stock.quantity < row["quantity"]:
-            product = products[row["product_id"]]
-            raise ValidationError(
-                {"quantity": f"Estoque insuficiente para {product.name}. Disponível: {stock.quantity}."}
-            )
-        item_costs[row["product_id"]] = outgoing_cost(stock, row["quantity"])
+        product = products[row["product_id"]]
+        lines = (
+            [(part_id, quantity * row["quantity"]) for part_id, quantity in kit_lines[product.pk]]
+            if product.is_kit else [(product.pk, row["quantity"])]
+        )
+        taken = []
+        for product_id, units in lines:
+            available, value = stocks.get(product_id, [0, Decimal(0)])
+            if available < units:
+                if product.is_kit:
+                    message = (f"Estoque insuficiente para {parts[product_id].name}, peça do kit {product.name}. "
+                               f"Disponível: {available}, precisa de {units}.")
+                else:
+                    message = f"Estoque insuficiente para {product.name}. Disponível: {available}."
+                raise ValidationError({"quantity": message})
+            cost = outgoing_value(available=available, value=value, quantity=units)
+            stocks[product_id] = [available - units, value - cost]
+            taken.append((product_id, units, cost))
+        item_costs[product.pk] = sum((cost for _, _, cost in taken), Decimal(0))
+        if product.is_kit:
+            part_costs[product.pk] = taken
     discount, fee, shipping, ads_withheld = (
         data.get(key, Decimal(0)) for key in ("discount", "platform_fee", "shipping_cost", "ads_withheld")
     )
@@ -85,7 +124,7 @@ def quote_sale(*, data, lock=False) -> SaleQuote:
     return SaleQuote(
         products=products, item_costs=item_costs, items_cost=sum(item_costs.values(), Decimal(0)),
         discount=discount, fee=fee, shipping=shipping, ads_withheld=ads_withheld, gross=totals.gross, net=totals.net,
-        sold_on=sold_on,
+        sold_on=sold_on, part_costs=part_costs, part_names={p.id: p.name for p in parts.values()},
     )
 
 
@@ -171,7 +210,7 @@ def create_sale(*, data, actor):
     )
     for row in rows:
         product = products[row["product_id"]]
-        SaleItem.objects.create(
+        item = SaleItem.objects.create(
             sale=sale,
             product=product,
             product_name=product.name,
@@ -180,6 +219,14 @@ def create_sale(*, data, actor):
             unit_cost=money(item_costs[product.id] / row["quantity"]),
             cost_total=item_costs[product.id],
         )
+        if product.is_kit:
+            # kit (spec 069): saem as peças, e a venda guarda o que saiu para devolver igual
+            for part_id, units, cost in quote.part_costs[product.id]:
+                adjust_stock(product_id=part_id, delta=-units, reason=f"Venda confirmada (kit {product.name})"[:240],
+                             actor=actor, sale=sale)
+                SaleItemPart.objects.create(item=item, product_id=part_id, product_name=quote.part_names[part_id],
+                                            quantity=units, cost_total=cost)
+            continue
         adjust_stock(
             product_id=product.id, delta=-row["quantity"], reason="Venda confirmada", actor=actor, sale=sale
         )
@@ -225,6 +272,29 @@ def save_sale_label(*, sale_id, data, actor):
         sale.reference = label.order_id
         sale.save(update_fields=["reference", "updated_at"])
     return label
+
+
+@transaction.atomic
+def attach_label_by_order(*, order_id, zpl, source_name, actor):
+    """Etiqueta em lote (spec 071): guarda no pedido com este número, só quando ele é de exatamente um pedido confirmado
+    e ainda sem etiqueta. Nunca escolhe um pedido "parecido": o que não bate volta para o dono escolher."""
+    number = order_id.strip().upper()
+    found = []
+    if number:
+        found = list(
+            Sale.objects.filter(status="confirmed", deleted_at__isnull=True)
+            .alias(typed=Upper(Trim("reference")), external=Upper(Trim("external_id")),
+                   on_label=Upper(Trim("label__order_id")))
+            .filter(Q(typed=number) | Q(external=number) | Q(on_label=number))
+            .values_list("pk", flat=True).distinct()[:2]
+        )
+    if len(found) != 1:
+        return {"status": "not_found" if not found else "ambiguous", "sale": None}
+    sale = Sale.objects.select_for_update().get(pk=found[0])
+    if SaleLabel.objects.filter(sale=sale).exists():
+        return {"status": "has_label", "sale": sale}
+    save_sale_label(sale_id=sale.pk, data={"zpl": zpl, "source_name": source_name, "order_id": number}, actor=actor)
+    return {"status": "saved", "sale": sale}
 
 
 def receipt_day(sale):
@@ -323,14 +393,19 @@ def cancel_sale(*, sale_id, actor):
     sale = Sale.objects.select_for_update().get(pk=sale_id)
     if sale.status == "cancelled":
         return sale
-    for item in sale.items.order_by("product_id"):
+    back = []
+    for item in sale.items.prefetch_related("parts"):
+        # item de kit devolve as peças que saíram, não a lista atual do kit (spec 069)
+        parts = list(item.parts.all())
+        back += [(p.product_id, p.quantity, p.cost_total) for p in parts] or [(item.product_id, item.quantity, item.cost_total)]
+    for product_id, units, cost in sorted(back, key=lambda line: str(line[0])):
         adjust_stock(
-            product_id=item.product_id,
-            delta=item.quantity,
+            product_id=product_id,
+            delta=units,
             reason="Cancelamento de venda",
             actor=actor,
             sale=sale,
-            total_cost=item.cost_total,
+            total_cost=cost,
         )
     restore_supplies_for_sale(sale=sale, actor=actor)
     if sale.received_at and sale.net > 0:
@@ -353,17 +428,23 @@ def _snapshot(sale):
               "platform_fee", "shipping_cost", "ads_withheld", "net", "profit", "cost_total", "supplies_cost", "status",
               "received_at", "received_on", "cancelled_at", "deleted_at")
     result = {name: str(getattr(sale, name)) if getattr(sale, name) is not None else None for name in fields}
-    result["items"] = [
-        {"id": str(item.id), "product": str(item.product_id), "product_name": item.product_name,
-         "quantity": item.quantity, "unit_price": str(item.unit_price), "cost_total": str(item.cost_total)}
-        for item in sale.items.order_by("id")
-    ]
+    result["items"] = [_item_snapshot(item) for item in sale.items.prefetch_related("parts").order_by("id")]
     # insumos da venda (spec 042): a correção deles também fica no histórico
     result["supplies"] = [
         {"supply": str(line.supply_id), "supply_name": line.supply_name, "requested": line.requested,
          "taken": line.taken, "zero_cost_qty": line.zero_cost_qty, "cost_total": str(line.cost_total)}
         for line in sale.supply_lines.order_by("supply_id")
     ]
+    return result
+
+
+def _item_snapshot(item):
+    result = {"id": str(item.id), "product": str(item.product_id), "product_name": item.product_name,
+              "quantity": item.quantity, "unit_price": str(item.unit_price), "cost_total": str(item.cost_total)}
+    parts = list(item.parts.all())
+    if parts:
+        result["parts"] = [{"product": str(p.product_id), "product_name": p.product_name, "quantity": p.quantity,
+                            "cost_total": str(p.cost_total)} for p in parts]
     return result
 
 
@@ -399,8 +480,26 @@ def _edit_items(sale, rows, remove_ids, actor):
         products = {p.id: p for p in Product.objects.select_for_update().filter(id__in=new_ids).order_by("id")}
         if len(products) != len(new_ids) or any(not p.active for p in products.values()):
             raise ValidationError({"items": "Produto inexistente ou inativo."})
+    kit_lines, part_products = _kit_parts([p for p in products.values() if p.is_kit], lock=True)
 
     def give_back(item, units):
+        parts = list(item.parts.all())
+        if parts:
+            # kit (spec 069): devolve a mesma proporção de cada peça que saiu
+            for part in parts:
+                count = part.quantity * units // item.quantity
+                value = part.cost_total if units == item.quantity else money(part.cost_total * units / item.quantity)
+                adjust_stock(product_id=part.product_id, delta=count, reason="Correção de venda", actor=actor,
+                             sale=sale, total_cost=value)
+                part.quantity -= count
+                part.cost_total = money(part.cost_total - value)
+                if part.quantity:
+                    part.save(update_fields=["quantity", "cost_total", "updated_at"])
+                else:
+                    part.delete()
+            item.cost_total = sum((p.cost_total for p in parts if p.quantity), Decimal(0))
+            item.quantity -= units
+            return
         value = item.cost_total if units == item.quantity else money(item.cost_total * units / item.quantity)
         adjust_stock(
             product_id=item.product_id, delta=units, reason="Correção de venda", actor=actor, sale=sale,
@@ -413,6 +512,18 @@ def _edit_items(sale, rows, remove_ids, actor):
         cost = outgoing_cost(Stock.objects.get(product_id=product_id), units)
         adjust_stock(product_id=product_id, delta=-units, reason="Correção de venda", actor=actor, sale=sale)
         return cost
+
+    def grow_kit(item, units):
+        """Mais kits no mesmo item: as peças saem na proporção que o item já tem."""
+        added = Decimal(0)
+        for part in sorted(item.parts.all(), key=lambda p: str(p.product_id)):
+            count = part.quantity // item.quantity * units
+            cost = take(part.product_id, count)
+            part.quantity += count
+            part.cost_total = money(part.cost_total + cost)
+            part.save(update_fields=["quantity", "cost_total", "updated_at"])
+            added += cost
+        return added
 
     # 1) devoluções: itens removidos e quantidades menores
     for item_id in sorted(removed, key=str):
@@ -429,18 +540,30 @@ def _edit_items(sale, rows, remove_ids, actor):
             grow.append((item, quantity - item.quantity))
     # 2) saídas: quantidades maiores e produtos novos
     for item, units in grow:
-        item.cost_total = money(item.cost_total + take(item.product_id, units))
+        cost = grow_kit(item, units) if item.parts.exists() else take(item.product_id, units)
+        item.cost_total = money(item.cost_total + cost)
         item.quantity += units
     for item in items.values():
         item.unit_cost = money(item.cost_total / item.quantity)
         item.save(update_fields=["quantity", "unit_price", "unit_cost", "cost_total", "updated_at"])
     for row in sorted(new, key=lambda r: str(r["product_id"])):
         product = products[row["product_id"]]
-        cost = take(product.id, row["quantity"])
+        if product.is_kit:
+            taken = [(part_id, quantity * row["quantity"]) for part_id, quantity in kit_lines[product.pk]]
+            taken = [(part_id, units, take(part_id, units)) for part_id, units in taken]
+            cost = sum((value for _, _, value in taken), Decimal(0))
+        else:
+            cost = take(product.id, row["quantity"])
         created = SaleItem.objects.create(
             sale=sale, product=product, product_name=product.name, quantity=row["quantity"],
             unit_price=row["unit_price"], unit_cost=money(cost / row["quantity"]), cost_total=cost,
         )
+        if product.is_kit:
+            SaleItemPart.objects.bulk_create([
+                SaleItemPart(item=created, product_id=part_id, product_name=part_products[part_id].name,
+                             quantity=units, cost_total=value)
+                for part_id, units, value in taken
+            ])
         items[created.id] = created
     return sorted(items.values(), key=lambda item: str(item.id))
 

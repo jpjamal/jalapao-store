@@ -11,6 +11,9 @@ from apps.inventory.models import Stock, Movement, Receipt
 from apps.supplies.services import consume_supplies_for_production, restore_supplies_for_production
 
 
+KIT_HAS_NO_STOCK = "Kit não tem estoque próprio: o estoque é o das peças (spec 069)."
+
+
 def outgoing_cost(stock, quantity):
     """Custo das unidades que saem deste estoque (regra em `domain.costing`)."""
     return outgoing_value(available=stock.quantity, value=stock.value, quantity=quantity)
@@ -22,6 +25,8 @@ def adjust_stock(
     restore_value=None,
 ):
     product = Product.objects.select_for_update().get(pk=product_id)
+    if product.is_kit:
+        raise ValidationError({"product_id": KIT_HAS_NO_STOCK})
     stock, _ = Stock.objects.get_or_create(product=product)
     if not delta or not reason.strip():
         raise ValidationError({"reason": "Informe um motivo e uma quantidade diferente de zero."})
@@ -92,6 +97,8 @@ def create_receipt(*, data, actor):
     product = Product.objects.select_for_update().filter(pk=data["product_id"], active=True).first()
     if not product:
         raise ValidationError({"product_id": "Produto inexistente ou inativo."})
+    if product.is_kit:
+        raise ValidationError({"product_id": KIT_HAS_NO_STOCK})
     if data["quantity"] <= 0:
         raise ValidationError({"quantity": "Informe uma quantidade positiva."})
     check_value(data["unit_cost"])

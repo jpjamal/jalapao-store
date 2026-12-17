@@ -2,7 +2,7 @@
 import { brl } from "@/shared/lib/format";
 import { type CompositionPart } from "@/shared/lib/composition";
 import {
-  type Action, type ApplyResult, type Case, type Choice, type ImportBatch, type Performance, type ProductResult,
+  type Action, type ApplyResult, type Case, type Choice, type ImportBatch, type LastImports, type Performance, type ProductResult,
   type ProductLink, type Situation, type Totals,
 } from "@/features/marketplaces/types";
 
@@ -15,6 +15,17 @@ export const percent = (v: string | null) =>
 export const brlOu = (v: string | null) => (v == null ? "—" : brl(v));
 
 /* O que aconteceu com um arquivo enviado, em frases curtas. */
+/* "Último envio: 17/12 às 09:41" do tipo mais recente entre `kinds` (spec 071); vazio enquanto carrega. */
+export function lastSent(data: LastImports | null | undefined, kinds: (keyof LastImports)[]): string {
+  if (!data) return "";
+  const dates = kinds.map((k) => data[k]).filter((d): d is string => !!d).sort();
+  if (!dates.length) return "Nenhum envio ainda";
+  const at = new Date(dates[dates.length - 1]);
+  const day = at.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+  const time = at.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  return `Último envio: ${day} às ${time}`;
+}
+
 export function batchLines(batch: ImportBatch): string[] {
   const period = `${dia(batch.summary.period[0])} a ${dia(batch.summary.period[1])}`;
   if (batch.kind === "orders") {
