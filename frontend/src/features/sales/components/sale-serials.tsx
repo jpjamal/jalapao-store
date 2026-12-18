@@ -28,6 +28,8 @@ function ItemSerials({ sale, item, editable, onChange }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [cameraProblem, setCameraProblem] = useState("");
+  // leitura da câmera esperando confirmação: nada é gravado sem a pessoa ver o que foi lido
+  const [pending, setPending] = useState<string | null>(null);
 
   async function send(path: string, body: object) {
     setBusy(true);
@@ -44,14 +46,21 @@ function ItemSerials({ sale, item, editable, onChange }: {
     }
   }
 
-  async function record(code: string) {
+  async function confirm(code: string) {
     const updated = await send("serials", { product_id: item.product, serial: code });
-    const now = updated?.items.find((i) => i.product === item.product);
+    if (!updated) return;
+    setPending(null);
+    const now = updated.items.find((i) => i.product === item.product);
     const left = now ? now.quantity - (now.serials?.length ?? 0) - (now.serials_skipped ?? 0) : 0;
-    // ainda falta unidade deste produto: a câmera volta a ler; senão, fecha
-    if (updated && left > 0) setRound((n) => n + 1);
-    else setReading(false);
-    return updated;
+    // ainda falta unidade deste produto: a câmera volta a ler
+    if (left > 0) readAgain();
+  }
+
+  function readAgain() {
+    setPending(null);
+    setError("");
+    setRound((n) => n + 1);
+    setReading(true);
   }
 
   const known = serials.map((s) => s.serial).join("|");
@@ -63,12 +72,13 @@ function ItemSerials({ sale, item, editable, onChange }: {
     },
     [gtin, known],
   );
-  const onCode = useCallback((code: string) => { void record(code); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const onCode = useCallback((code: string) => { setReading(false); setPending(code); }, []);
   const onStop = useCallback((problem: string) => { setReading(false); setCameraProblem(problem); }, []);
 
   async function openCamera() {
     setCameraProblem("");
     setError("");
+    setPending(null);
     try {
       const product = await api<Product>(`products/${item.product}`);
       setGtin(product.gtin);
@@ -117,11 +127,26 @@ function ItemSerials({ sale, item, editable, onChange }: {
       {error && <p role="alert" className="text-destructive text-sm mt-2 whitespace-pre-line">{error}</p>}
       {editable && missing > 0 && (
         <div className="mt-3 flex flex-col gap-3">
-          {reading ? (
+          {pending ? (
+            <div className="border rounded-md p-3 flex flex-col gap-3" role="group" aria-label="Confirmar leitura">
+              <p className="text-sm">
+                Lido: <strong className="[font-family:var(--font-data)] break-all text-base">{pending}</strong>
+              </p>
+              <p className="text-sm text-muted-foreground">
+                Confira com o S/N da caixa ou da etiqueta antes de gravar.
+              </p>
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <Button disabled={busy} onClick={() => void confirm(pending)}>Gravar número</Button>
+                <Button variant="outline" disabled={busy} onClick={readAgain}><Camera aria-hidden /> Ler de novo</Button>
+                <Button variant="ghost" disabled={busy} onClick={() => setPending(null)}>Cancelar</Button>
+              </div>
+            </div>
+          ) : reading ? (
             <>
               <BarcodeCamera key={round} formats={SERIAL_FORMATS} accept={accept} onCode={onCode} onStop={onStop} />
               <p className="text-sm text-muted-foreground">
-                Aponte para o número de série (S/N) ou a etiqueta da loja. O código de barras do produto é ignorado.
+                Aponte para o número de série (S/N) ou a etiqueta QR da loja. Código de barras de produto (EAN/UPC) e link
+                são ignorados.
               </p>
               <Button variant="outline" onClick={() => setReading(false)}><CameraOff aria-hidden /> Parar câmera</Button>
             </>

@@ -59,6 +59,10 @@ quebrada) e guardar o histórico de cada unidade para análise futura. Vale para
 - **075-C11** A lista de pedidos não faz uma consulta por pedido para trazer os números.
 - **075-C12** Corrigir o pedido não deixa a quantidade de um produto abaixo dos números lidos dele; o "sem número" se
   ajusta sozinho à nova quantidade.
+- **075-C13** A câmera não grava sozinha: mostra o que leu e só grava com "Gravar número" ("Ler de novo" volta à
+  câmera). Ela lê QR, Data Matrix e os códigos de barras de S/N (Code 128, 39, 93, Codabar, ITF, Aztec, PDF417), e ignora
+  código de produto (EAN/UPC, ou número de 8, 12, 13 ou 14 dígitos com dígito verificador de GTIN válido) e link.
+  Digitado, vale qualquer número. Ajuste de 18/12/2026: um UPC da caixa foi gravado como número de série.
 
 ## Suposições
 

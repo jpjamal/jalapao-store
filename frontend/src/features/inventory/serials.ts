@@ -1,5 +1,5 @@
 /* Número de série (specs 075 e 076): a mesma regra do servidor (inventory/domain/serials.py), para avisar na hora. */
-import { normalizeGtin } from "@/features/inventory/scan";
+import { gtinError, normalizeGtin } from "@/features/inventory/scan";
 
 export const normalizeSerial = (value: string) => value.trim().toUpperCase();
 
@@ -11,16 +11,18 @@ export function serialError(code: string): string | null {
   return null;
 }
 
-/** Formatos que o leitor tenta na hora de ler o número de série: os de barras comuns, QR e Data Matrix. */
-export const SERIAL_FORMATS = [
-  "code_128", "code_39", "code_93", "codabar", "itf", "qr_code", "data_matrix", "ean_13", "ean_8", "upc_a", "upc_e",
-];
+/** Formatos que o leitor tenta na hora de ler o número de série: QR (etiqueta da loja), Data Matrix e os de barras em
+ *  que o S/N costuma vir. EAN e UPC ficam de fora: na caixa eles são o código do produto, não o número da unidade. */
+export const SERIAL_FORMATS = ["qr_code", "data_matrix", "code_128", "code_39", "code_93", "codabar", "itf", "aztec", "pdf417"];
 
-/** Leitura da câmera que serve como número de série; o código de barras do próprio produto (GTIN), que costuma estar
- *  ao lado, é ignorado (null) para o leitor continuar procurando. */
+/** Leitura da câmera que serve como número de série; null faz o leitor continuar procurando. Ignora: o código do
+ *  próprio produto, qualquer código de produto válido (EAN/UPC/GTIN-14 com dígito verificador certo, mesmo vindo em
+ *  outro formato, como ITF-14 da caixa de embarque) e link (QR de manual ou de site). Digitado, vale qualquer número. */
 export function acceptSerial(raw: string, productGtin: string | null | undefined): string | null {
   const code = normalizeSerial(raw);
   if (serialError(code)) return null;
+  if (/^[A-Z][A-Z0-9+.-]*:\/\//.test(code) || code.startsWith("WWW.")) return null;
+  if (/^\d+$/.test(code) && [8, 12, 13, 14].includes(code.length) && !gtinError(code)) return null;
   if (productGtin) {
     const digits = normalizeGtin(code);
     const gtin = normalizeGtin(productGtin);

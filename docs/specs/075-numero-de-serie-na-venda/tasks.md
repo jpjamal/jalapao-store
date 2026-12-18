@@ -22,6 +22,7 @@
 | 075-C9 | testes de devolução e devolução repetida; navegador: "Confere… PED-100", registrar com observação, aviso muda para "devolvida" | ok |
 | 075-C10 | navegador em 360 px (celular) e desktop; tela Números de série em 360 px tema escuro sem rolagem lateral; alvo do Desfazer 40 px | ok |
 | 075-C11 | `test_075_c11_lista_de_pedidos_sem_consulta_por_pedido` (mesmo número de consultas com 0 e 3 pedidos a mais) | ok |
+| 075-C13 | vitest `serials.test.ts` (o UPC real 900021505990, GTIN-13/14 e link ignorados; número que não fecha o dígito passa); navegador: câmera falsa leu GTIN do produto, UPC em ITF e link (ignorados), mostrou SN-A1 sem gravar, gravou ao confirmar e voltou a ler SN-A2 | ok |
 | 075-C12 | `test_075_c12_pela_correcao_do_pedido` (corrigir de 3 para 1 com 2 lidos é recusado; de 3 para 2 zera o "sem número") | ok |
 
 Checagens: backend 736 testes OK (7 pulados), `makemigrations --check` limpo, ruff limpo, OpenAPI validado sem aviso;
