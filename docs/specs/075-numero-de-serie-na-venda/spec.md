@@ -45,7 +45,10 @@ quebrada) e guardar o histórico de cada unidade para análise futura. Vale para
 - **075-C3** Mesmo produto e número já vendido em outro pedido confirmado e não devolvido: recusado, com o pedido e a data.
   Pedido cancelado ou excluído, ou unidade devolvida: aceito, e o histórico guarda as duas vendas.
 - **075-C4** Número já ligado a outro produto: recusado, com o nome do produto.
-- **075-C5** Desfazer a leitura tira a unidade do pedido e grava o evento de correção; o histórico continua.
+- **075-C5** Desfazer a leitura tira a unidade do pedido. Número do fabricante que só existia por essa leitura é apagado
+  de vez (foi engano, não é uma unidade); com outro histórico (venda anterior, devolução, gerado na produção), grava o
+  evento de correção e o histórico continua. Ajuste de 18/12/2026, a pedido do dono: um código lido por engano ficava na
+  lista como "Na loja".
 - **075-C6** "Sem número de série" conta para a quantidade e pode ser desfeito.
 - **075-C7** O número é guardado sem espaços nas pontas e em maiúsculas; vazio, com espaço no meio, com mais de 64
   caracteres ou caractere de controle é recusado.

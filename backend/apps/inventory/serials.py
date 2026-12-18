@@ -84,17 +84,31 @@ def record_sale_serial(*, sale_id, product_id, serial, actor):
     return link
 
 
+def _only_this_reading(unit, link):
+    return (
+        unit.source == SerialUnit.Source.MANUFACTURER
+        and not SaleSerial.objects.filter(unit=unit).exclude(pk=link.pk).exists()
+        and not unit.events.exclude(kind=SerialEvent.Kind.SALE, sale_id=link.sale_id).exists()
+    )
+
+
 @transaction.atomic
 def unlink_sale_serial(*, sale_id, link_id, actor):
-    """Desfaz uma leitura errada (075-C5): a ligação fica marcada, a unidade volta para a situação de antes."""
+    """Desfaz uma leitura errada (075-C5). Número do fabricante que só existia por esta leitura é apagado de vez (era
+    engano, não uma unidade); com outro histórico, a ligação fica marcada e a unidade volta para a situação de antes."""
     link = SaleSerial.objects.select_for_update().select_related("unit").filter(pk=link_id, sale_id=sale_id).first()
     if not link or link.removed_at:
         raise ValidationError({"serial": "Esta leitura não está neste pedido."})
     if link.returned_at:
         raise ValidationError({"serial": "Esta unidade já voltou por devolução; a leitura fica no histórico."})
+    unit = SerialUnit.objects.select_for_update().get(pk=link.unit_id)
+    if _only_this_reading(unit, link):
+        SerialEvent.objects.filter(unit=unit).delete()
+        link.delete()
+        unit.delete()
+        return None
     link.removed_at = timezone.now()
     link.save(update_fields=["removed_at", "updated_at"])
-    unit = SerialUnit.objects.select_for_update().get(pk=link.unit_id)
     returned_before = unit.events.filter(kind=SerialEvent.Kind.RETURN).exists()
     unit.status = SerialUnit.Status.RETURNED if returned_before else SerialUnit.Status.AVAILABLE
     unit.save(update_fields=["status", "updated_at"])

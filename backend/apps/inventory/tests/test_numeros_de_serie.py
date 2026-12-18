@@ -116,20 +116,32 @@ class SaleSerialTests(Base):
         self.assertEqual(response.status_code, 400)
         self.assertIn("Fone Teste", response.json()["errors"]["serial"][0])
 
-    def test_075_c5_desfazer(self):
+    def test_075_c5_desfazer_leitura_por_engano_apaga(self):
         sale = self.sale((self.controle, 1))
         self.read(sale, self.controle, "SN-1")
         link = SaleSerial.objects.get(sale=sale)
         response = self.client.post(f"/api/v1/sales/{sale.id}/serials/{link.id}/unlink/", {}, format="json")
         self.assertEqual(response.status_code, 200, response.content)
+        self.assertFalse(SerialUnit.objects.filter(serial="SN-1").exists())
+        self.assertFalse(SaleSerial.objects.exists())
+        self.assertFalse(SerialEvent.objects.exists())
+        self.assertEqual(response.json()["items"][0]["serials"], [])
+        # a vaga volta: dá para ler outro número
+        self.assertEqual(self.read(sale, self.controle, "SN-2").status_code, 201)
+
+    def test_075_c5_desfazer_com_historico_guarda(self):
+        first, second = self.sale((self.controle, 1), ref="PED-A"), self.sale((self.controle, 1), ref="PED-B")
+        self.read(first, self.controle, "SN-1")
+        cancel_sale(sale_id=first.id, actor=self.user)
+        self.read(second, self.controle, "SN-1")
+        link = SaleSerial.objects.get(sale=second)
+        self.client.post(f"/api/v1/sales/{second.id}/serials/{link.id}/unlink/", {}, format="json")
         link.refresh_from_db()
         self.assertIsNotNone(link.removed_at)
         unit = link.unit
         unit.refresh_from_db()
         self.assertEqual(unit.status, "available")
-        self.assertEqual(list(unit.events.values_list("kind", flat=True)), ["sale", "unlinked"])
-        # a vaga volta: dá para ler outro número
-        self.assertEqual(self.read(sale, self.controle, "SN-2").status_code, 201)
+        self.assertEqual(list(unit.events.values_list("kind", flat=True)), ["sale", "sale", "unlinked"])
 
     def test_075_c6_sem_numero(self):
         sale = self.sale((self.controle, 2))
@@ -283,3 +295,34 @@ class ProductionSerialTests(Base):
         self.assertEqual(self.read(sale, self.fone, serial).status_code, 201)
         unit = SerialUnit.objects.get(serial=serial)
         self.assertEqual(list(unit.events.values_list("kind", flat=True)), ["entry", "sale"])
+        # número gerado pela loja não some ao desfazer: volta para a loja com o histórico
+        link = SaleSerial.objects.get(unit=unit)
+        self.client.post(f"/api/v1/sales/{sale.id}/serials/{link.id}/unlink/", {}, format="json")
+        unit.refresh_from_db()
+        self.assertEqual(unit.status, "available")
+        self.assertEqual(list(unit.events.values_list("kind", flat=True)), ["entry", "sale", "unlinked"])
+
+
+class CleanupMigrationTests(Base):
+    produce = ProductionSerialTests.produce
+
+    def test_limpa_leituras_desfeitas_antigas(self):
+        from importlib import import_module
+
+        from django.apps import apps as django_apps
+        from django.utils import timezone
+
+        cleanup = import_module("apps.inventory.migrations.0006_apagar_leituras_desfeitas").apagar
+        sale = self.sale((self.controle, 2))
+        self.read(sale, self.controle, "ENGANO-1")
+        self.read(sale, self.controle, "SN-OK")
+        engano = SerialUnit.objects.get(serial="ENGANO-1")
+        # como ficava antes desta mudança: ligação marcada e unidade "na loja"
+        SaleSerial.objects.filter(unit=engano).update(removed_at=timezone.now())
+        SerialUnit.objects.filter(pk=engano.pk).update(status="available")
+        SerialEvent.objects.create(unit=engano, kind="unlinked", sale=sale, actor=self.user)
+        self.produce(self.fone, 1)
+        cleanup(django_apps, None)
+        self.assertFalse(SerialUnit.objects.filter(serial="ENGANO-1").exists())
+        self.assertTrue(SerialUnit.objects.filter(serial="SN-OK").exists())
+        self.assertEqual(SerialUnit.objects.filter(product=self.fone).count(), 1)
