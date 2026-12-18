@@ -35,6 +35,12 @@ Todo produto tem um **código de barras (GTIN/EAN)** opcional e único: 8, 12, 1
 dígitos, com o dígito verificador conferido. Serve para o leitor a laser na busca de produto
 e, no futuro, para plataformas que peçam o GTIN. Não substitui o SKU.
 
+**Escanear no celular** ([spec 074](specs/074-escanear-codigo-de-barras/spec.md)): na tela **Escanear**, a câmera lê
+o código (Chrome no Android; em outro navegador, digite o número). Produto achado abre a compra com quantidade 1, data
+de hoje, e fornecedor e custo da última compra (sem compra anterior, o custo de referência). Código sem produto: ligar a
+um produto que ainda não tem código, ou cadastrar um novo com o código preenchido e voltar para a compra. Nada é gravado
+sem confirmar. UPC-A (12 dígitos) e o mesmo código com um 0 na frente (EAN-13) acham o mesmo produto.
+
 Todo produto tem um **código (SKU)** único. Os que vieram do sistema anterior guardam
 o identificador antigo em `legacy_id` — por isso uma reimportação nunca duplica nem
 sobrescreve o que você editou depois.

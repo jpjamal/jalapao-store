@@ -69,3 +69,59 @@ class GtinApiTests(TestCase):
         self.create("Outro produto")
         found = self.client.get("/api/v1/products/?search=7891000100103").json()
         self.assertEqual([p["name"] for p in found["results"]], ["Controle 8BitDo"])
+
+
+class GtinScanLookupTests(TestCase):
+    """Spec 074: a tela Escanear acha o produto pelo código exato e a última compra dele."""
+
+    def setUp(self):
+        self.client = APIClient()
+        self.client.force_authenticate(get_user_model().objects.create_superuser("scan-admin", password="test-pass"))
+        self.preto = Product.objects.create(name="Controle Preto", gtin="7891000100103")
+        Product.objects.create(name="Controle Branco", gtin="4006381333931")
+        Product.objects.create(name="Fone 789100", sku="789100")
+
+    def ids(self, code):
+        response = self.client.get("/api/v1/products/", {"gtin": code})
+        self.assertEqual(response.status_code, 200)
+        return [item["id"] for item in response.json()["results"]]
+
+    def test_074_c1_codigo_exato(self):
+        self.assertEqual(self.ids("7891000100103"), [str(self.preto.id)])
+
+    def test_074_c1_ignora_espacos_e_hifens(self):
+        self.assertEqual(self.ids(" 789-1000 100103 "), [str(self.preto.id)])
+
+    def test_074_c1_upc_a_acha_o_mesmo_codigo_com_zero_na_frente(self):
+        """O celular lê UPC-A com 12 dígitos; o cadastro pode ter o mesmo código como EAN-13, com um 0 na frente."""
+        upc = Product.objects.create(name="Cabo USB", gtin="0036000291452")
+        self.assertEqual(self.ids("036000291452"), [str(upc.id)])
+        upc.gtin = "036000291452"
+        upc.save()
+        self.assertEqual(self.ids("0036000291452"), [str(upc.id)])
+
+    def test_074_c1_sem_busca_parcial(self):
+        self.assertEqual(self.ids("789100"), [])
+        self.assertEqual(self.ids("7891000100110"), [])
+
+    def test_074_c3_ultima_compra_confirmada(self):
+        def compra(dia, custo, fornecedor):
+            import uuid
+            response = self.client.post("/api/v1/receipts/", {
+                "idempotency_key": str(uuid.uuid4()), "product_id": str(self.preto.id), "kind": "purchase",
+                "quantity": 1, "unit_cost": custo, "occurred_on": dia, "supplier": fornecedor,
+            }, format="json")
+            self.assertEqual(response.status_code, 201, response.content)
+            return response.json()["id"]
+
+        compra("2026-12-01", "10.00", "Antigo")
+        compra("2026-12-10", "12.50", "Atual")
+        cancelada = compra("2026-12-15", "99.00", "Cancelado")
+        self.assertEqual(self.client.post(f"/api/v1/receipts/{cancelada}/cancel/", {}, format="json").status_code, 200)
+        response = self.client.get("/api/v1/receipts/", {
+            "product": str(self.preto.id), "kind": "purchase", "status": "confirmed",
+            "ordering": "-occurred_on,-created_at",
+        })
+        self.assertEqual(response.status_code, 200)
+        first = response.json()["results"][0]
+        self.assertEqual((first["supplier"], first["unit_cost"]), ("Atual", "12.50"))

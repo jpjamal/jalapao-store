@@ -2272,6 +2272,10 @@ paths:
           type: string
           format: uuid
       - in: query
+        name: gtin
+        schema:
+          type: string
+      - in: query
         name: in_stock
         schema:
           type: boolean

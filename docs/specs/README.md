@@ -79,8 +79,9 @@ foi feito e o que falta) → `validation.md` (evidência). Regras em
 | [070](070-copiar-produto/spec.md) | Copiar produto para criar outra cor ou modelo | no ar (17/12/2026) |
 | [071](071-importacao-por-blocos/spec.md) | Importação por blocos e etiquetas em lote | no ar (17/12/2026) |
 | [072](072-etiquetas-junto-com-pedidos/spec.md) | Etiquetas junto com os pedidos, com leitura tolerante | no ar (17/12/2026) |
-| [073](073-bonus-de-ads-e-separacao-de-itens/spec.md) | Crédito grátis de Ads no resultado e separação entre itens | pronta |
+| [073](073-bonus-de-ads-e-separacao-de-itens/spec.md) | Crédito grátis de Ads no resultado e separação entre itens | no ar (17/12/2026) |
+| [074](074-escanear-codigo-de-barras/spec.md) | Escanear código de barras no celular para lançar compra ou cadastrar produto | pronta |
 
 Specs 043 a 054 vêm da [auditoria de 29/11/2026](../auditoria-2026-11.md), que também diz a ordem sugerida.
 
-Próxima spec: **074**.
+Próxima spec: **075**.

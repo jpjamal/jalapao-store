@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
 import { useApi, useLoad } from "@/shared/hooks/use-api";
 import { api } from "@/shared/api/client";
 import { brl } from "@/shared/lib/format";
@@ -55,15 +56,18 @@ const NO_PRODUCTS: Product[] = [];
 function ProductForm({
   product,
   source,
+  initialGtin,
   categories,
   done,
   cancel,
 }: {
   product: Product | null;
+  /* produto novo vindo da tela Escanear (spec 074): o código lido já preenchido */
+  initialGtin?: string;
   /* copiar produto (spec 070): o formulário de produto novo abre com os dados deste */
   source?: Product | null;
   categories: Category[];
-  done: () => void;
+  done: (saved: Product) => void;
   cancel: () => void;
 }) {
   const form = useFormErrors();
@@ -189,11 +193,11 @@ function ProductForm({
             payload.sale_price = f.get("sale_price");
           }
           try {
-            await api(`products${product ? `/${product.id}` : ""}`, {
+            const saved = await api<Product>(`products${product ? `/${product.id}` : ""}`, {
               method: product ? "PATCH" : "POST",
               body: JSON.stringify(payload),
             });
-            done();
+            done(saved);
           } catch (err) {
             setError(form.report(err));
           } finally {
@@ -255,7 +259,7 @@ function ProductForm({
           <Field
             name="gtin"
             label="Código de barras (GTIN/EAN) — opcional"
-            value={product?.gtin ?? ""}
+            value={product?.gtin ?? initialGtin ?? ""}
             inputMode="numeric"
             maxLength={30}
             placeholder="8, 12, 13 ou 14 dígitos"
@@ -458,6 +462,16 @@ export default function Products() {
   const linkedId = useSyncExternalStore(semAssinatura, () => new URLSearchParams(window.location.search).get("ver"), () => null);
   const linked = useApi<Product>(linkedId ? `products/${linkedId}` : null);
   const [linkClosed, setLinkClosed] = useState(false);
+  // vindo da tela Escanear (spec 074): /produtos?novo=1&gtin=<código>&voltar=escanear abre o produto novo com o código;
+  // ao salvar, volta para a compra dele
+  const fromScan = useSyncExternalStore(semAssinatura, () => {
+    const p = new URLSearchParams(window.location.search);
+    return p.get("novo") === "1" ? `${p.get("gtin") ?? ""}|${p.get("voltar") ?? ""}` : null;
+  }, () => null);
+  const [scanGtin, scanBack] = fromScan ? fromScan.split("|") : ["", ""];
+  const [scanClosed, setScanClosed] = useState(false);
+  const router = useRouter();
+  const formFor = editing !== undefined ? editing : fromScan && !scanClosed ? null : undefined;
   const viewing = picked ?? (linkClosed ? null : linked.data);
   const load = query.reload;
   const [showCategories, setShowCategories] = useState(false);
@@ -555,18 +569,24 @@ export default function Products() {
           <ProductSalesChart productId={viewing.id} />
         </DetailDialog>
       )}
-      {editing !== undefined && categories && (
+      {formFor !== undefined && categories && (
         <ProductForm
-          key={editing?.id || (copying ? `copy-${copying.id}` : "new")}
-          product={editing}
+          key={formFor?.id || (copying ? `copy-${copying.id}` : "new")}
+          product={formFor}
           source={copying}
+          initialGtin={editing === undefined ? scanGtin : undefined}
           categories={categories}
-          done={() => {
+          done={(saved) => {
+            if (editing === undefined && scanBack === "escanear" && saved.gtin) {
+              router.push(`/escanear?gtin=${encodeURIComponent(saved.gtin)}`);
+              return;
+            }
+            setScanClosed(true);
             setEditing(undefined);
             setCopying(null);
             load();
           }}
-          cancel={() => { setEditing(undefined); setCopying(null); }}
+          cancel={() => { setScanClosed(true); setEditing(undefined); setCopying(null); }}
         />
       )}
       <Card>
