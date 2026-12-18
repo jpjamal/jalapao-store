@@ -4,6 +4,7 @@ import { DetailDialog, DetailList } from "@/shared/components/detail-dialog";
 import { channels, type Sale } from "@/features/sales/types";
 import { diaBr } from "@/features/sales/supply-kit";
 import { saleStatus } from "@/features/sales/components/sales-list";
+import { SaleSerials } from "@/features/sales/components/sale-serials";
 
 /* a recarga retida já saiu do líquido: sem dizer isso, lucro menos Ads não daria o lucro após Ads */
 const adsText = (sale: Sale) =>
@@ -14,10 +15,13 @@ export function SaleDetailDialog({
   sale,
   actions,
   onClose,
+  onChange,
 }: {
   sale: Sale;
   actions: React.ReactNode;
   onClose: () => void;
+  /* pedido atualizado depois de ler um número de série (spec 075) */
+  onChange?: (sale: Sale) => void;
 }) {
   return (
     <DetailDialog
@@ -55,6 +59,7 @@ export function SaleDetailDialog({
           ))}
         </ul>
       </div>
+      {onChange && <SaleSerials sale={sale} onChange={onChange} />}
       {!!sale.supplies?.length && (
         <div>
           <h3>Insumos usados</h3>

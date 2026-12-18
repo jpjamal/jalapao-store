@@ -41,6 +41,14 @@ de hoje, e fornecedor e custo da última compra (sem compra anterior, o custo de
 um produto que ainda não tem código, ou cadastrar um novo com o código preenchido e voltar para a compra. Nada é gravado
 sem confirmar. UPC-A (12 dígitos) e o mesmo código com um 0 na frente (EAN-13) acham o mesmo produto.
 
+**Números de série** ([spec 075](specs/075-numero-de-serie-na-venda/spec.md) e
+[076](specs/076-numeros-de-serie-na-producao/spec.md)): na janela do pedido, a seção **Números de série** lê pela
+câmera (ou por digitação) o número de cada unidade que sai; o código de barras do próprio produto é ignorado. Unidade sem
+número vai como "Sem número de série". Na tela **Números de série**, procurar um número mostra por onde a unidade passou
+e, numa devolução, se ela saiu da loja e em qual pedido; "Registrar devolução" marca a unidade como devolvida, sem mexer
+em estoque nem dinheiro. Na produção, "Gerar números de série e etiquetas" cria `<SKU>-0001`, `-0002`… e abre a folha de
+etiquetas QR para colar nas peças; lida na venda, a etiqueta já diz o produto.
+
 Todo produto tem um **código (SKU)** único. Os que vieram do sistema anterior guardam
 o identificador antigo em `legacy_id` — por isso uma reimportação nunca duplica nem
 sobrescreve o que você editou depois.

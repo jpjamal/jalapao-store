@@ -3,7 +3,8 @@
 import django_filters
 
 from apps.common.filters import range_filterset
-from apps.inventory.models import Movement, Receipt
+from apps.inventory.domain.serials import normalize_serial
+from apps.inventory.models import Movement, Receipt, SerialUnit
 
 
 def _direction(queryset, name, value):
@@ -31,3 +32,17 @@ ReceiptFilter = range_filterset(
     fields=["product", "kind", "status"],
     extra={"paid": django_filters.BooleanFilter(method=_paid)},
 )
+
+
+class SerialFilter(django_filters.FilterSet):
+    """`serial=<número>`: a unidade com esse número exato, sem diferenciar maiúscula (spec 075); a busca parcial é
+    `search`."""
+
+    serial = django_filters.CharFilter(method="filter_serial")
+
+    class Meta:
+        model = SerialUnit
+        fields = ["status", "product", "source"]
+
+    def filter_serial(self, queryset, name, value):
+        return queryset.filter(serial=normalize_serial(value))

@@ -80,3 +80,66 @@ class Movement(Entity):
     class Meta:
         ordering = ["-created_at", "-id"]
         constraints = [models.CheckConstraint(condition=~models.Q(delta=0), name="movement_nonzero")]
+
+
+class SerialUnit(Entity):
+    """Uma unidade com número de série (specs 075 e 076). A situação é a de agora; o histórico fica em `SerialEvent`."""
+
+    class Source(models.TextChoices):
+        MANUFACTURER = "manufacturer", "Do fabricante"
+        GENERATED = "generated", "Gerado pela loja"
+
+    class Status(models.TextChoices):
+        AVAILABLE = "available", "Na loja"
+        SOLD = "sold", "Vendida"
+        RETURNED = "returned", "Devolvida"
+        VOID = "void", "Entrada cancelada"
+
+    product = models.ForeignKey("catalog.Product", on_delete=models.PROTECT, related_name="serial_units")
+    serial = models.CharField(max_length=64, db_index=True)
+    source = models.CharField(max_length=12, choices=Source.choices)
+    status = models.CharField(max_length=10, choices=Status.choices)
+    # produção que gerou o número (spec 076)
+    receipt = models.ForeignKey(Receipt, null=True, blank=True, on_delete=models.PROTECT, related_name="serial_units")
+
+    class Meta:
+        ordering = ["-created_at", "serial"]
+        constraints = [models.UniqueConstraint(fields=["product", "serial"], name="serial_unit_product_serial_unique")]
+
+
+class SaleSerial(Entity):
+    """Unidade que saiu num pedido. Desfazer a leitura marca `removed_at`; a devolução marca `returned_at`. Nada é
+    apagado (spec 075)."""
+
+    sale = models.ForeignKey("sales.Sale", on_delete=models.PROTECT, related_name="serials")
+    product = models.ForeignKey("catalog.Product", on_delete=models.PROTECT, related_name="+")
+    unit = models.ForeignKey(SerialUnit, on_delete=models.PROTECT, related_name="sales")
+    removed_at = models.DateTimeField(null=True, blank=True)
+    returned_at = models.DateTimeField(null=True, blank=True)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+
+
+class SerialEvent(models.Model):
+    """Histórico de uma unidade, só acrescentado. `id` crescente dá a ordem mesmo com dois eventos no mesmo instante."""
+
+    class Kind(models.TextChoices):
+        ENTRY = "entry", "Entrada"
+        SALE = "sale", "Venda"
+        UNLINKED = "unlinked", "Leitura desfeita"
+        RETURN = "return", "Devolução"
+        VOID = "void", "Entrada cancelada"
+
+    id = models.BigAutoField(primary_key=True)
+    unit = models.ForeignKey(SerialUnit, on_delete=models.PROTECT, related_name="events")
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    created_at = models.DateTimeField(auto_now_add=True)
+    sale = models.ForeignKey("sales.Sale", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    receipt = models.ForeignKey(Receipt, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    notes = models.CharField(max_length=300, blank=True)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+
+    class Meta:
+        ordering = ["id"]

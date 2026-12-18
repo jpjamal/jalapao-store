@@ -2906,6 +2906,138 @@ paths:
               schema:
                 $ref: '#/components/schemas/Sale'
           description: ''
+  /sales/{id}/serials/:
+    post:
+      operationId: sales_serials_create
+      description: Lê o número de série de uma unidade que saiu neste pedido (spec
+        075).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este sale.
+        required: true
+      tags:
+      - sales
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaleSerialInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SaleSerialInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SaleSerialInput'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Sale'
+          description: ''
+  /sales/{id}/serials/{link_id}/unlink/:
+    post:
+      operationId: sales_serials_unlink_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este sale.
+        required: true
+      - in: path
+        name: link_id
+        schema:
+          type: string
+        description: Leitura no pedido
+        required: true
+      tags:
+      - sales
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Sale'
+          description: ''
+  /sales/{id}/serials/skip/:
+    post:
+      operationId: sales_serials_skip_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este sale.
+        required: true
+      tags:
+      - sales
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaleSkipInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SaleSkipInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SaleSkipInput'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Sale'
+          description: ''
+  /sales/{id}/serials/unskip/:
+    post:
+      operationId: sales_serials_unskip_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este sale.
+        required: true
+      tags:
+      - sales
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaleSkipInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SaleSkipInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SaleSkipInput'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Sale'
+          description: ''
   /sales/{id}/undo-receive/:
     post:
       operationId: sales_undo_receive_create
@@ -3093,6 +3225,133 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ReceivablesOutput'
+          description: ''
+  /serials/:
+    get:
+      operationId: serials_list
+      description: 'Unidades com número de série e o histórico (spec 075): busca,
+        lista por situação e devolução.'
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Qual campo usar ao ordenar os resultados.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: Um número de página dentro do conjunto de resultados paginado.
+        schema:
+          type: integer
+      - in: query
+        name: product
+        schema:
+          type: string
+          format: uuid
+      - name: search
+        required: false
+        in: query
+        description: Um termo de busca.
+        schema:
+          type: string
+      - in: query
+        name: serial
+        schema:
+          type: string
+      - in: query
+        name: source
+        schema:
+          type: string
+          enum:
+          - generated
+          - manufacturer
+        description: |-
+          * `manufacturer` - Do fabricante
+          * `generated` - Gerado pela loja
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - available
+          - returned
+          - sold
+          - void
+        description: |-
+          * `available` - Na loja
+          * `sold` - Vendida
+          * `returned` - Devolvida
+          * `void` - Entrada cancelada
+      tags:
+      - serials
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedSerialUnitList'
+          description: ''
+  /serials/{id}/:
+    get:
+      operationId: serials_retrieve
+      description: 'Unidades com número de série e o histórico (spec 075): busca,
+        lista por situação e devolução.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este serial unit.
+        required: true
+      tags:
+      - serials
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SerialUnit'
+          description: ''
+  /serials/{id}/return/:
+    post:
+      operationId: serials_return_create
+      description: 'Unidades com número de série e o histórico (spec 075): busca,
+        lista por situação e devolução.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: Um string UUID que identifica este serial unit.
+        required: true
+      tags:
+      - serials
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReturnInput'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReturnInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReturnInput'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SerialUnit'
           description: ''
   /supplies/:
     get:
@@ -5081,11 +5340,45 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        serials:
+          type: array
+          items:
+            $ref: '#/components/schemas/ItemSerialOutput'
+          readOnly: true
+        serials_skipped:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
       required:
       - id
       - product
       - product_name
       - quantity
+      - serials
+    ItemSerialOutput:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        unit:
+          type: string
+          format: uuid
+        serial:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        returned_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - created_at
+      - id
+      - returned_at
+      - serial
+      - unit
     KitPart:
       type: object
       description: 'Uma peça do kit (spec 069): o produto e quantos saem por kit vendido.'
@@ -5695,6 +5988,24 @@ components:
     NullEnum:
       enum:
       - null
+    OpenSaleOutput:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        reference:
+          type: string
+        sold_on:
+          type: string
+          format: date
+        status:
+          type: string
+      required:
+      - id
+      - reference
+      - sold_on
+      - status
     OrderLine:
       type: object
       properties:
@@ -6053,6 +6364,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Sale'
+    PaginatedSerialUnitList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/SerialUnit'
     PaginatedSupplyCategoryList:
       type: object
       required:
@@ -7451,6 +7785,11 @@ components:
           items:
             $ref: '#/components/schemas/ProductionSupplyOutput'
           readOnly: true
+        serials:
+          type: array
+          items:
+            type: string
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -7516,6 +7855,7 @@ components:
       - product
       - product_name
       - quantity
+      - serials
       - supply_lines
       - updated_at
     ReceiptInput:
@@ -7555,6 +7895,9 @@ components:
         consume_supplies:
           type: boolean
           default: true
+        generate_serials:
+          type: boolean
+          default: false
       required:
       - idempotency_key
       - kind
@@ -7759,6 +8102,13 @@ components:
       required:
       - password
       - password_confirmation
+    ReturnInput:
+      type: object
+      properties:
+        notes:
+          type: string
+          default: ''
+          maxLength: 300
     Sale:
       type: object
       properties:
@@ -8143,6 +8493,26 @@ components:
       - code
       - product_id
       - unit_cost
+    SaleSerialInput:
+      type: object
+      properties:
+        product_id:
+          type: string
+          format: uuid
+        serial:
+          type: string
+          maxLength: 200
+      required:
+      - product_id
+      - serial
+    SaleSkipInput:
+      type: object
+      properties:
+        product_id:
+          type: string
+          format: uuid
+      required:
+      - product_id
     SaleSupplyInput:
       type: object
       description: Insumo usado na venda (spec 024, etapa 3).
@@ -8195,6 +8565,128 @@ components:
       - supply
       - supply_name
       - taken
+    SerialEventOutput:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/SerialEventOutputKindEnum'
+        kind_label:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        sale:
+          type: string
+          format: uuid
+          nullable: true
+        sale_reference:
+          type: string
+          readOnly: true
+        sale_sold_on:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        receipt:
+          type: string
+          format: uuid
+          nullable: true
+        notes:
+          type: string
+          maxLength: 300
+        actor_name:
+          type: string
+          readOnly: true
+      required:
+      - actor_name
+      - created_at
+      - kind
+      - kind_label
+      - sale_reference
+      - sale_sold_on
+    SerialEventOutputKindEnum:
+      enum:
+      - entry
+      - sale
+      - unlinked
+      - return
+      - void
+      type: string
+      description: |-
+        * `entry` - Entrada
+        * `sale` - Venda
+        * `unlinked` - Leitura desfeita
+        * `return` - Devolução
+        * `void` - Entrada cancelada
+    SerialUnit:
+      type: object
+      description: |-
+        Unidade com número de série e o histórico (specs 075 e 076). `open_sale`: pedido em que ela saiu e ainda não
+        voltou, que é o que a conferência da devolução mostra.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        product:
+          type: string
+          format: uuid
+        product_name:
+          type: string
+          readOnly: true
+        product_sku:
+          type: string
+          readOnly: true
+        serial:
+          type: string
+          maxLength: 64
+        source:
+          $ref: '#/components/schemas/SourceEnum'
+        status:
+          $ref: '#/components/schemas/SerialUnitStatusEnum'
+        status_label:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/SerialEventOutput'
+          readOnly: true
+        open_sale:
+          allOf:
+          - $ref: '#/components/schemas/OpenSaleOutput'
+          nullable: true
+          readOnly: true
+      required:
+      - created_at
+      - events
+      - id
+      - open_sale
+      - product
+      - product_name
+      - product_sku
+      - serial
+      - source
+      - status
+      - status_label
+    SerialUnitStatusEnum:
+      enum:
+      - available
+      - sold
+      - returned
+      - void
+      type: string
+      description: |-
+        * `available` - Na loja
+        * `sold` - Vendida
+        * `returned` - Devolvida
+        * `void` - Entrada cancelada
     SituationEnum:
       enum:
       - new
@@ -8235,6 +8727,14 @@ components:
         * `different` - different
         * `other_product` - other_product
         * `no_orders` - no_orders
+    SourceEnum:
+      enum:
+      - manufacturer
+      - generated
+      type: string
+      description: |-
+        * `manufacturer` - Do fabricante
+        * `generated` - Gerado pela loja
     StageEnum:
       enum:
       - delivered

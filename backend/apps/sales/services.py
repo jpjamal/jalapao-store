@@ -553,7 +553,10 @@ def _edit_items(sale, rows, remove_ids, actor):
         return added
 
     # 1) devoluções: itens removidos e quantidades menores
+    from apps.inventory.serials import check_item_quantity
+
     for item_id in sorted(removed, key=str):
+        check_item_quantity(sale_id=sale.id, product_id=items[item_id].product_id, quantity=0)
         give_back(items[item_id], items[item_id].quantity)
         items.pop(item_id).delete()
     grow = []
@@ -562,6 +565,7 @@ def _edit_items(sale, rows, remove_ids, actor):
         item.unit_price = row["unit_price"]
         quantity = row.get("quantity", item.quantity)
         if quantity < item.quantity:
+            check_item_quantity(sale_id=sale.id, product_id=item.product_id, quantity=quantity)
             give_back(item, item.quantity - quantity)
         elif quantity > item.quantity:
             grow.append((item, quantity - item.quantity))

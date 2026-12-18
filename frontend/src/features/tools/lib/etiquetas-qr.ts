@@ -94,3 +94,43 @@ export function folhaHtml({ modelo, colunas, quantidade }: Folha): string {
     `</style></head><body><div class="grade">${etiqueta.repeat(qtd)}</div></body></html>`
   );
 }
+
+export type EtiquetaSerie = { serial: string; produto: string };
+
+/* Etiquetas de número de série (spec 076): um QR por unidade, com o número e o nome do produto embaixo, na mesma
+   grade A4 das etiquetas de manual. O QR leva só o número: lido na venda, ele já diz qual é o produto. */
+export function folhaSeriaisHtml({ itens, colunas }: { itens: EtiquetaSerie[]; colunas: number }): string {
+  const cols = (COLUNAS as readonly number[]).includes(colunas) ? colunas : 3;
+  const lado = LADO_QR[cols] - 4;
+  const altura = Math.floor((AREA_ALTURA_MM / LINHAS[cols]) * 10) / 10 - 0.3;
+  const fonte = cols === 3 ? 10 : cols === 4 ? 9 : 8;
+  const etiquetas = itens
+    .map(({ serial, produto }) =>
+      `<div class="et">${qrSvg(serial)}<strong>${escapeHtml(serial)}</strong><span>${escapeHtml(produto)}</span></div>`)
+    .join("");
+  return (
+    `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">` +
+    `<title>Etiquetas de número de série</title><style>` +
+    `@page{size:A4 portrait;margin:8mm}` +
+    `*{box-sizing:border-box}html,body{margin:0;background:#fff;color:#000;font-family:Arial,Helvetica,sans-serif}` +
+    `.grade{display:grid;grid-template-columns:repeat(${cols},1fr);gap:0}` +
+    `.et{break-inside:avoid;page-break-inside:avoid;display:flex;flex-direction:column;align-items:center;` +
+    `justify-content:center;height:${altura}mm;overflow:hidden;text-align:center;padding:2mm;border:0.3mm dashed #aaa;font-size:${fonte}pt;line-height:1.2}` +
+    `.et svg{width:${lado}mm;height:${lado}mm;margin-bottom:1.5mm}` +
+    `.et strong{font-family:Consolas,monospace;font-size:1.05em;word-break:break-all}.et span{font-size:.85em;color:#333}` +
+    `</style></head><body><div class="grade">${etiquetas}</div></body></html>`
+  );
+}
+
+/* Abre a folha numa aba própria e pede para imprimir; precisa ser chamado direto do toque no botão (pop-up). */
+export function imprimirFolha(html: string): string | null {
+  const win = window.open("", "_blank");
+  if (!win) return "O navegador bloqueou a nova aba. Permita pop-ups para imprimir as etiquetas.";
+  win.document.write(html);
+  win.document.close();
+  window.setTimeout(() => {
+    win.focus();
+    win.print();
+  }, 300);
+  return null;
+}

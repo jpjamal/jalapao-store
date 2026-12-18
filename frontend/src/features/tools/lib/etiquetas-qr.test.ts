@@ -1,7 +1,9 @@
 /* Spec 061: folha de etiquetas de QR code do manual. */
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import QRCode from "qrcode";
-import { MANUAIS, escapeHtml, folhaHtml, limitar, linkValido, porFolha, qrSvg } from "@/features/tools/lib/etiquetas-qr";
+import {
+  MANUAIS, escapeHtml, folhaHtml, folhaSeriaisHtml, limitar, linkValido, porFolha, qrSvg,
+} from "@/features/tools/lib/etiquetas-qr";
 
 const dummy = MANUAIS.find((m) => m.id === "dummy-13")!;
 
@@ -50,4 +52,22 @@ it("061-C5: só aceita link web", () => {
   expect(linkValido("https://jpsys.duckdns.org/manuais/x.pdf")).toBe(true);
   expect(linkValido("javascript:alert(1)")).toBe(false);
   expect(linkValido("manual.pdf")).toBe(false);
+});
+
+describe("etiquetas de número de série (spec 076)", () => {
+  it("076-C4: um QR por número, com o número e o produto escritos", () => {
+    const html = folhaSeriaisHtml({
+      itens: [
+        { serial: "LUM-LUA-0001", produto: "Luminária <Lua>" },
+        { serial: "LUM-LUA-0002", produto: "Luminária <Lua>" },
+      ],
+      colunas: 4,
+    });
+    expect(html.match(/<svg /g)).toHaveLength(2);
+    expect(html).toContain(qrSvg("LUM-LUA-0001"));
+    expect(html).toContain(qrSvg("LUM-LUA-0002"));
+    expect(html).toContain("LUM-LUA-0002");
+    expect(html).toContain("Luminária &lt;Lua&gt;");
+    expect(html).toContain("repeat(4,1fr)");
+  });
 });

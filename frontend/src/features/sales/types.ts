@@ -1,4 +1,15 @@
-export type SaleItem = { id: string; product: string; product_name: string; quantity: number; unit_price: string };
+/* número de série lido na saída (spec 075) */
+export type ItemSerial = { id: string; unit: string; serial: string; created_at: string; returned_at: string | null };
+export type SaleItem = {
+  id: string;
+  product: string;
+  product_name: string;
+  quantity: number;
+  unit_price: string;
+  serials?: ItemSerial[];
+  /* unidades marcadas "sem número de série" */
+  serials_skipped?: number;
+};
 export type Sale = {
   id: string;
   created_at: string;

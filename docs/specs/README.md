@@ -80,8 +80,10 @@ foi feito e o que falta) → `validation.md` (evidência). Regras em
 | [071](071-importacao-por-blocos/spec.md) | Importação por blocos e etiquetas em lote | no ar (17/12/2026) |
 | [072](072-etiquetas-junto-com-pedidos/spec.md) | Etiquetas junto com os pedidos, com leitura tolerante | no ar (17/12/2026) |
 | [073](073-bonus-de-ads-e-separacao-de-itens/spec.md) | Crédito grátis de Ads no resultado e separação entre itens | no ar (17/12/2026) |
-| [074](074-escanear-codigo-de-barras/spec.md) | Escanear código de barras no celular para lançar compra ou cadastrar produto | pronta |
+| [074](074-escanear-codigo-de-barras/spec.md) | Escanear código de barras no celular para lançar compra ou cadastrar produto | no ar (18/12/2026), testada no Android |
+| [075](075-numero-de-serie-na-venda/spec.md) | Número de série lido na saída do pedido, histórico e conferência da devolução | pronta |
+| [076](076-numeros-de-serie-na-producao/spec.md) | Números de série gerados na produção 3D, com etiqueta QR | pronta |
 
 Specs 043 a 054 vêm da [auditoria de 29/11/2026](../auditoria-2026-11.md), que também diz a ordem sugerida.
 
-Próxima spec: **075**.
+Próxima spec: **077**.

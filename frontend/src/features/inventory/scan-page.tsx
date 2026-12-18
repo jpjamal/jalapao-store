@@ -19,16 +19,13 @@ import { FormErrorsProvider, useFormErrors } from "@/shared/components/form-erro
 import { MAX_AMOUNT } from "@/shared/lib/money";
 import { brl } from "@/shared/lib/format";
 import { FORMATS, fromDetector, gtinError, normalizeGtin, purchaseDefaults } from "@/features/inventory/scan";
+import { BarcodeCamera, useCanScan } from "@/shared/components/barcode-camera";
 
-/* Leitor de código do navegador (Chrome no Android). Não está nos tipos do TypeScript. */
-type Detected = { rawValue: string; format: string };
-type Detector = { detect: (source: HTMLVideoElement) => Promise<Detected[]> };
-type DetectorClass = {
-  new (options: { formats: string[] }): Detector;
-  getSupportedFormats: () => Promise<string[]>;
+/* leitura com dígito verificador errado é leitura ruim: o leitor continua tentando */
+const acceptGtin = (raw: string, format: string) => {
+  const code = fromDetector(raw, format);
+  return gtinError(code) ? null : code;
 };
-const detectorClass = () =>
-  (globalThis as unknown as { BarcodeDetector?: DetectorClass }).BarcodeDetector;
 
 type LastPurchase = { supplier: string; unit_cost: string };
 type Found =
@@ -38,85 +35,6 @@ type Found =
 const today = () => new Date().toLocaleDateString("en-CA");
 const semAssinatura = () => () => {};
 const NO_PRODUCTS: Product[] = [];
-
-/* Câmera traseira lendo um quadro a cada 250 ms; para ao achar um código válido, ao sair da tela e com o app no fundo. */
-function CameraReader({ onCode, onStop }: { onCode: (code: string) => void; onStop: (problem: string) => void }) {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  useEffect(() => {
-    let stopped = false;
-    let stream: MediaStream | null = null;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const stop = () => {
-      stopped = true;
-      clearTimeout(timer);
-      stream?.getTracks().forEach((t) => t.stop());
-    };
-    const onHide = () => {
-      if (document.hidden) {
-        stop();
-        onStop("");
-      }
-    };
-    document.addEventListener("visibilitychange", onHide);
-    (async () => {
-      const Klass = detectorClass();
-      try {
-        if (!Klass || !navigator.mediaDevices?.getUserMedia) throw new Error("sem leitor");
-        const supported = await Klass.getSupportedFormats();
-        const formats = FORMATS.filter((f) => supported.includes(f));
-        if (!formats.length) throw new Error("sem leitor");
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
-        if (stopped || !videoRef.current) return stop();
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play();
-        const detector = new Klass({ formats });
-        const tick = async () => {
-          if (stopped || !videoRef.current) return;
-          try {
-            for (const item of await detector.detect(videoRef.current)) {
-              const code = fromDetector(item.rawValue, item.format);
-              // leitura com dígito verificador errado é leitura ruim: continua tentando
-              if (!gtinError(code)) {
-                navigator.vibrate?.(80);
-                stop();
-                onCode(code);
-                return;
-              }
-            }
-          } catch {
-            // quadro que o leitor não conseguiu ler: tenta o próximo
-          }
-          timer = setTimeout(tick, 250);
-        };
-        tick();
-      } catch (err) {
-        if (stopped) return;
-        stop();
-        const name = err instanceof Error ? err.name : "";
-        onStop(
-          name === "NotAllowedError"
-            ? "O navegador não deixou usar a câmera. Libere a câmera para este site nas permissões do Chrome, ou digite o código."
-            : name === "NotFoundError"
-              ? "Nenhuma câmera encontrada neste aparelho. Digite o código."
-              : err instanceof Error && err.message === "sem leitor"
-                ? "Este navegador não lê código de barras. Use o Chrome no Android, ou digite o código."
-                : "Não foi possível abrir a câmera. Digite o código.",
-        );
-      }
-    })();
-    return () => {
-      document.removeEventListener("visibilitychange", onHide);
-      stop();
-    };
-  }, [onCode, onStop]);
-  return (
-    <div className="relative overflow-hidden rounded-md border border-separator bg-black aspect-[4/3] max-h-[60vh]">
-      <video ref={videoRef} muted playsInline className="h-full w-full object-cover" aria-label="Imagem da câmera" />
-      {/* faixa de mira: onde colocar o código */}
-      <div aria-hidden className="pointer-events-none absolute inset-x-[10%] top-1/2 h-1/3 -translate-y-1/2 rounded-md border-2 border-primary" />
-    </div>
-  );
-}
 
 function Purchase({ found, onDone }: { found: Extract<Found, { kind: "product" }>; onDone: (message: string) => void }) {
   const form = useFormErrors();
@@ -253,7 +171,7 @@ function Missing({ code, onLinked, onCancel }: { code: string; onLinked: () => v
 export default function ScanPage() {
   // ?gtin=<código>: volta do cadastro de produto novo, abre a compra dele
   const linkCode = useSyncExternalStore(semAssinatura, () => new URLSearchParams(window.location.search).get("gtin"), () => null);
-  const canScan = useSyncExternalStore(semAssinatura, () => !!detectorClass(), () => false);
+  const canScan = useCanScan();
   const [scanning, setScanning] = useState(false);
   const [cameraProblem, setCameraProblem] = useState("");
   const [typed, setTyped] = useState("");
@@ -334,7 +252,7 @@ export default function ScanPage() {
         <Card>
           {scanning ? (
             <>
-              <CameraReader onCode={onCode} onStop={onStop} />
+              <BarcodeCamera formats={FORMATS} accept={acceptGtin} onCode={onCode} onStop={onStop} />
               <p className="text-sm text-muted-foreground mt-3">Coloque o código dentro da faixa, com boa luz.</p>
               <FormActions>
                 <Button variant="outline" onClick={() => setScanning(false)}>

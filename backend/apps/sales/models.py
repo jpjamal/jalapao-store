@@ -94,6 +94,8 @@ class SaleItem(Entity):
     unit_price = amount()
     unit_cost = amount()
     cost_total = amount()
+    # unidades marcadas "sem número de série" na saída (spec 075)
+    serials_skipped = models.PositiveIntegerField(default=0)
 
     class Meta:
         constraints = [

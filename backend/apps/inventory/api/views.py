@@ -4,9 +4,14 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
-from apps.inventory.api.filters import MovementFilter, ReceiptFilter
-from apps.inventory.api.serializers import MovementSerializer, PaymentInput, ReceiptInput, ReceiptSerializer
-from apps.inventory.models import Movement, Receipt
+from django.db.models import Prefetch
+
+from apps.inventory.api.filters import MovementFilter, ReceiptFilter, SerialFilter
+from apps.inventory.api.serializers import (
+    MovementSerializer, PaymentInput, ReceiptInput, ReceiptSerializer, ReturnInput, SerialUnitSerializer,
+)
+from apps.inventory.models import Movement, Receipt, SaleSerial, SerialEvent, SerialUnit
+from apps.inventory.serials import register_return
 from apps.inventory.services import cancel_receipt, create_receipt, pay_receipt
 from apps.common.api.pagination import SizedPagination
 
@@ -23,7 +28,7 @@ class MovementViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, viewsets.G
 
 
 class ReceiptViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
-    queryset = Receipt.objects.prefetch_related("supply_lines")
+    queryset = Receipt.objects.prefetch_related("supply_lines", "serial_units")
     serializer_class = ReceiptSerializer
     filterset_class = ReceiptFilter
     search_fields = ["product_name", "supplier", "reference", "notes"]
@@ -60,3 +65,27 @@ class ReceiptViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.
             raise PermissionDenied("Sem permissão para cancelar compras, estoque e caixa.")
         receipt = cancel_receipt(receipt_id=self.get_object().id, actor=request.user)
         return Response(ReceiptSerializer(receipt).data)
+
+
+class SerialViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
+    """Unidades com número de série e o histórico (spec 075): busca, lista por situação e devolução."""
+
+    queryset = SerialUnit.objects.select_related("product").prefetch_related(
+        Prefetch("events", queryset=SerialEvent.objects.select_related("sale", "actor")),
+        Prefetch("sales", queryset=SaleSerial.objects.select_related("sale")),
+    )
+    serializer_class = SerialUnitSerializer
+    filterset_class = SerialFilter
+    search_fields = ["serial", "product__name", "product__sku"]
+    ordering_fields = ["created_at", "serial", "product__name", "status"]
+    ordering_text_fields = ["serial", "product__name"]
+
+    @extend_schema(request=ReturnInput, responses=SerialUnitSerializer)
+    @action(detail=True, methods=["post"], url_path="return")
+    def register_return(self, request, pk=None):
+        if not request.user.has_perm("sales.change_sale"):
+            raise PermissionDenied("Sem permissão para alterar pedidos.")
+        data = ReturnInput(data=request.data)
+        data.is_valid(raise_exception=True)
+        unit = register_return(unit_id=self.get_object().id, actor=request.user, notes=data.validated_data["notes"])
+        return Response(self.get_serializer(self.get_queryset().get(pk=unit.pk)).data)

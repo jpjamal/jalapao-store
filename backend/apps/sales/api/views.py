@@ -23,6 +23,10 @@ from apps.sales.api.serializers import (
     SaleLabelSerializer,
     SaleSerializer,
 )
+from django.db.models import Prefetch
+from apps.inventory.api.serializers import SaleSerialInput, SaleSkipInput
+from apps.inventory.models import SaleSerial
+from apps.inventory.serials import record_sale_serial, skip_serial, unlink_sale_serial
 from apps.sales.models import Sale, SaleLabel
 from apps.sales.receivables import receivables
 from apps.sales.services import (
@@ -40,7 +44,11 @@ from apps.sales.services import (
 
 
 class SaleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
-    queryset = Sale.objects.select_related("label").prefetch_related("items", "supply_lines").all()
+    # números de série lidos (spec 075) vêm junto, sem uma consulta por pedido
+    queryset = Sale.objects.select_related("label").prefetch_related(
+        "items", "supply_lines",
+        Prefetch("serials", queryset=SaleSerial.objects.filter(removed_at__isnull=True).select_related("unit")),
+    ).all()
     serializer_class = SaleSerializer
     filterset_class = SaleFilter
     search_fields = ["reference", "external_id", "items__product_name"]
@@ -161,6 +169,48 @@ class SaleViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gen
         ):
             raise PermissionDenied("Sem permissão para devolver os insumos deste pedido.")
         return Response(SaleSerializer(cancel_sale(sale_id=self.get_object().id, actor=request.user)).data)
+
+    def _serials_answer(self, sale_id, status=200):
+        return Response(SaleSerializer(self.get_queryset().get(pk=sale_id)).data, status=status)
+
+    @extend_schema(request=SaleSerialInput, responses={201: SaleSerializer})
+    @action(detail=True, methods=["post"], url_path="serials")
+    def serials(self, request, pk=None):
+        """Lê o número de série de uma unidade que saiu neste pedido (spec 075)."""
+        self._change_permission()
+        data = SaleSerialInput(data=request.data)
+        data.is_valid(raise_exception=True)
+        sale = self.get_object()
+        record_sale_serial(sale_id=sale.id, product_id=data.validated_data["product_id"],
+                           serial=data.validated_data["serial"], actor=request.user)
+        return self._serials_answer(sale.id, status=201)
+
+    @extend_schema(request=None, responses=SaleSerializer,
+                   parameters=[OpenApiParameter("link_id", str, OpenApiParameter.PATH, description="Leitura no pedido")])
+    @action(detail=True, methods=["post"], url_path=r"serials/(?P<link_id>[^/.]+)/unlink")
+    def unlink_serial(self, request, pk=None, link_id=None):
+        self._change_permission()
+        sale = self.get_object()
+        unlink_sale_serial(sale_id=sale.id, link_id=link_id, actor=request.user)
+        return self._serials_answer(sale.id)
+
+    @extend_schema(request=SaleSkipInput, responses=SaleSerializer)
+    @action(detail=True, methods=["post"], url_path="serials/skip")
+    def skip_serial(self, request, pk=None):
+        return self._skip(request, undo=False)
+
+    @extend_schema(request=SaleSkipInput, responses=SaleSerializer)
+    @action(detail=True, methods=["post"], url_path="serials/unskip")
+    def unskip_serial(self, request, pk=None):
+        return self._skip(request, undo=True)
+
+    def _skip(self, request, undo):
+        self._change_permission()
+        data = SaleSkipInput(data=request.data)
+        data.is_valid(raise_exception=True)
+        sale = self.get_object()
+        skip_serial(sale_id=sale.id, product_id=data.validated_data["product_id"], actor=request.user, undo=undo)
+        return self._serials_answer(sale.id)
 
     @extend_schema(
         methods=["GET"],

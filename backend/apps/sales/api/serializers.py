@@ -1,3 +1,4 @@
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.common.api.fields import MoneyField
@@ -215,10 +216,27 @@ class SaleLabelSerializer(serializers.ModelSerializer):
         ]
 
 
+class ItemSerialOutput(serializers.Serializer):
+    id = serializers.UUIDField()
+    unit = serializers.UUIDField(source="unit_id")
+    serial = serializers.CharField(source="unit.serial")
+    created_at = serializers.DateTimeField()
+    returned_at = serializers.DateTimeField(allow_null=True)
+
+
 class ItemOutput(serializers.ModelSerializer):
+    # números de série lidos deste produto no pedido (spec 075), da lista que a tela já trouxe junto com o pedido
+    serials = serializers.SerializerMethodField()
+
+    @extend_schema_field(ItemSerialOutput(many=True))
+    def get_serials(self, obj):
+        links = [link for link in obj.sale.serials.all() if link.product_id == obj.product_id and not link.removed_at]
+        return ItemSerialOutput(links, many=True).data
+
     class Meta:
         model = SaleItem
-        fields = ["id", "product", "product_name", "quantity", "unit_price", "unit_cost", "cost_total"]
+        fields = ["id", "product", "product_name", "quantity", "unit_price", "unit_cost", "cost_total", "serials",
+                  "serials_skipped"]
 
 
 class StrictInput(serializers.Serializer):

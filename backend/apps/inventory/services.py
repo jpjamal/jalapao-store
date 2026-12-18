@@ -106,6 +106,8 @@ def create_receipt(*, data, actor):
     check_value(total)
     # produção dá baixa no filamento e nos componentes da peça, a menos que o dono desligue (spec 041)
     consume = data.pop("consume_supplies", True)
+    # números de série da produção (spec 076)
+    generate = data.pop("generate_serials", False)
     receipt = Receipt.objects.create(
         **data, product_name=product.name, total=total, request_hash=digest, actor=actor
     )
@@ -119,6 +121,10 @@ def create_receipt(*, data, actor):
     )
     if consume and receipt.kind == Receipt.Kind.PRODUCTION:
         consume_supplies_for_production(production=receipt, actor=actor)
+    if generate and receipt.kind == Receipt.Kind.PRODUCTION:
+        from apps.inventory.serials import generate_for_receipt
+
+        generate_for_receipt(receipt=receipt, actor=actor)
     return receipt
 
 
@@ -188,6 +194,9 @@ def cancel_receipt(*, receipt_id, actor):
     )
     # o filamento e os componentes que a produção baixou voltam ao saldo dos insumos (spec 041)
     restore_supplies_for_production(production=receipt, actor=actor)
+    from apps.inventory.serials import void_for_receipt
+
+    void_for_receipt(receipt=receipt, actor=actor)
     if receipt.paid_at and receipt.total > 0:
         CashEntry.objects.create(
             direction="in",

@@ -31,6 +31,8 @@ import { ListAction } from "@/shared/components/list-action";
 import { StatusBadge } from "@/shared/lib/status";
 import { FormErrorsProvider, useFormErrors } from "@/shared/components/form-errors";
 import { Select } from "@/shared/ui/select";
+import { Printer } from "lucide-react";
+import { folhaSeriaisHtml, imprimirFolha } from "@/features/tools/lib/etiquetas-qr";
 import { composition, linhaInsumo } from "@/features/inventory/production";
 
 type Receipt = {
@@ -48,6 +50,8 @@ type Receipt = {
   status: string;
   /* insumos que a produção tirou do estoque (spec 041) */
   supply_lines?: { supply: string; supply_name: string; unit: string; requested: number; taken: number }[];
+  /* números de série gerados nesta produção (spec 076) */
+  serials?: string[];
 };
 
 // compra confirmada e ainda sem pagamento (produção não gera saída; cancelada não se paga)
@@ -95,6 +99,11 @@ export default function Receipts() {
   // chave da tentativa (idempotência): uma nova a cada entrada registrada
   const [key, setKey] = useState(() => crypto.randomUUID());
   const willUse = kind === "production" ? composition(products.find((p) => p.id === productId), Number(quantity)) : [];
+  // números de série e etiquetas da produção (spec 076): já marcado para peça com insumos (impressa em 3D)
+  const [serialsState, setSerials] = useState<boolean | null>(null);
+  const makeSerials = kind === "production" && (serialsState ?? willUse.length > 0);
+  // etiquetas da última produção, para imprimir (a aba de impressão precisa sair do toque no botão)
+  const [toPrint, setToPrint] = useState<{ serials: string[]; product: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -195,6 +204,25 @@ export default function Receipts() {
           {notice}
         </p>
       )}
+      {toPrint && (
+        <Card className="mb-5">
+          <p className="mb-3">
+            {toPrint.serials.length} número{toPrint.serials.length > 1 ? "s" : ""} de série gerado{toPrint.serials.length > 1 ? "s" : ""}: {toPrint.serials[0]}
+            {toPrint.serials.length > 1 ? ` a ${toPrint.serials[toPrint.serials.length - 1]}` : ""}. Imprima e cole uma etiqueta em cada peça.
+          </p>
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <Button onClick={() => {
+              const problem = imprimirFolha(folhaSeriaisHtml({
+                itens: toPrint.serials.map((serial) => ({ serial, produto: toPrint.product })), colunas: 4,
+              }));
+              if (problem) setError(problem);
+            }}>
+              <Printer aria-hidden /> Imprimir etiquetas
+            </Button>
+            <Button variant="outline" onClick={() => setToPrint(null)}>Fechar</Button>
+          </div>
+        </Card>
+      )}
       {open && <Card className="mb-5">
         <h2>Nova entrada de estoque</h2>
         <FormErrorsProvider errors={form.errors}>
@@ -214,6 +242,7 @@ export default function Receipts() {
                   idempotency_key: key,
                   quantity: Number(quantity),
                   consume_supplies: consume,
+                  generate_serials: makeSerials,
                 }),
               });
               formEl.reset();
@@ -221,7 +250,9 @@ export default function Receipts() {
               setCost("");
               setQuantity("1");
               setConsume(true);
+              setSerials(null);
               setKey(crypto.randomUUID());
+              setToPrint(saved.serials?.length ? { serials: saved.serials, product: saved.product_name } : null);
               const used = saved.supply_lines || [];
               const faltou = used.filter((l) => l.taken < l.requested);
               setNotice(
@@ -337,6 +368,19 @@ export default function Receipts() {
               </p>
             </div>
           )}
+          {kind === "production" && (
+            <div className="border rounded-md p-3 mb-4 text-sm">
+              <label className="flex items-center gap-2 font-semibold">
+                <input type="checkbox" checked={makeSerials} onChange={(e) => setSerials(e.target.checked)} disabled={busy} />
+                Gerar números de série e etiquetas
+              </label>
+              <p className="text-muted-foreground mt-1">
+                {makeSerials
+                  ? `Cada unidade ganha um número (${products.find((p) => p.id === productId)?.sku || "SKU"}-0001, -0002…) com etiqueta QR para colar na peça. Na venda, ler a etiqueta já diz o produto e a unidade.`
+                  : "Sem número de série: as unidades entram só na quantidade."}
+              </p>
+            </div>
+          )}
           <p className="text-sm text-muted-foreground mb-4">
             Confira o custo sugerido pelo cadastro e informe o valor real deste
             lote.{" "}
@@ -390,8 +434,24 @@ export default function Receipts() {
                   )
                   .join(", "),
               ],
+              [
+                "Números de série",
+                viewing.serials?.length
+                  ? `${viewing.serials[0]}${viewing.serials.length > 1 ? ` a ${viewing.serials[viewing.serials.length - 1]}` : ""}`
+                  : "",
+              ],
             ]}
           />
+          {!!viewing.serials?.length && viewing.status !== "cancelled" && (
+            <Button className="mt-4" variant="outline" onClick={() => {
+              const problem = imprimirFolha(folhaSeriaisHtml({
+                itens: (viewing.serials || []).map((serial) => ({ serial, produto: viewing.product_name })), colunas: 4,
+              }));
+              if (problem) setError(problem);
+            }}>
+              <Printer aria-hidden /> Reimprimir etiquetas
+            </Button>
+          )}
         </DetailDialog>
       )}
       <ConfirmDialog

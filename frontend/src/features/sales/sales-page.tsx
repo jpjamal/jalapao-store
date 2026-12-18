@@ -220,7 +220,8 @@ export default function Sales() {
         )}
       </div>
       {viewing && (
-        <SaleDetailDialog sale={viewing} actions={saleActions(viewing, true)} onClose={() => setViewing(null)} />
+        <SaleDetailDialog sale={viewing} actions={saleActions(viewing, true)} onClose={() => setViewing(null)}
+          onChange={(updated) => { setViewing(updated); reloadRows(); }} />
       )}
       {editing && <EditSaleDialog key={editing.id} sale={editing} products={aux.products} supplies={aux.supplies}
         onClose={() => setEditing(null)} onSaved={(saved) => {
